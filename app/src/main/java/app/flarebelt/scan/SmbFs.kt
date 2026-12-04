@@ -2,15 +2,19 @@ package app.flarebelt.scan
 
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
+import com.hierynomus.security.bc.BCSecurityProvider
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
-import com.hierynomus.security.bc.BCSecurityProvider
+import com.rapid7.client.dcerpc.mssrvs.ServerService
+import com.rapid7.client.dcerpc.transport.SMBTransportFactories
+import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 import java.text.Collator
@@ -18,18 +22,13 @@ import java.util.EnumSet
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+
 /**
- * Carpeta compartida de Windows (SMB2/3) con smbj.
- * [user] vacío = entra sin usuario (anónimo o invitado). Acepta "PC\usuario" o "DOMINIO\usuario".
- * Abrirla conecta en el acto: si la PC está apagada tira IOException.
+ * Conexión con una PC Windows (SMB2/3, smbj). [user] vacío = sin usuario (anónimo o invitado).
+ * Acepta "PC\usuario" o "DOMINIO\usuario". Si la PC no responde tira IOException al crearla.
  */
-class SmbFs(
-    host: String,
-    share: String,
-    private val root: String,
-    user: String,
-    password: String,
-) : SourceFs {
+class SmbConn(host: String, user: String, password: String) : Closeable {
     private val client = SMBClient(
         SmbConfig.builder()
             .withSecurityProvider(BCSecurityProvider())
@@ -38,16 +37,13 @@ class SmbFs(
             .build(),
     )
     private val conn: Connection
-    private val session: Session
-    private val disk: DiskShare
-    private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+    val session: Session
+    private val disks = HashMap<String, DiskShare>()
 
     init {
         try {
-            conn = client.connect(host.trim())
+            conn = client.connect(host.trim().trimStart('\\', '/'))
             session = login(conn, user.trim(), password)
-            disk = session.connectShare(share.trim().trim('\\', '/')) as? DiskShare
-                ?: throw IOException("«$share» no es una carpeta compartida")
         } catch (e: Exception) {
             runCatching { client.close() }
             throw if (e is IOException) e else IOException(e.message ?: e.javaClass.simpleName, e)
@@ -56,12 +52,46 @@ class SmbFs(
 
     private fun login(c: Connection, user: String, password: String): Session {
         if (user.isEmpty()) {
-            // Sin usuario: primero anónimo, después invitado.
             return runCatching { c.authenticate(AuthenticationContext.anonymous()) }
                 .getOrElse { c.authenticate(AuthenticationContext.guest()) }
         }
         val (domain, name) = if ('\\' in user) user.substringBefore('\\') to user.substringAfter('\\') else "" to user
         return c.authenticate(AuthenticationContext(name, password.toCharArray(), domain))
+    }
+
+    /** Todas las carpetas compartidas de la PC, sin las ocultas del sistema (C$, ADMIN$, IPC$…). */
+    fun shares(): List<String> {
+        val t = SMBTransportFactories.SRVSVC.getTransport(session)
+        return ServerService(t).shares1
+            .filter { (it.type and 0xFF) == 0 && !it.netName.endsWith("$") }
+            .map { it.netName }
+            .sortedWith(collator)
+    }
+
+    fun disk(share: String): DiskShare = disks.getOrPut(share.lowercase()) {
+        session.connectShare(share.trim('\\', '/')) as? DiskShare ?: throw IOException("«$share» no es una carpeta compartida")
+    }
+
+    override fun close() {
+        disks.values.forEach { runCatching { it.close() } }
+        runCatching { session.close() }
+        runCatching { conn.close() }
+        runCatching { client.close() }
+    }
+}
+
+private fun FileIdBothDirectoryInformation.isDir() = fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
+private fun FileIdBothDirectoryInformation.isHidden() = fileAttributes and FileAttributes.FILE_ATTRIBUTE_HIDDEN.value != 0L
+private fun FileIdBothDirectoryInformation.skip() = fileName == "." || fileName == ".." || fileName.startsWith(".") || isHidden()
+
+private fun subDirs(disk: DiskShare, smbPath: String): List<String> =
+    disk.list(smbPath).filter { !it.skip() && it.isDir() && !it.fileName.endsWith("$") }.map { it.fileName }.sortedWith(collator)
+
+/** Una carpeta dentro de un recurso compartido: la fuente que se indexa. */
+class SmbFs(host: String, private val share: String, private val root: String, user: String, password: String) : SourceFs {
+    private val c = SmbConn(host, user, password)
+    private val disk: DiskShare = try { c.disk(share) } catch (e: Exception) {
+        c.close(); throw if (e is IOException) e else IOException(e.message, e)
     }
 
     private fun smb(path: String) = joinPath(root, path).replace('/', '\\')
@@ -73,13 +103,9 @@ class SmbFs(
         val out = ArrayList<Listed>()
         fun go(rel: String) {
             for (f in disk.list(smb(rel))) {
-                val name = f.fileName
-                if (name == "." || name == ".." || name.startsWith(".")) continue
-                val dir = f.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
-                val hidden = f.fileAttributes and FileAttributes.FILE_ATTRIBUTE_HIDDEN.value != 0L
-                if (hidden) continue
-                val p = joinPath(rel, name)
-                if (dir) go(p) else if (isVideo(name)) out += Listed(p, f.endOfFile)
+                if (f.skip()) continue
+                val p = joinPath(rel, f.fileName)
+                if (f.isDir()) go(p) else if (isVideo(f.fileName)) out += Listed(p, f.endOfFile)
             }
         }
         go("")
@@ -102,21 +128,29 @@ class SmbFs(
         }
     }
 
-    override fun listDirs(path: String): List<String> =
-        disk.list(smb(path))
-            .filter {
-                val n = it.fileName
-                n != "." && n != ".." && !n.startsWith(".") && !n.endsWith("$") &&
-                    it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L &&
-                    it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_HIDDEN.value == 0L
-            }
-            .map { it.fileName }
-            .sortedWith(collator)
+    override fun listDirs(path: String): List<String> = subDirs(disk, smb(path))
 
-    override fun close() {
-        runCatching { disk.close() }
-        runCatching { session.close() }
-        runCatching { conn.close() }
-        runCatching { client.close() }
+    override fun close() = c.close()
+}
+
+/**
+ * Para elegir qué indexar, como NOVA: el primer nivel son las carpetas compartidas de la PC
+ * y de ahí para abajo sus subcarpetas. Ruta "Compartida/sub/sub".
+ */
+class SmbBrowser(host: String, user: String, password: String) : SourceFs {
+    private val c = SmbConn(host, user, password)
+    private val shareList: List<String> = try { c.shares() } catch (e: Exception) {
+        c.close(); throw if (e is IOException) e else IOException(e.message, e)
     }
+
+    override fun listDirs(path: String): List<String> {
+        if (path.isEmpty()) return shareList
+        val share = path.substringBefore('/')
+        return subDirs(c.disk(share), path.substringAfter('/', "").replace('/', '\\'))
+    }
+
+    override fun rootExists() = true
+    override fun walk(): List<Listed> = emptyList()
+    override fun read(path: String, offset: Long, len: Int): ByteArray = throw UnsupportedOperationException()
+    override fun close() = c.close()
 }

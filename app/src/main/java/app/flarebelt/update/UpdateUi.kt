@@ -33,10 +33,16 @@ class UpdateState {
     var progress by mutableStateOf(-1)
     /** Mensaje para mostrar debajo del botón "Buscar actualizaciones". */
     var message by mutableStateOf<String?>(null)
+    /** Error del aviso (bajar, permiso o instalador): se muestra adentro del aviso. */
+    var error by mutableStateOf<String?>(null)
+    private var lastCheck = 0L
 
-    /** Al abrir la app: si hay una beta nueva, avisa con la lista de cambios. */
+    /** Cada vez que se entra a la app (como mucho cada 15 min): si hay una beta nueva, avisa con la lista de cambios. */
     suspend fun checkOnStart() {
-        if (Updater.installed == 0) return // versión de desarrollo
+        if (Updater.installed == 0 || showDialog) return // versión de desarrollo o ya avisando
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < 15 * 60_000) return
+        lastCheck = now
         val r = Updater.latest() ?: return
         latest = r
         if (r.beta > Updater.installed) showDialog = true
@@ -57,17 +63,22 @@ class UpdateState {
 
     suspend fun install(ctx: Context) {
         val r = latest ?: return
+        error = null
         if (!Updater.canInstall(ctx)) {
-            message = "Permití que FlareBelt instale apps y volvé a tocar Actualizar (se hace una sola vez)."
+            error = "Permití que FlareBelt instale apps y volvé a tocar Actualizar (se hace una sola vez)."
             Updater.openInstallPermission(ctx)
             return
         }
         downloading = true; progress = -1
-        val apk = Updater.download(ctx, r) { progress = it }
+        val res = Updater.download(ctx, r) { progress = it }
         downloading = false
-        if (apk == null) { message = "No se pudo bajar la beta ${r.beta}. Probá de nuevo."; return }
+        val apk = res.getOrElse { error = "No se pudo bajar la beta ${r.beta}: ${it.message ?: it.javaClass.simpleName}. Probá de nuevo."; return }
+        Updater.install(ctx, apk).onFailure {
+            error = "No se pudo abrir el instalador de Android (${it.message ?: it.javaClass.simpleName}). " +
+                "Bajala a mano: github.com/bersoage/FlareBelt/releases"
+            return
+        }
         showDialog = false
-        if (!Updater.install(ctx, apk)) message = "No se pudo abrir el instalador de Android."
     }
 }
 
@@ -96,7 +107,7 @@ fun UpdateDialog(state: UpdateState) {
                     if (state.progress >= 0) LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
-                state.message?.takeIf { !state.downloading && it.startsWith("Permití") }?.let {
+                state.error?.takeIf { !state.downloading }?.let {
                     Text(it, color = Fb.Empezada, modifier = Modifier.padding(top = 12.dp))
                 }
             }
@@ -106,13 +117,13 @@ fun UpdateDialog(state: UpdateState) {
                 enabled = !state.downloading,
                 modifier = Modifier.focusRing(),
                 onClick = { scope.launch { state.install(ctx) } },
-            ) { Text("Actualizar") }
+            ) { Text(if (state.error != null) "Reintentar" else "Actualizar") }
         },
         dismissButton = {
             TextButton(
                 enabled = !state.downloading,
                 modifier = Modifier.focusRing(),
-                onClick = { state.showDialog = false },
+                onClick = { state.showDialog = false; state.error = null },
             ) { Text("Más tarde") }
         },
     )

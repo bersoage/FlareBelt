@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -44,7 +45,7 @@ import app.flarebelt.data.SourceRow
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.LocalFs
 import app.flarebelt.scan.MissingAsk
-import app.flarebelt.scan.SmbFs
+import app.flarebelt.scan.SmbBrowser
 import app.flarebelt.scan.SourceFs
 import app.flarebelt.scan.Volume
 import app.flarebelt.scan.Volumes
@@ -61,7 +62,7 @@ private sealed interface Dlg {
     data object PickVolume : Dlg
     data class BrowseLocal(val vol: Volume) : Dlg
     data class SmbForm(val edit: SourceRow?) : Dlg
-    data class BrowseSmb(val form: SourceRow, val fs: SmbFs) : Dlg
+    data class BrowseSmb(val form: SourceRow, val fs: SmbBrowser) : Dlg
     data class Remove(val s: SourceRow) : Dlg
     data object Clean : Dlg
 }
@@ -165,6 +166,8 @@ fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
             title = d.vol.name,
             open = { LocalFs(d.vol.dir) },
             closeOnDismiss = true,
+            rootPickable = true,
+            start = "",
             onCancel = { dlg = null },
             onPick = { rel ->
                 dlg = null
@@ -182,14 +185,20 @@ fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
         )
         is Dlg.SmbForm -> SmbFormDialog(d.edit, onCancel = { dlg = null }, onSaved = { dlg = null }, onBrowse = { form, fs -> dlg = Dlg.BrowseSmb(form, fs) })
         is Dlg.BrowseSmb -> FolderBrowser(
-            title = "\\\\${d.form.host}\\${d.form.share}",
+            title = "\\\\${d.form.host}",
             open = { d.fs },
             closeOnDismiss = true,
+            rootPickable = false,
+            start = joinPath(d.form.share, d.form.root),
             onCancel = { dlg = null },
             onPick = { rel ->
                 dlg = null
                 scope.launch {
-                    val s = d.form.copy(root = rel, name = d.form.name.ifBlank { d.form.share + if (rel.isEmpty()) "" else " · " + rel.substringAfterLast('/') })
+                    val share = rel.substringBefore('/')
+                    val root = rel.substringAfter('/', "")
+                    val auto = share + if (root.isEmpty()) "" else " · " + root.substringAfterLast('/')
+                    val keepName = d.form.id != 0L && d.form.share == share && d.form.root == root
+                    val s = d.form.copy(share = share, root = root, name = if (keepName && d.form.name.isNotBlank()) d.form.name else auto)
                     val id = if (s.id == 0L) Library.addSource(s) else { Library.updateSource(s); s.id }
                     Library.scanAll(clean = false, only = id)
                 }
@@ -232,11 +241,13 @@ private fun FolderBrowser(
     title: String,
     open: () -> SourceFs,
     closeOnDismiss: Boolean,
+    rootPickable: Boolean,
+    start: String,
     onCancel: () -> Unit,
     onPick: (String) -> Unit,
 ) {
     var fs by remember { mutableStateOf<SourceFs?>(null) }
-    var path by remember { mutableStateOf("") }
+    var path by remember { mutableStateOf(start) }
     var dirs by remember { mutableStateOf<List<String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf(false) }
@@ -254,27 +265,45 @@ private fun FolderBrowser(
 
     AlertDialog(
         onDismissRequest = onCancel, containerColor = Fb.Superficie,
-        title = { Text("Elegí la carpeta") },
+        title = { Text(if (!rootPickable && path.isEmpty()) "Carpetas compartidas" else "Elegí la carpeta") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title + if (path.isEmpty()) "" else " / " + path.replace("/", " / "), color = Fb.AcentoSuave)
                 when {
-                    error != null -> Text(error!!, color = Fb.Empezada)
+                    error != null -> Column {
+                        Text(error!!, color = Fb.Empezada)
+                        if (path.isNotEmpty()) PickRow("⬆  Subir") { path = path.substringBeforeLast('/', "") }
+                    }
                     dirs == null -> CircularProgressIndicator(color = Fb.Acento)
                     else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         if (path.isNotEmpty()) item { PickRow("⬆  Subir") { path = path.substringBeforeLast('/', "") } }
-                        if (dirs!!.isEmpty()) item { Text("No hay subcarpetas.", color = Fb.Texto2, modifier = Modifier.padding(12.dp)) }
-                        items(dirs!!) { d -> PickRow("📁  $d") { path = joinPath(path, d) } }
+                        if (dirs!!.isEmpty()) item {
+                            Text(
+                                if (!rootPickable && path.isEmpty()) "Esta PC no comparte ninguna carpeta (o el usuario no puede verlas)." else "No hay subcarpetas.",
+                                color = Fb.Texto2, modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                        items(dirs!!) { d ->
+                            // Como NOVA: entrar a explorarla o indexarla directamente.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { PickRow((if (!rootPickable && path.isEmpty()) "🖧  " else "📁  ") + d) { path = joinPath(path, d) } }
+                                TextButton(
+                                    enabled = !picked,
+                                    onClick = { picked = true; onPick(joinPath(path, d)) },
+                                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                                ) { Text("Indexar") }
+                            }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = error == null && dirs != null && !picked,
+                enabled = error == null && dirs != null && !picked && (rootPickable || path.isNotEmpty()),
                 onClick = { picked = true; onPick(path) },
                 modifier = Modifier.focusRing(),
-            ) { Text("Usar esta carpeta") }
+            ) { Text("Indexar esta carpeta") }
         },
         dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") } },
     )
@@ -286,11 +315,10 @@ private fun SmbFormDialog(
     edit: SourceRow?,
     onCancel: () -> Unit,
     onSaved: () -> Unit,
-    onBrowse: (SourceRow, SmbFs) -> Unit,
+    onBrowse: (SourceRow, SmbBrowser) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(edit?.host ?: "") }
-    var share by remember { mutableStateOf(edit?.share ?: "") }
     var user by remember { mutableStateOf(edit?.user ?: "") }
     var pass by remember { mutableStateOf(edit?.password ?: "") }
     var name by remember { mutableStateOf(edit?.name ?: "") }
@@ -298,16 +326,15 @@ private fun SmbFormDialog(
     var working by remember { mutableStateOf(false) }
 
     fun form() = (edit ?: SourceRow(kind = "smb", name = "")).copy(
-        host = host.trim().trimStart('\\', '/'), share = share.trim().trim('\\', '/'), user = user.trim(), password = pass, name = name.trim(),
+        host = host.trim().trimStart('\\', '/'), user = user.trim(), password = pass, name = name.trim(),
     )
 
     AlertDialog(
         onDismissRequest = { if (!working) onCancel() }, containerColor = Fb.Superficie,
-        title = { Text(if (edit == null) "Carpeta de Windows" else "Editar «${edit.name}»") },
+        title = { Text(if (edit == null) "PC con Windows" else "Editar «${edit.name}»") },
         text = {
             LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Field("Nombre o IP de la PC", host, KeyboardType.Uri) { host = it } }
-                item { Field("Carpeta compartida (ej. Pelis)", share) { share = it } }
+                item { Field("IP o nombre de la PC", host, KeyboardType.Uri) { host = it } }
                 item { Field("Usuario (vacío = sin usuario)", user) { user = it } }
                 item { Field("Contraseña", pass, KeyboardType.Password, password = true) { pass = it } }
                 if (edit != null) item { Field("Nombre en FlareBelt", name) { name = it } }
@@ -323,23 +350,23 @@ private fun SmbFormDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !working && host.isNotBlank() && share.isNotBlank(),
+                enabled = !working && host.isNotBlank(),
                 modifier = Modifier.focusRing(),
                 onClick = {
                     working = true; error = null
                     val f = form()
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { SmbFs(f.host, f.share, "", f.user, f.password) } }
+                        val r = withContext(Dispatchers.IO) { runCatching { SmbBrowser(f.host, f.user, f.password) } }
                         working = false
                         r.onSuccess { onBrowse(f, it) }.onFailure { error = Library.friendly(it) }
                     }
                 },
-            ) { Text(if (edit == null) "Conectar" else "Cambiar carpeta") }
+            ) { Text(if (edit == null) "Buscar carpetas compartidas" else "Cambiar carpeta") }
         },
         dismissButton = {
             Row {
                 if (edit != null) TextButton(
-                    enabled = !working && host.isNotBlank() && share.isNotBlank(),
+                    enabled = !working && host.isNotBlank(),
                     modifier = Modifier.focusRing(),
                     onClick = {
                         val f = form().let { it.copy(name = it.name.ifBlank { edit.name }) }

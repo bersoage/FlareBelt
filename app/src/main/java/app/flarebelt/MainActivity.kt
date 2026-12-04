@@ -82,7 +82,6 @@ class MainActivity : ComponentActivity() {
         Library.init(this)
         setContent {
             FlareTheme {
-                LaunchedEffect(Unit) { update.checkOnStart() }
                 val lib = rememberLib()
                 if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                 UpdateDialog(update)
@@ -91,9 +90,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Escaneo automático al abrir (docs/REQUISITOS.md §2). */
+    /** Cada vez que se entra: busca betas nuevas y escanea (docs/REQUISITOS.md §2 y §11). */
     override fun onStart() {
         super.onStart()
+        lifecycleScope.launch { update.checkOnStart() }
         lifecycleScope.launch { Library.autoScan() }
     }
 

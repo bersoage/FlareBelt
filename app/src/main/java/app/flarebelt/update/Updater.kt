@@ -61,8 +61,8 @@ object Updater {
         }
     }
 
-    /** Baja el APK. [progress] recibe 0..100 (o -1 si no se sabe el tamaño). null = falló. */
-    suspend fun download(ctx: Context, r: Release, progress: (Int) -> Unit): File? = withContext(Dispatchers.IO) {
+    /** Baja el APK. [progress] recibe 0..100 (o -1 si no se sabe el tamaño). */
+    suspend fun download(ctx: Context, r: Release, progress: (Int) -> Unit): Result<File> = withContext(Dispatchers.IO) {
         val out = File(dir(ctx), "FlareBelt-beta-${r.beta}.apk")
         val part = File(out.path + ".part")
         runCatching {
@@ -72,7 +72,7 @@ object Updater {
             c.instanceFollowRedirects = true
             c.setRequestProperty("User-Agent", "FlareBelt")
             try {
-                if (c.responseCode != 200) return@runCatching null
+                if (c.responseCode != 200) throw java.io.IOException("GitHub respondió ${c.responseCode}")
                 val total = c.contentLengthLong
                 var done = 0L
                 var last = -2
@@ -89,14 +89,14 @@ object Updater {
                         }
                     }
                 }
-                if (total > 0 && done != total) return@runCatching null
+                if (total > 0 && done != total) throw java.io.IOException("la descarga se cortó")
                 out.delete()
-                if (!part.renameTo(out)) return@runCatching null
+                if (!part.renameTo(out)) throw java.io.IOException("no se pudo guardar el archivo")
                 out
             } finally {
                 c.disconnect()
             }
-        }.getOrNull().also { if (it == null) part.delete() }
+        }.onFailure { part.delete() }
     }
 
     /** ¿Android ya deja que FlareBelt instale apps? (se acepta una sola vez) */
@@ -113,13 +113,19 @@ object Updater {
         }
     }
 
-    /** Abre el instalador de Android con el APK bajado. */
-    fun install(ctx: Context, apk: File): Boolean = runCatching {
+    /** Abre el instalador de Android con el APK bajado. Si la tele no entiende la forma normal, prueba la otra. */
+    @Suppress("DEPRECATION")
+    fun install(ctx: Context, apk: File): Result<Unit> = runCatching {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", apk)
-        val i = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
-        true
-    }.getOrDefault(false)
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+        val tries = listOf(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(flags),
+            Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri).addFlags(flags),
+        )
+        var last: Throwable? = null
+        for (i in tries) {
+            try { ctx.startActivity(i); return@runCatching } catch (e: Exception) { last = e }
+        }
+        throw last ?: IllegalStateException("sin instalador")
+    }
 }

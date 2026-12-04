@@ -12,3 +12,12 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn javax.security.auth.**
 -dontwarn java.lang.management.**
+
+# smbj-rpc (listar carpetas compartidas) y lo que trae
+-keep class com.rapid7.client.dcerpc.** { *; }
+-dontwarn com.rapid7.client.dcerpc.**
+-dontwarn com.google.common.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn javax.annotation.**
+-dontwarn org.apache.commons.**

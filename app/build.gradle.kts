@@ -96,4 +96,8 @@ dependencies {
     // Carpetas compartidas de Windows (SMB2/3)
     implementation("com.hierynomus:smbj:0.13.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    // Listar las carpetas compartidas de la PC (como el Explorador de Windows)
+    implementation("com.rapid7.client:dcerpc:0.12.1") {
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
+    }
 }
