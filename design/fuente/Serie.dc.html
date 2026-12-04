@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>FlareBelt TV Serie y episodios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14}
+a{color:#8EC2FF}a:hover{color:#BBDAFF}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;box-sizing:border-box;background:#070B14;color:#E8EEF8;font-family:Inter,sans-serif;display:flex;gap:40px;padding:48px 56px;overflow:hidden">
+  <aside style="width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:14px">
+    <div style="width:300px;height:140px;border-radius:14px;background:#2A1E3A;border:1px solid #2A3756;display:flex;align-items:center;justify-content:center;color:#8D9AB3;font-size:13px">[Fondo de la serie]</div>
+    <div style="font-size:13px;color:#8EC2FF;font-weight:600;letter-spacing:1px">SERIE</div>
+    <h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:38px;line-height:1.05">Faro Norte</h1>
+    <div style="font-size:14px;color:#B5C0D4;line-height:1.6">Estreno: 9 feb 2024<br>Último emitido: 27 nov 2026<br>Próximo: T3 · E10 el 11 dic</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <span style="font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;background:#13233F;color:#8EC2FF;border:1px solid #23406E">HDR10</span>
+      <span style="font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;background:#0F1626;color:#C9D2E3;border:1px solid #2A3756">5.1</span>
+      <span style="font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;background:#0F1626;color:#C9D2E3;border:1px solid #2A3756">ESP · ING</span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#0F1626;border:1px solid #1C2740">
+      <label for="agenda" style="font-size:14px;font-weight:500">Agendar serie</label>
+      <button id="agenda" type="button" role="switch" aria-checked="true" style="width:48px;height:28px;border-radius:14px;background:#2E8BFF;border:0;position:relative;padding:0"><span style="position:absolute;right:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff"></span></button>
+    </div>
+    <div style="margin-top:auto;background:#0F1626;border:1px solid #1C2740;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span>Progreso</span><span style="color:#8D9AB3">17 de 25 vistos</span></div>
+      <div style="height:6px;border-radius:3px;background:#1C2740"><div style="width:74%;height:6px;border-radius:3px;background:#2E8BFF"></div></div>
+      <div style="font-size:12px;color:#8D9AB3">En el disco: T1 a T3 · faltan T3 E6 y E7</div>
+    </div>
+  </aside>
+
+  <section aria-label="Episodios" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div role="tablist" aria-label="Temporadas" style="display:flex;gap:8px">
+        <sc-for list="{{seasons}}" as="s" hint-placeholder-count="3"><button type="button" role="tab" style="{{s.style}}">{{s.t}}</button></sc-for>
+      </div>
+      <button type="button" style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;background:#0F1626;border:1px solid #2A3756;color:#C9D2E3;font:inherit;font-size:13px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>No vistos · por número
+      </button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{eps}}" as="e" hint-placeholder-count="5">
+        <div style="{{e.row}}">
+          <div style="width:120px;height:68px;flex-shrink:0;border-radius:8px;background:#1B2438;position:relative;overflow:hidden">
+            <span style="position:absolute;left:8px;top:8px;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;background:rgba(7,11,20,.8)">E{{e.n}}</span>
+            <sc-if value="{{e.hasPct}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:0;bottom:0;height:4px;width:{{e.pct}};background:#2E8BFF"></div></sc-if>
+          </div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+            <div style="font-size:16px;font-weight:600">{{e.t}}</div>
+            <div style="font-size:12px;color:#8D9AB3">{{e.meta}}</div>
+          </div>
+          <span style="{{e.statusStyle}}">{{e.status}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+      <h2 style="margin:0;font-size:14px;font-weight:600;color:#8D9AB3;letter-spacing:1px">PRÓXIMOS</h2>
+      <div style="flex:1;height:1px;background:#1C2740"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <sc-for list="{{next}}" as="x" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:14px;height:44px;padding:0 14px;border-radius:10px;border:1px dashed #2A3756;color:#7A879F">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path></svg>
+          <span style="flex:1;font-size:14px;font-weight:500">{{x.label}}</span>
+          <span style="font-size:13px">{{x.d}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = 'padding:9px 16px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;';
+    const seasons = ['T1','T2','T3'].map((t,i) => ({ t, style: tab + (i===2 ? 'background:#2E8BFF;color:#fff;border:1px solid #2E8BFF' : 'background:#0F1626;color:#C9D2E3;border:1px solid #2A3756') }));
+    const rowBase = 'display:flex;align-items:center;gap:18px;padding:8px 14px;border-radius:12px;background:#0F1626;';
+    const pill = 'font-size:12px;font-weight:600;padding:6px 10px;border-radius:14px;flex-shrink:0;';
+    const st = {
+      vista:[ 'Vista', pill+'background:#13233F;color:#8EC2FF' ],
+      empezada:[ 'Empezada · 22%', pill+'background:#2B2410;color:#F5C451' ],
+      nueva:[ 'Sin ver', pill+'background:#1C2740;color:#C9D2E3' ],
+      falta:[ 'No está en el disco', pill+'background:transparent;color:#8D9AB3;border:1px dashed #33405C' ]
+    };
+    const eps = [
+      { n:4, t:'Bajamar', meta:'Emitido 6 nov 2026 · 52 min', s:'vista' },
+      { n:5, t:'Mareas', meta:'Emitido 13 nov 2026 · 49 min', s:'empezada', pct:'22%', focus:true },
+      { n:8, t:'Los náufragos', meta:'Emitido 20 nov 2026 · 51 min', s:'nueva' },
+      { n:9, t:'Niebla', meta:'Emitido 27 nov 2026 · 55 min', s:'nueva' }
+    ].map(e => ({ ...e, hasPct: !!e.pct, status: st[e.s][0], statusStyle: st[e.s][1],
+      row: rowBase + (e.focus ? 'outline:3px solid #2E8BFF;outline-offset:2px;' : 'border:1px solid #1C2740;') + (e.s==='falta' ? 'opacity:.55;' : '') }));
+    const next = [
+      { n:10, t:'La tormenta', d:'11 dic 2026 · en 7 días' },
+      { n:11, t:'', d:'18 dic 2026' },
+      { n:12, t:'', d:'Fecha a confirmar' }
+    ].map(x => ({ ...x, label: x.t ? 'E' + x.n + ' · ' + x.t : 'E' + x.n }));
+    return { seasons, eps, next };
+  }
+}
+</script>
+</body>
+</html>

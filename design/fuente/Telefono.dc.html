@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>FlareBelt teléfono Películas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14}
+a{color:#8EC2FF}a:hover{color:#BBDAFF}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#070B14;color:#E8EEF8;font-family:Inter,sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <header style="padding:20px 18px 10px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:10px">
+        <img src="/_blob/bff5417e29a58ba31c822fefc41b34c9" alt="" style="width:34px;height:34px;border-radius:17px;object-fit:cover">
+        <h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:24px">Películas</h1>
+      </div>
+      <button type="button" aria-label="Buscar" style="width:44px;height:44px;border-radius:22px;background:#0F1626;border:1px solid #1C2740;color:#E8EEF8;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"></path></svg></button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="3"><button type="button" style="{{c.style}}">{{c.t}}</button></sc-for>
+    </div>
+    <button type="button" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#0F1626;border:1px solid #1C2740;color:#C9D2E3;font:inherit;font-size:13px">
+      <span style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>Fecha de estreno · más nueva primero</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </header>
+
+  <div style="flex:1;padding:6px 18px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;overflow:hidden">
+    <sc-for list="{{items}}" as="p" hint-placeholder-count="9">
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="height:146px;border-radius:9px;background:{{p.tone}};border:1px solid #1C2740;display:flex;flex-direction:column;justify-content:space-between;padding:7px;box-sizing:border-box;overflow:hidden">
+          <span style="align-self:flex-start;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;background:rgba(7,11,20,.8)">{{p.tag}}</span>
+          <sc-if value="{{p.hasPct}}" hint-placeholder-val="{{false}}"><div style="height:3px;border-radius:2px;background:#1C2740;margin:0 -1px"><div style="height:3px;border-radius:2px;width:{{p.pct}};background:#2E8BFF"></div></div></sc-if>
+        </div>
+        <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.title}}</div>
+        <div style="font-size:11px;color:#8D9AB3;margin-top:-3px">{{p.date}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <nav aria-label="Secciones" style="height:72px;flex-shrink:0;border-top:1px solid #1C2740;background:#0B111E;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))">
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+      <a href="#" style="{{n.style}}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+        <span style="font-size:11px;font-weight:500">{{n.t}}</span>
+      </a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = 'height:36px;padding:0 14px;border-radius:18px;font:inherit;font-size:13px;font-weight:600;';
+    const chips = ['Todas','No vistas','Empezadas'].map((t,i) => ({ t, style: chip + (i===1 ? 'background:#2E8BFF;color:#fff;border:1px solid #2E8BFF' : 'background:#0F1626;color:#C9D2E3;border:1px solid #2A3756') }));
+    const items = [
+      { title:'Horizonte Rojo', date:'28 nov 2026', tag:'4K DV', tone:'#3A1C24' },
+      { title:'Los Últimos Faroles', date:'21 nov 2026', tag:'HDR10', tone:'#1C2F3A' },
+      { title:'El Eco del Valle', date:'12 mar 2026', tag:'4K DV', tone:'#1B2A4A', pct:'64%' },
+      { title:'Marea Baja', date:'3 nov 2026', tag:'4K', tone:'#2E2A1A' },
+      { title:'El Inquilino', date:'17 oct 2026', tag:'1080p', tone:'#33203A' },
+      { title:'Pampa Negra', date:'2 oct 2026', tag:'4K', tone:'#2A2A33' },
+      { title:'La Ruta de Sal', date:'19 sep 2026', tag:'1080p', tone:'#1E3330', pct:'88%' },
+      { title:'Puerto Escondido', date:'5 sep 2026', tag:'HDR10', tone:'#1F2840' },
+      { title:'Último Tren', date:'22 ago 2026', tag:'DV', tone:'#2F1F28' }
+    ].map(p => ({ ...p, hasPct: !!p.pct }));
+    const nb = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;';
+    const nav = [
+      ['Inicio','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
+      ['Pelis','M4 5h16v14H4zM4 9h16M8 5v4M16 5v4',true],
+      ['Series','M3 6h18v11H3zM8 21h8M12 17v4'],
+      ['Ajustes','M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2']
+    ].map(([t,icon,on]) => ({ t, icon, style: nb + (on ? 'color:#8EC2FF' : 'color:#8D9AB3') }));
+    return { chips, items, nav };
+  }
+}
+</script>
+</body>
+</html>

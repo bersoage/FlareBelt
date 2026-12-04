@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>FlareBelt TV Inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14}
+a{color:#8EC2FF}a:hover{color:#BBDAFF}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;box-sizing:border-box;background:#070B14;color:#E8EEF8;font-family:Inter,sans-serif;display:flex;overflow:hidden">
+  <nav aria-label="Secciones" style="width:88px;flex-shrink:0;background:#0B111E;border-right:1px solid #1C2740;display:flex;flex-direction:column;align-items:center;padding:24px 0;gap:10px">
+    <img src="/_blob/bff5417e29a58ba31c822fefc41b34c9" alt="FlareBelt" style="width:48px;height:48px;border-radius:24px;object-fit:cover;margin-bottom:18px">
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+      <a href="#" aria-label="{{n.label}}" style="{{n.style}}">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+        <span style="font-size:11px;font-weight:500">{{n.label}}</span>
+      </a>
+    </sc-for>
+  </nav>
+  <main style="flex:1;display:flex;flex-direction:column;padding:28px 40px 0 40px;gap:22px;min-width:0">
+    <header style="display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:baseline;gap:14px">
+        <h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px">FLARE<span style="color:#2E8BFF">BELT</span></h1>
+        <span style="font-size:14px;color:#8D9AB3">Inicio</span>
+      </div>
+      <div style="display:flex;gap:10px;font-size:13px">
+        <span style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;background:#0F1626;border:1px solid #1C2740"><span style="width:8px;height:8px;border-radius:4px;background:#3DDC97"></span>PC-BER conectada</span>
+        <span style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;background:#0F1626;border:1px solid #1C2740;color:#8D9AB3"><span style="width:8px;height:8px;border-radius:4px;background:#5A6884"></span>USB desconectado</span>
+        <span style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;background:#0F1626;border:1px solid #1C2740"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E8BFF" stroke-width="2.2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"></path></svg>Simkl al día</span>
+      </div>
+    </header>
+
+    <section aria-label="Seguir viendo" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:18px;font-weight:600">Seguir viendo</h2>
+      <div style="display:flex;gap:18px">
+        <sc-for list="{{resume}}" as="r" hint-placeholder-count="4">
+          <div style="{{r.card}}">
+            <div style="height:146px;background:{{r.tone}};display:flex;align-items:flex-end;padding:12px;box-sizing:border-box;position:relative">
+              <span style="font-size:11px;font-weight:600;padding:3px 7px;border-radius:4px;background:rgba(7,11,20,.75)">{{r.badge}}</span>
+            </div>
+            <div style="height:4px;background:#1C2740"><div style="height:4px;width:{{r.pct}};background:#2E8BFF"></div></div>
+            <div style="padding:10px 12px 12px">
+              <div style="font-size:15px;font-weight:600">{{r.title}}</div>
+              <div style="font-size:12px;color:#8D9AB3;margin-top:3px">{{r.sub}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Recién agregadas" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:baseline;gap:12px">
+        <h2 style="margin:0;font-size:18px;font-weight:600">Recién agregadas</h2>
+        <span style="font-size:12px;color:#8D9AB3">Por fecha de estreno · más nueva primero</span>
+      </div>
+      <div style="display:flex;gap:16px">
+        <sc-for list="{{posters}}" as="p" hint-placeholder-count="7">
+          <div style="width:134px;flex-shrink:0;display:flex;flex-direction:column;gap:8px">
+            <div style="height:196px;border-radius:10px;background:{{p.tone}};border:1px solid #1C2740;display:flex;flex-direction:column;justify-content:space-between;padding:10px;box-sizing:border-box">
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <sc-for list="{{p.tags}}" as="t" hint-placeholder-count="2"><span style="font-size:10px;font-weight:700;padding:2px 5px;border-radius:3px;background:rgba(7,11,20,.8);color:#E8EEF8">{{t}}</span></sc-for>
+              </div>
+              <sc-if value="{{p.seen}}" hint-placeholder-val="{{false}}">
+                <span style="align-self:flex-end;width:26px;height:26px;border-radius:13px;background:#2E8BFF;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-label="Vista" role="img"><path d="M5 12l5 5L20 7"></path></svg></span>
+              </sc-if>
+            </div>
+            <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.title}}</div>
+            <div style="font-size:11px;color:#8D9AB3;margin-top:-5px">{{p.date}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const navBase = 'width:68px;height:60px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;';
+    const nav = [
+      ['Inicio','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',true],
+      ['Pelis','M4 5h16v14H4zM4 9h16M8 5v4M16 5v4'],
+      ['Series','M3 6h18v11H3zM8 21h8M12 17v4'],
+      ['Empezadas','M12 3a9 9 0 1 0 9 9M12 7v5l3 2'],
+      ['Buscar','M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'],
+      ['Ajustes','M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2']
+    ].map(([label,icon,on]) => ({ label, icon, style: navBase + (on ? 'background:#13233F;color:#8EC2FF' : 'color:#8D9AB3') }));
+    const cardBase = 'width:262px;flex-shrink:0;border-radius:12px;overflow:hidden;background:#0F1626;';
+    const resume = [
+      { title:'El Eco del Valle', sub:'Quedan 38 min · 64%', pct:'64%', badge:'4K · DV', tone:'#1B2A4A', focus:true },
+      { title:'Faro Norte', sub:'T2 · E5 «Mareas» · 22%', pct:'22%', badge:'HDR10 · 5.1', tone:'#2A1E3A' },
+      { title:'La Ruta de Sal', sub:'Quedan 12 min · 88%', pct:'88%', badge:'1080p', tone:'#1E3330' },
+      { title:'Capital de Humo', sub:'T1 · E3 · 45%', pct:'45%', badge:'4K · HDR10', tone:'#3A2A1C' }
+    ].map(r => ({ ...r, card: cardBase + (r.focus ? 'outline:3px solid #2E8BFF;outline-offset:3px;transform:scale(1.04);transform-origin:left center;' : 'border:1px solid #1C2740;') }));
+    const posters = [
+      { title:'Horizonte Rojo', date:'28 nov 2026', tags:['4K','DV'], tone:'#3A1C24' },
+      { title:'Los Últimos Faroles', date:'21 nov 2026', tags:['HDR10','ESP'], tone:'#1C2F3A' },
+      { title:'Ciudad Invierno', date:'14 nov 2026', tags:['1080p'], tone:'#24304A', seen:true },
+      { title:'Marea Baja', date:'3 nov 2026', tags:['4K','HDR10'], tone:'#2E2A1A' },
+      { title:'Doce Relojes', date:'30 oct 2026', tags:['DV','7.1'], tone:'#1A3328', seen:true },
+      { title:'El Inquilino', date:'17 oct 2026', tags:['1080p','ESP'], tone:'#33203A' },
+      { title:'Pampa Negra', date:'2 oct 2026', tags:['4K'], tone:'#2A2A33' }
+    ];
+    return { nav, resume, posters };
+  }
+}
+</script>
+</body>
+</html>

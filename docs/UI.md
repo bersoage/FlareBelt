@@ -1,0 +1,61 @@
+# FlareBelt: interfaz
+
+Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títulos de películas son inventados, y los pósters y fondos son bloques de color: en la app salen de TMDb. El código fuente de cada maqueta está en [`design/fuente/`](../design/fuente) y los logos en [`design/marca/`](../design/marca).
+
+## Estilo
+
+| Token | Valor | Uso |
+|---|---|---|
+| Fondo | `#070B14` | Fondo general |
+| Superficie | `#0F1626` | Tarjetas y paneles |
+| Menú | `#0B111E` | Barra lateral (TV) y barra inferior (teléfono) |
+| Línea | `#1C2740` / `#2A3756` | Bordes |
+| Texto | `#E8EEF8` | Texto principal |
+| Texto secundario | `#8D9AB3` | Fechas, metadatos |
+| Acento | `#2E8BFF` | Foco, progreso, botón principal, "BELT" del logo |
+| Acento suave | `#8EC2FF` sobre `#13233F` | Insignias destacadas (4K, DV, HDR) |
+| Empezada | `#F5C451` sobre `#2B2410` | Estado "empezada" |
+
+- Tipografías: **Space Grotesk** para títulos y el logotipo, **Inter** para el resto.
+- Foco del control remoto: **contorno de 3 px `#2E8BFF`** separado del elemento, más una leve ampliación (1.04) en tarjetas.
+- Logo: el diafragma de [`design/marca/`](../design/marca). Para el ícono del lanzador, **solo el diafragma, sin texto**. Para el banner de TV de 320×180, el diafragma con "FLARE**BELT**".
+
+## TV · Inicio
+
+![TV Inicio](../design/mockups/tv-inicio.png)
+
+- Menú lateral: Inicio, Pelis, Series, Empezadas, Buscar, Ajustes. A sumar: **Agenda**.
+- Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
+- Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
+- Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
+
+## TV · Ficha de película
+
+![TV Ficha de película](../design/mockups/tv-ficha-pelicula.png)
+
+- Fondo de TMDb a la derecha, que se funde con el fondo de la app.
+- Fecha de estreno completa, duración, géneros y puntaje.
+- Insignias técnicas completas (Dolby Vision con perfil, HDR10, códec y bits, audio, idiomas, subtítulos).
+- Botones: **Retomar desde hh:mm:ss** (principal), Desde el principio, Marcar vista.
+- Abajo, tres paneles: **Audio** (pistas), **Subtítulos** (internos y externos), **Archivo** (nombre, tamaño, fuente y fecha de agregado).
+
+## TV · Serie y episodios
+
+![TV Serie y episodios](../design/mockups/tv-serie-episodios.png)
+
+- Izquierda: fondo, título, fechas (estreno, último emitido, próximo), insignias, interruptor **"Agendar serie"** y progreso ("17 de 25 vistos", o la insignia **"Al día"**), con aviso de los capítulos que faltan en el disco.
+- Derecha: pestañas de temporada, filtro y orden, y lista de capítulos **que están en el disco** con su estado (Vista, Empezada %, Sin ver).
+- Sección **PRÓXIMOS** (solo con la serie agendada): capítulos no estrenados, apagados, con borde punteado, nombre si lo hay y fecha o "Fecha a confirmar".
+- Falta dibujar: el menú de **marcar en bloque** ("Al día", "Temporada vista", "Hasta acá").
+
+## Teléfono · Películas
+
+![Teléfono Películas](../design/mockups/telefono-peliculas.png)
+
+- Filtros en chips (Todas, No vistas, Empezadas) y selector de orden.
+- Grilla de 3 columnas con insignia, barra de progreso en las empezadas y fecha de estreno.
+- Barra inferior: Inicio, Pelis, Series, Ajustes.
+
+## Pantallas sin maqueta todavía
+
+Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Agenda, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.

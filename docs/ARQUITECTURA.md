@@ -1,0 +1,98 @@
+# FlareBelt: arquitectura propuesta
+
+Es una **propuesta** para arrancar. Las decisiones grandes se confirman con Ber antes de escribir código. Todo lo que dependa de una API externa se verifica contra su documentación actual, porque estas notas pueden haber quedado viejas.
+
+## Stack sugerido
+
+| Parte | Propuesta | Por qué |
+|---|---|---|
+| Lenguaje | Kotlin | Estándar actual en Android |
+| UI TV | Jetpack Compose para TV (`androidx.tv`) | Foco y D-pad nativos |
+| UI teléfono | Jetpack Compose (Material 3) | Comparte modelos y lógica con TV |
+| Módulos | `core` (índice, huella, Simkl, TMDb), `app-tv`, `app-phone` o un solo APK con dos interfaces | **A decidir con Ber**: un APK es más simple para las actualizaciones |
+| Base de datos | Room (SQLite) | Ubicada o copiada en la carpeta accesible: ver Datos |
+| SMB | smbj o jcifs-ng | Leer listados y rangos de bytes (huella, encabezados) |
+| Análisis técnico | Extractores de Media3 o `MediaExtractor`, más lectura propia de encabezados MKV/MP4 para Dolby Vision (perfil) y HDR10+ | Validar con archivos reales que detecte DV y HDR10+ |
+| Tareas de fondo | WorkManager | Escaneo periódico, cola de sincronización y backups |
+| Red | OkHttp + Retrofit o Ktor | TMDb, Simkl y GitHub |
+| Imágenes | Coil | Pósters y fondos con caché |
+
+## Modelo de datos (borrador)
+
+- **Fuente:** id, tipo (`local` / `usb` / `smb`), identificador estable (UUID del volumen para USB, host editable para SMB), raíz, último estado (conectada / desconectada / cuándo).
+- **Archivo:** id, fuente, ruta relativa, tamaño, **huella**, fecha de agregado, análisis técnico (JSON o tablas), último visto en el disco.
+- **Título:** tipo (peli o episodio), IDs (TMDb, IMDb, Simkl), serie, temporada, episodio y si la coincidencia es manual.
+- **Estado:** visto (sí o no, fecha), posición, porcentaje y cambio pendiente de subir.
+- **Serie:** IDs, agendada (sí o no), estado en TMDb (en emisión o finalizada) y próximos episodios en caché.
+- **Ajustes:** reproductor, umbral, orden y filtro por pantalla, carpeta de datos, destino de backup y fecha de estreno a usar.
+
+## Huella
+
+```
+huella = sha1( tamaño_en_bytes || primeros_64KB || últimos_64KB )
+```
+
+Al escanear: rutas nuevas sin coincidencia → archivo nuevo. Ruta nueva con la huella de una ruta que desapareció → **mover o renombrar** (se actualiza la ruta y se conserva todo). Dos rutas vivas con la misma huella → copias: se muestran una vez.
+
+## Escaneo y limpieza (pseudocódigo)
+
+```
+para cada fuente:
+  si no responde → marcar desconectada; NO tocar sus archivos; seguir
+  listar archivos de video
+  emparejar por ruta; lo que no empareja, por huella (mover o renombrar)
+  nuevos → analizar + identificar (TMDb) + consultar Simkl
+  faltantes:
+    escaneo automático → preguntar al usuario
+    "Reindexar y limpiar" → borrar del índice (con backup previo)
+```
+
+## TMDb
+
+- API v3 con clave propia, guardada fuera del repo (`local.properties` o similar, nunca commiteada).
+- Idioma de los datos: `es-AR` con respaldo en `es` y después en `en`.
+- La fecha de estreno por país sale de `release_dates`: ver [PENDIENTES.md](PENDIENTES.md).
+- Uso gratuito para fines no comerciales. Si algún día se vende la app, hay que revisar las condiciones.
+
+## Simkl
+
+Documentación: https://api.simkl.org
+
+- **Login en TV:** flujo por **PIN o código de dispositivo**. Verificar en la documentación actual que no necesite `client_secret`, porque **el `client_secret` nunca va dentro del APK**.
+- **Sincronización:**
+  - consultar `sync/activities` para saber si algo cambió
+  - traer solo lo nuevo (`sync/all-items` con fecha desde)
+  - subir con `sync/history` y `sync/history/remove`
+- **Durante la reproducción:** `scrobble/start` al abrir el video y `scrobble/stop` (o `pause`) al volver, con el progreso. Simkl marca vista con 80% o más. Como FlareBelt usa su propio umbral (90% por defecto), si el progreso cruza el umbral propio se agrega con `sync/history`.
+- **Seguir viendo entre dispositivos:** `sync/playback`.
+- **Límites:** 10 GET por segundo y 1 POST por segundo por `client_id` y por usuario. Hay que respetarlos para que no suspendan el `client_id`.
+- **Atribución:** mostrar la marca Simkl y enlazar a la página de Simkl de cada título.
+- **Gratis** para apps no comerciales, y para comerciales con menos de 150 USD por mes de ingresos.
+
+## Reproductor externo
+
+```kotlin
+val intent = Intent(Intent.ACTION_VIEW).apply {
+    setDataAndType(uri, "video/*")
+    setPackage(reproductorElegido)           // ej. el paquete de JustAnotherPlayer
+    putExtra("return_result", true)
+    putExtra("position", posicionMs.toInt())  // para retomar
+    putExtra("title", titulo)
+}
+// startActivityForResult / registerForActivityResult
+// resultado: "end_by" = "playback_completion" | "user", "position", "duration" (ms)
+```
+
+- Para SMB: el reproductor tiene que poder abrir la ruta. Pasar un `smb://` si el reproductor lo soporta, o servir el archivo con un pequeño servidor HTTP local o un `ContentProvider`. **A validar con JustAnotherPlayer.**
+- VLC usa sus propios extras de resultado: implementar un adaptador por reproductor.
+
+## Datos y backup
+
+- Carpeta pública configurable (por defecto `Documents/FlareBelt/`). Ojo con el almacenamiento con alcance (scoped storage) de Android: probar en la TV real qué permiso o método funciona, porque muchas TV no traen el selector de archivos del sistema.
+- Backup: un `.zip` con la base de datos y los ajustes, con fecha. Se guarda en la carpeta local y se copia opcionalmente en una carpeta SMB.
+
+## Actualizaciones
+
+- `GET https://api.github.com/repos/bersoage/FlareBelt/releases/latest` (sin token, porque el repo es público).
+- Comparar con la versión instalada, bajar el APK del release y abrir el instalador (`FileProvider` + `ACTION_VIEW` o `PackageInstaller`).
+- **Clave de firma única** para todas las versiones (keystore fuera del repo).
