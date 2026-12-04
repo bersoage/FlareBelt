@@ -1,0 +1,161 @@
+package app.flarebelt
+
+import android.app.UiModeManager
+import android.content.res.Configuration
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.flarebelt.ui.Fb
+import app.flarebelt.ui.FlareTheme
+import app.flarebelt.ui.Logo
+import app.flarebelt.ui.Section
+import app.flarebelt.ui.SectionContent
+import app.flarebelt.ui.focusRing
+import app.flarebelt.update.UpdateDialog
+import app.flarebelt.update.UpdateState
+import app.flarebelt.update.Updater
+
+class MainActivity : ComponentActivity() {
+    private val update = UpdateState()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val tv = isTv()
+        if (!tv) enableEdgeToEdge()
+        Updater.cleanup(this)
+        setContent {
+            FlareTheme {
+                LaunchedEffect(Unit) { update.checkOnStart() }
+                if (tv) TvRoot(update) else PhoneRoot(update)
+                UpdateDialog(update)
+            }
+        }
+    }
+
+    private fun isTv(): Boolean {
+        val ui = getSystemService(UiModeManager::class.java)
+        return ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature("android.software.leanback")
+    }
+}
+
+/** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
+@Composable
+private fun TvRoot(update: UpdateState) {
+    var section by rememberSaveable { mutableStateOf(Section.INICIO) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+
+    Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
+        Column(
+            Modifier.width(260.dp).fillMaxHeight().background(Fb.Menu).padding(horizontal = 20.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.padding(start = 12.dp, bottom = 28.dp)) { Logo(28) }
+            Section.entries.forEach { s ->
+                val selected = s == section
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (s == Section.INICIO) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { if (it.isFocused) section = s }
+                        .focusRing(RoundedCornerShape(14.dp))
+                        .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
+                        .clickable { section = s }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(s.icon, null, tint = if (selected) Fb.AcentoSuave else Fb.Texto2, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        s.label,
+                        color = if (selected) Fb.Texto else Fb.Texto2,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 40.dp),
+        ) {
+            Text(section.label, style = androidx.compose.material3.MaterialTheme.typography.displayMedium, color = Fb.Texto)
+            Spacer(Modifier.height(24.dp))
+            SectionContent(section, update, compact = false)
+        }
+    }
+}
+
+/** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */
+private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.AJUSTES)
+
+@Composable
+private fun PhoneRoot(update: UpdateState) {
+    var section by rememberSaveable { mutableStateOf(Section.INICIO) }
+    Scaffold(
+        containerColor = Fb.Fondo,
+        bottomBar = {
+            NavigationBar(containerColor = Fb.Menu) {
+                phoneSections.forEach { s ->
+                    NavigationBarItem(
+                        selected = s == section,
+                        onClick = { section = s },
+                        icon = { Icon(s.icon, null) },
+                        label = { Text(s.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Fb.AcentoSuave, selectedTextColor = Fb.Texto,
+                            indicatorColor = Fb.AcentoSuaveFondo,
+                            unselectedIconColor = Fb.Texto2, unselectedTextColor = Fb.Texto2,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+        ) {
+            if (section == Section.INICIO) Logo(30) else
+                Text(section.label, style = androidx.compose.material3.MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+            Spacer(Modifier.height(16.dp))
+            SectionContent(section, update, compact = true)
+        }
+    }
+}
