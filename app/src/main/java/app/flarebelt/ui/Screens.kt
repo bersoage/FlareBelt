@@ -41,7 +41,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import app.flarebelt.R
+import app.flarebelt.data.SourceRow
+import app.flarebelt.scan.Item
+import app.flarebelt.scan.humanSize
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import app.flarebelt.update.UpdateState
 import app.flarebelt.update.Updater
 import kotlinx.coroutines.launch
@@ -107,78 +118,153 @@ fun StatusChip(text: String, on: Boolean) {
     }
 }
 
-/** Contenido de cada sección. En esta beta casi todo es "Próximamente", salvo Ajustes. */
-@Composable
-fun SectionContent(section: Section, update: UpdateState, compact: Boolean, first: Modifier = Modifier) {
+/** Lo que la pantalla necesita de la biblioteca. */
+data class LibView(val sources: List<SourceRow>, val items: List<Item>, val counts: Map<Long, Int>)
+
+private val agregado = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
+
+/** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
+fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
     when (section) {
-        Section.AJUSTES -> SettingsContent(update, compact, first)
-        Section.INICIO -> Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Card(first.fillMaxWidth()) {
-                Column {
-                    Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                    Text(
-                        "Tu biblioteca de pelis y series para la tele. Esta es la beta ${Updater.installed.takeIf { it > 0 } ?: "de desarrollo"}: " +
-                            "por ahora es el esqueleto, que ya se actualiza solo desde GitHub.",
-                        color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Lo que viene", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-                    roadmap.forEachIndexed { i, s ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(26.dp).background(if (i == 0) Fb.Acento else Fb.AcentoSuaveFondo, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("${i + 1}", color = if (i == 0) Color.White else Fb.AcentoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                            Spacer(Modifier.width(12.dp))
-                            Text(s + if (i == 0) "  ✓" else "", color = if (i == 0) Fb.Texto else Fb.Texto2)
-                        }
+        Section.AJUSTES -> {
+            item { UpdateCard(update, first) }
+            item { SourcesCard(lib.sources, lib.counts) }
+            item { AboutCard(if (compact) 96.dp else 150.dp) }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column {
+                        Text("Próximamente en Ajustes", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+                        Text(
+                            "Cuenta de Simkl, reproductor (recomendado: JustAnotherPlayer), umbral de visto, carpeta de datos y backup.",
+                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
                 }
             }
         }
-        else -> Card(first.fillMaxWidth()) {
-            Column {
-                Text("Próximamente", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                Text(section.soon, color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+        Section.INICIO -> {
+            item {
+                Card(first.fillMaxWidth()) {
+                    Column {
+                        Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(
+                            if (lib.sources.isEmpty()) "Para empezar, agregá tus carpetas de videos en Ajustes → Fuentes de video."
+                            else "${lib.items.count { !it.series }} pelis y ${lib.items.count { it.series }} capítulos en ${lib.sources.size} fuentes. " +
+                                "Las carátulas y los datos llegan con TMDb en la próxima beta.",
+                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+            if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
+            val recent = lib.items.sortedByDescending { it.addedAt }.take(12)
+            if (recent.isNotEmpty()) {
+                item { Header("Recién agregadas") }
+                items(recent, key = { "r" + it.fingerprint }) { ItemRow(it) }
+            }
+            item { Roadmap() }
+        }
+        Section.PELIS, Section.SERIES -> {
+            val list = lib.items.filter { it.series == (section == Section.SERIES) }
+            if (list.isEmpty()) item {
+                Card(first.fillMaxWidth()) {
+                    Column {
+                        Text(if (lib.sources.isEmpty()) "Sin fuentes todavía" else "No encontré nada acá", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(
+                            if (lib.sources.isEmpty()) "Agregá tus carpetas en Ajustes → Fuentes de video."
+                            else if (section == Section.SERIES) "Los capítulos se reconocen por el nombre (S01E02 o 1x02)."
+                            else "Las pelis aparecen cuando las fuentes tengan archivos .mkv o .mp4.",
+                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            } else {
+                item {
+                    Text(
+                        "${list.size} ${if (section == Section.SERIES) "capítulos" else "pelis"} · por ahora por nombre de archivo; el orden por estreno llega con TMDb",
+                        color = Fb.Texto2,
+                    )
+                }
+                itemsIndexed(list, key = { _, it -> it.fingerprint }) { i, it -> ItemRow(it, if (i == 0) first else Modifier) }
+            }
+        }
+        else -> item {
+            Card(first.fillMaxWidth()) {
+                Column {
+                    Text("Próximamente", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                    Text(section.soon, color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SettingsContent(update: UpdateState, compact: Boolean, first: Modifier) {
-    val scope = rememberCoroutineScope()
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Esta tarjeta no toma el foco: lo toma su botón.
-        Card(Modifier.fillMaxWidth(), focusable = false) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Actualizaciones", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-                Text(
-                    if (Updater.installed > 0) "Versión instalada: beta ${Updater.installed}" else "Versión de desarrollo",
-                    color = Fb.Texto2,
-                )
-                Button(
-                    onClick = { scope.launch { update.checkNow() } },
-                    enabled = !update.checking,
-                    colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                    modifier = first.focusRing(RoundedCornerShape(50)),
-                ) { Text(if (update.checking) "Buscando…" else "Buscar actualizaciones") }
-                update.message?.let { Text(it, color = Fb.Texto2) }
+private fun Header(text: String) {
+    Text(text, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** Estado de cada fuente (docs/UI.md: conectada o desconectada). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceChips(sources: List<SourceRow>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        sources.forEach { StatusChip(it.name, it.connected) }
+    }
+}
+
+/** Un video de la biblioteca (sin carátula todavía). */
+@Composable
+private fun ItemRow(it: Item, modifier: Modifier = Modifier) {
+    Card(modifier.fillMaxWidth()) {
+        Column {
+            Text(it.title, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+            Text(
+                listOf(humanSize(it.size), it.sources.joinToString(" + "), "agregada " + agregado.format(Date(it.addedAt))).joinToString(" · "),
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
+            )
+            if (!it.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun Roadmap() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Lo que viene", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            roadmap.forEachIndexed { i, s ->
+                val done = i < 2
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(26.dp).background(if (done) Fb.Acento else Fb.AcentoSuaveFondo, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("${i + 1}", color = if (done) Color.White else Fb.AcentoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.width(12.dp))
+                    Text(s + if (done) "  ✓" else "", color = if (done) Fb.Texto else Fb.Texto2)
+                }
             }
         }
-        AboutCard(if (compact) 96.dp else 150.dp)
-        Card(Modifier.fillMaxWidth()) {
-            Column {
-                Text("Próximamente en Ajustes", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-                Text(
-                    "Fuentes de video, cuenta de Simkl, reproductor (recomendado: JustAnotherPlayer), umbral de visto, " +
-                        "carpeta de datos y backup.",
-                    color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+    }
+}
+
+@Composable
+private fun UpdateCard(update: UpdateState, first: Modifier) {
+    val scope = rememberCoroutineScope()
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Actualizaciones", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                if (Updater.installed > 0) "Versión instalada: beta ${Updater.installed}" else "Versión de desarrollo",
+                color = Fb.Texto2,
+            )
+            Button(
+                onClick = { scope.launch { update.checkNow() } },
+                enabled = !update.checking,
+                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+                modifier = first.focusRing(RoundedCornerShape(50)),
+            ) { Text(if (update.checking) "Buscando…" else "Buscar actualizaciones") }
+            update.message?.let { Text(it, color = Fb.Texto2) }
         }
     }
 }

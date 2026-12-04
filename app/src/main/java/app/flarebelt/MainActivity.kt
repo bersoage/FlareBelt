@@ -16,13 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -52,8 +49,23 @@ import androidx.compose.ui.unit.dp
 import app.flarebelt.ui.Fb
 import app.flarebelt.ui.FlareTheme
 import app.flarebelt.ui.Logo
+import app.flarebelt.ui.LibView
+import app.flarebelt.ui.MissingDialog
 import app.flarebelt.ui.Section
-import app.flarebelt.ui.SectionContent
+import app.flarebelt.ui.sectionItems
+import app.flarebelt.scan.Library
+import app.flarebelt.scan.buildItems
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.flarebelt.ui.focusRing
 import app.flarebelt.update.UpdateDialog
 import app.flarebelt.update.UpdateState
@@ -67,13 +79,22 @@ class MainActivity : ComponentActivity() {
         val tv = isTv()
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
+        Library.init(this)
         setContent {
             FlareTheme {
                 LaunchedEffect(Unit) { update.checkOnStart() }
-                if (tv) TvRoot(update) else PhoneRoot(update)
+                val lib = rememberLib()
+                if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                 UpdateDialog(update)
+                if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
             }
         }
+    }
+
+    /** Escaneo automático al abrir (docs/REQUISITOS.md §2). */
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch { Library.autoScan() }
     }
 
     private fun isTv(): Boolean {
@@ -83,15 +104,32 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Fuentes y archivos del índice, armados fuera del hilo de la pantalla. */
+@Composable
+private fun rememberLib(): LibView {
+    val sourcesFlow = remember { Library.dao.sources() }
+    val filesFlow = remember { Library.dao.files() }
+    val sources by sourcesFlow.collectAsState(initial = emptyList())
+    val files by filesFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), emptyList(), emptyMap()), sources, files) {
+        value = withContext(Dispatchers.Default) {
+            LibView(sources, buildItems(sources, files), files.groupingBy { it.sourceId }.eachCount())
+        }
+    }
+    return view
+}
+
 /** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
 @Composable
-private fun TvRoot(update: UpdateState) {
+private fun TvRoot(update: UpdateState, lib: LibView) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
     // Un "ancla" por ítem del menú, para volver al que estabas con ← o Atrás.
     val menu = remember { Section.entries.associateWith { FocusRequester() } }
     // Primer elemento de la sección: ahí cae el foco al entrar con →.
     val firstInContent = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
+    val list = remember(section) { LazyListState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
@@ -124,24 +162,27 @@ private fun TvRoot(update: UpdateState) {
                 }
             }
         }
-        Column(
-            Modifier
+        LazyColumn(
+            state = list,
+            modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .onFocusChanged { inContent = it.hasFocus }
-                // ← o Atrás desde el contenido: vuelve al ítem del menú de esta sección.
+                // ← o Atrás desde el contenido: vuelve al ítem del menú de esta sección (y la lista vuelve arriba).
                 .onPreviewKeyEvent { e ->
                     val back = e.key == Key.Back || e.key == Key.DirectionLeft
                     if (!inContent || !back) return@onPreviewKeyEvent false
-                    if (e.type == KeyEventType.KeyDown) runCatching { menu.getValue(section).requestFocus() }
+                    if (e.type == KeyEventType.KeyDown) {
+                        runCatching { menu.getValue(section).requestFocus() }
+                        scope.launch { list.scrollToItem(0) }
+                    }
                     true
-                }
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 48.dp, vertical = 40.dp),
+                },
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(section.label, style = androidx.compose.material3.MaterialTheme.typography.displayMedium, color = Fb.Texto)
-            Spacer(Modifier.height(24.dp))
-            SectionContent(section, update, compact = false, first = Modifier.focusRequester(firstInContent))
+            item { Text(section.label, style = MaterialTheme.typography.displayMedium, color = Fb.Texto) }
+            sectionItems(section, update, lib, compact = false, first = Modifier.focusRequester(firstInContent))
         }
     }
 }
@@ -150,8 +191,9 @@ private fun TvRoot(update: UpdateState) {
 private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.AJUSTES)
 
 @Composable
-private fun PhoneRoot(update: UpdateState) {
+private fun PhoneRoot(update: UpdateState, lib: LibView) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
+    val list = remember(section) { LazyListState() }
     Scaffold(
         containerColor = Fb.Fondo,
         bottomBar = {
@@ -172,13 +214,17 @@ private fun PhoneRoot(update: UpdateState) {
             }
         },
     ) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (section == Section.INICIO) Logo(30) else
-                Text(section.label, style = androidx.compose.material3.MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-            Spacer(Modifier.height(16.dp))
-            SectionContent(section, update, compact = true)
+            item {
+                if (section == Section.INICIO) Logo(30)
+                else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+            }
+            sectionItems(section, update, lib, compact = true, first = Modifier)
         }
     }
 }

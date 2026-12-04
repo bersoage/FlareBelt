@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 // Número de beta: lo pone GitHub Actions al compilar. Compilado a mano queda en 0 ("dev").
@@ -64,6 +65,12 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+    packaging {
+        resources {
+            // Choques de archivos de BouncyCastle (lo usa smbj para entrar a Windows)
+            excludes += listOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST")
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -80,4 +87,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // Índice (docs/ARQUITECTURA.md: Room)
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    // Carpetas compartidas de Windows (SMB2/3)
+    implementation("com.hierynomus:smbj:0.13.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
 }
