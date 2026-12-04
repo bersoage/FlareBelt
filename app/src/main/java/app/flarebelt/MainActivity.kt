@@ -40,7 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.flarebelt.ui.Fb
@@ -81,8 +87,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TvRoot(update: UpdateState) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // Un "ancla" por ítem del menú, para volver al que estabas con ← o Atrás.
+    val menu = remember { Section.entries.associateWith { FocusRequester() } }
+    // Primer elemento de la sección: ahí cae el foco al entrar con →.
+    val firstInContent = remember { FocusRequester() }
+    var inContent by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
         Column(
@@ -95,7 +105,8 @@ private fun TvRoot(update: UpdateState) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .then(if (s == Section.INICIO) Modifier.focusRequester(first) else Modifier)
+                        .focusRequester(menu.getValue(s))
+                        .focusProperties { right = firstInContent }
                         .onFocusChanged { if (it.isFocused) section = s }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
@@ -114,11 +125,23 @@ private fun TvRoot(update: UpdateState) {
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 40.dp),
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .onFocusChanged { inContent = it.hasFocus }
+                // ← o Atrás desde el contenido: vuelve al ítem del menú de esta sección.
+                .onPreviewKeyEvent { e ->
+                    val back = e.key == Key.Back || e.key == Key.DirectionLeft
+                    if (!inContent || !back) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) runCatching { menu.getValue(section).requestFocus() }
+                    true
+                }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 48.dp, vertical = 40.dp),
         ) {
             Text(section.label, style = androidx.compose.material3.MaterialTheme.typography.displayMedium, color = Fb.Texto)
             Spacer(Modifier.height(24.dp))
-            SectionContent(section, update, compact = false)
+            SectionContent(section, update, compact = false, first = Modifier.focusRequester(firstInContent))
         }
     }
 }

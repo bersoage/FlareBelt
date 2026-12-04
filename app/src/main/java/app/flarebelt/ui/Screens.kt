@@ -3,6 +3,7 @@ package app.flarebelt.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,10 +82,12 @@ fun Logo(size: Int = 34) {
     )
 }
 
+/** Tarjeta. Con [focusable] la toma el control remoto (borde azul y leve agrandado, docs/UI.md). */
 @Composable
-fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Card(modifier: Modifier = Modifier, focusable: Boolean = true, content: @Composable () -> Unit) {
     Box(
         modifier
+            .then(if (focusable) Modifier.focusRing(RoundedCornerShape(21.dp), grow = true).focusable() else Modifier)
             .background(Fb.Superficie, RoundedCornerShape(18.dp))
             .border(1.dp, Fb.Linea, RoundedCornerShape(18.dp))
             .padding(24.dp),
@@ -106,11 +109,11 @@ fun StatusChip(text: String, on: Boolean) {
 
 /** Contenido de cada sección. En esta beta casi todo es "Próximamente", salvo Ajustes. */
 @Composable
-fun SectionContent(section: Section, update: UpdateState, compact: Boolean) {
+fun SectionContent(section: Section, update: UpdateState, compact: Boolean, first: Modifier = Modifier) {
     when (section) {
-        Section.AJUSTES -> SettingsContent(update, compact)
+        Section.AJUSTES -> SettingsContent(update, compact, first)
         Section.INICIO -> Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Card(Modifier.fillMaxWidth()) {
+            Card(first.fillMaxWidth()) {
                 Column {
                     Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                     Text(
@@ -136,7 +139,7 @@ fun SectionContent(section: Section, update: UpdateState, compact: Boolean) {
                 }
             }
         }
-        else -> Card(Modifier.fillMaxWidth()) {
+        else -> Card(first.fillMaxWidth()) {
             Column {
                 Text("Próximamente", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                 Text(section.soon, color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
@@ -146,10 +149,11 @@ fun SectionContent(section: Section, update: UpdateState, compact: Boolean) {
 }
 
 @Composable
-private fun SettingsContent(update: UpdateState, compact: Boolean) {
+private fun SettingsContent(update: UpdateState, compact: Boolean, first: Modifier) {
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Card(Modifier.fillMaxWidth()) {
+        // Esta tarjeta no toma el foco: lo toma su botón.
+        Card(Modifier.fillMaxWidth(), focusable = false) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Actualizaciones", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
                 Text(
@@ -160,7 +164,7 @@ private fun SettingsContent(update: UpdateState, compact: Boolean) {
                     onClick = { scope.launch { update.checkNow() } },
                     enabled = !update.checking,
                     colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                    modifier = first.focusRing(RoundedCornerShape(50)),
                 ) { Text(if (update.checking) "Buscando…" else "Buscar actualizaciones") }
                 update.message?.let { Text(it, color = Fb.Texto2) }
             }

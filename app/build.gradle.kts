@@ -45,7 +45,10 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Achica el APK (sobre todo el paquete de íconos): de ~42 MB a pocos MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Sin los secretos (compilación local o de prueba) se firma con la clave de depuración y NO se publica.
             signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
