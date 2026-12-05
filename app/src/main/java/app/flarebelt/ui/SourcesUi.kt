@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.flarebelt.data.SourceRow
+import app.flarebelt.diag.Crash
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.LocalFs
 import app.flarebelt.scan.MissingAsk
@@ -329,6 +330,7 @@ private fun SmbFormDialog(
     onBrowse: (SourceRow, SmbBrowser) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     var host by remember { mutableStateOf(edit?.host ?: "") }
     var user by remember { mutableStateOf(edit?.user ?: "") }
     var pass by remember { mutableStateOf(edit?.password ?: "") }
@@ -337,10 +339,7 @@ private fun SmbFormDialog(
     var working by remember { mutableStateOf(false) }
 
     val fHost = remember { FocusRequester() }
-    val fUser = remember { FocusRequester() }
-    val fPass = remember { FocusRequester() }
-    val fName = remember { FocusRequester() }
-    val fGo = remember { FocusRequester() }
+    var input by remember { mutableStateOf<Input?>(null) }
     LaunchedEffect(Unit) { delay(150); runCatching { fHost.requestFocus() } }
 
     fun form() = (edit ?: SourceRow(kind = "smb", name = "")).copy(
@@ -351,31 +350,38 @@ private fun SmbFormDialog(
         onDismissRequest = { if (!working) onCancel() }, containerColor = Fb.Superficie,
         title = { Text(if (edit == null) "PC con Windows" else "Editar «${edit.name}»") },
         text = {
-            // Campos fijos (sin lista que se desplace: en la tele se come las flechas) y orden de foco marcado a mano.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("IP o nombre de la PC", host, KeyboardType.Uri, me = fHost, prev = null, next = fUser) { host = it }
-                Field("Usuario (vacío = sin usuario)", user, me = fUser, prev = fHost, next = fPass) { user = it }
-                Field("Contraseña", pass, KeyboardType.Password, password = true, me = fPass, prev = fUser, next = if (edit != null) fName else fGo) { pass = it }
-                if (edit != null) Field("Nombre en FlareBelt", name, me = fName, prev = fPass, next = fGo) { name = it }
+            // Sin campos de texto en el cartel (en la tele se enciman al abrirse el teclado):
+            // cada renglón abre su propio cartelito con un solo campo.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ValueRow("IP o nombre de la PC", host, me = fHost) { input = Input("IP o nombre de la PC", host, KeyboardType.Uri, false) { host = it } }
+                ValueRow("Usuario", user.ifEmpty { "(sin usuario)" }) { input = Input("Usuario (vacío = sin usuario)", user, KeyboardType.Email, false) { user = it } }
+                ValueRow("Contraseña", if (pass.isEmpty()) "(sin contraseña)" else "•".repeat(pass.length)) { input = Input("Contraseña", pass, KeyboardType.Password, true) { pass = it } }
+                if (edit != null) ValueRow("Nombre en FlareBelt", name) { input = Input("Nombre en FlareBelt", name, KeyboardType.Text, false) { name = it } }
                 Text(
                     "Con cuenta de Microsoft, el usuario es tu mail y la contraseña la de esa cuenta.",
                     color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                 )
                 error?.let { Text(it, color = Fb.Empezada) }
-                if (working) CircularProgressIndicator(color = Fb.Acento)
+                if (working) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(color = Fb.Acento)
+                    Text("Conectando con la PC…", color = Fb.Texto2)
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !working && host.isNotBlank(),
-                modifier = Modifier.focusRequester(fGo).focusProperties { up = if (edit != null) fName else fPass }.focusRing(),
+                modifier = Modifier.focusRing(),
                 onClick = {
                     working = true; error = null
                     val f = form()
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { runCatching { SmbBrowser(f.host, f.user, f.password) } }
                         working = false
-                        r.onSuccess { onBrowse(f, it) }.onFailure { error = Library.friendly(it) }
+                        r.onSuccess { onBrowse(f, it) }.onFailure {
+                            error = Library.friendly(it) + "\n(" + it.javaClass.simpleName + ")"
+                            runCatching { Crash.save(ctx, "Error al conectar con la PC (no se cerró)", it) }
+                        }
                     }
                 },
             ) { Text(if (edit == null) "Buscar carpetas compartidas" else "Cambiar carpeta") }
@@ -394,37 +400,48 @@ private fun SmbFormDialog(
             }
         },
     )
+    input?.let { i -> InputDialog(i) { input = null } }
 }
 
+/** Un dato a editar en su propio cartelito. */
+private class Input(val label: String, val value: String, val type: KeyboardType, val password: Boolean, val onOk: (String) -> Unit)
+
+/** Renglón que muestra un dato; con OK se edita. */
 @Composable
-private fun Field(
-    label: String,
-    value: String,
-    type: KeyboardType = KeyboardType.Text,
-    password: Boolean = false,
-    me: FocusRequester,
-    prev: FocusRequester?,
-    next: FocusRequester,
-    onChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (password) ImeAction.Done else ImeAction.Next),
-        keyboardActions = KeyboardActions(onNext = { runCatching { next.requestFocus() } }, onDone = { runCatching { next.requestFocus() } }),
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        modifier = Modifier
+private fun ValueRow(label: String, value: String, me: FocusRequester? = null, onClick: () -> Unit) {
+    Column(
+        Modifier
             .fillMaxWidth()
-            .focusRequester(me)
-            .focusProperties { up = prev ?: FocusRequester.Default; down = next }
-            // ↑↓ del control siempre cambian de renglón, aunque el campo esté en modo escritura.
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key) {
-                    Key.DirectionDown -> { runCatching { next.requestFocus() }; true }
-                    Key.DirectionUp -> prev?.let { runCatching { it.requestFocus() }; true } ?: false
-                    else -> false
-                }
-            },
+            .then(if (me != null) Modifier.focusRequester(me) else Modifier)
+            .focusRing(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        Text(value.ifEmpty { "—" }, color = Fb.Texto)
+    }
+}
+
+/** Un solo campo de texto: en la tele es lo único que anda bien con el teclado en pantalla. */
+@Composable
+private fun InputDialog(i: Input, onClose: () -> Unit) {
+    var v by remember { mutableStateOf(i.value) }
+    val f = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onClose, containerColor = Fb.Superficie,
+        title = { Text(i.label) },
+        text = {
+            OutlinedTextField(
+                value = v, onValueChange = { v = it }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = i.type, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { i.onOk(v.trim().takeIf { !i.password } ?: v); onClose() }),
+                visualTransformation = if (i.password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                modifier = Modifier.fillMaxWidth().focusRequester(f),
+            )
+        },
+        confirmButton = { TextButton(onClick = { i.onOk(if (i.password) v else v.trim()); onClose() }, modifier = Modifier.focusRing()) { Text("Aceptar") } },
+        dismissButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text("Cancelar") } },
     )
 }
 

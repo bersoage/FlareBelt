@@ -21,3 +21,10 @@
 -dontwarn org.checkerframework.**
 -dontwarn javax.annotation.**
 -dontwarn org.apache.commons.**
+
+# Beta 6: que no se pierda nada de lo que usa la conexión con Windows al achicar el APK.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+-keep class org.slf4j.** { *; }
+-keep class com.google.common.** { *; }
+-keep class org.apache.commons.** { *; }
+-keep class com.hierynomus.asn1.** { *; }

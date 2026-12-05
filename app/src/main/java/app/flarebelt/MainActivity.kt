@@ -50,6 +50,8 @@ import app.flarebelt.ui.Fb
 import app.flarebelt.ui.FlareTheme
 import app.flarebelt.ui.Logo
 import app.flarebelt.ui.LibView
+import app.flarebelt.ui.CrashDialog
+import app.flarebelt.diag.Crash
 import app.flarebelt.ui.MissingDialog
 import app.flarebelt.ui.Section
 import app.flarebelt.ui.sectionItems
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Crash.install(this)
         val tv = isTv()
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
@@ -86,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                 UpdateDialog(update)
                 if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
+                CrashDialog()
             }
         }
     }
