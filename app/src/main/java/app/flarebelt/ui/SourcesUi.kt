@@ -15,7 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.delay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -325,6 +336,13 @@ private fun SmbFormDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
 
+    val fHost = remember { FocusRequester() }
+    val fUser = remember { FocusRequester() }
+    val fPass = remember { FocusRequester() }
+    val fName = remember { FocusRequester() }
+    val fGo = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(150); runCatching { fHost.requestFocus() } }
+
     fun form() = (edit ?: SourceRow(kind = "smb", name = "")).copy(
         host = host.trim().trimStart('\\', '/'), user = user.trim(), password = pass, name = name.trim(),
     )
@@ -333,25 +351,24 @@ private fun SmbFormDialog(
         onDismissRequest = { if (!working) onCancel() }, containerColor = Fb.Superficie,
         title = { Text(if (edit == null) "PC con Windows" else "Editar «${edit.name}»") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Field("IP o nombre de la PC", host, KeyboardType.Uri) { host = it } }
-                item { Field("Usuario (vacío = sin usuario)", user) { user = it } }
-                item { Field("Contraseña", pass, KeyboardType.Password, password = true) { pass = it } }
-                if (edit != null) item { Field("Nombre en FlareBelt", name) { name = it } }
-                item {
-                    Text(
-                        "Con cuenta de Microsoft, el usuario es tu mail y la contraseña la de esa cuenta.",
-                        color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                error?.let { item { Text(it, color = Fb.Empezada) } }
-                if (working) item { CircularProgressIndicator(color = Fb.Acento) }
+            // Campos fijos (sin lista que se desplace: en la tele se come las flechas) y orden de foco marcado a mano.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("IP o nombre de la PC", host, KeyboardType.Uri, me = fHost, prev = null, next = fUser) { host = it }
+                Field("Usuario (vacío = sin usuario)", user, me = fUser, prev = fHost, next = fPass) { user = it }
+                Field("Contraseña", pass, KeyboardType.Password, password = true, me = fPass, prev = fUser, next = if (edit != null) fName else fGo) { pass = it }
+                if (edit != null) Field("Nombre en FlareBelt", name, me = fName, prev = fPass, next = fGo) { name = it }
+                Text(
+                    "Con cuenta de Microsoft, el usuario es tu mail y la contraseña la de esa cuenta.",
+                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                )
+                error?.let { Text(it, color = Fb.Empezada) }
+                if (working) CircularProgressIndicator(color = Fb.Acento)
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !working && host.isNotBlank(),
-                modifier = Modifier.focusRing(),
+                modifier = Modifier.focusRequester(fGo).focusProperties { up = if (edit != null) fName else fPass }.focusRing(),
                 onClick = {
                     working = true; error = null
                     val f = form()
@@ -380,12 +397,34 @@ private fun SmbFormDialog(
 }
 
 @Composable
-private fun Field(label: String, value: String, type: KeyboardType = KeyboardType.Text, password: Boolean = false, onChange: (String) -> Unit) {
+private fun Field(
+    label: String,
+    value: String,
+    type: KeyboardType = KeyboardType.Text,
+    password: Boolean = false,
+    me: FocusRequester,
+    prev: FocusRequester?,
+    next: FocusRequester,
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = type),
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (password) ImeAction.Done else ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { runCatching { next.requestFocus() } }, onDone = { runCatching { next.requestFocus() } }),
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(me)
+            .focusProperties { up = prev ?: FocusRequester.Default; down = next }
+            // ↑↓ del control siempre cambian de renglón, aunque el campo esté en modo escritura.
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionDown -> { runCatching { next.requestFocus() }; true }
+                    Key.DirectionUp -> prev?.let { runCatching { it.requestFocus() }; true } ?: false
+                    else -> false
+                }
+            },
     )
 }
 
