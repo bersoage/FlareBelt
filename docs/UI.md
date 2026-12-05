@@ -56,6 +56,17 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 - Grilla de 3 columnas con insignia, barra de progreso en las empezadas y fecha de estreno.
 - Barra inferior: Inicio, Pelis, Series, Ajustes.
 
+## Navegación con el control
+
+Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las que vengan.
+
+**Niveles.** Nivel 0 = menú lateral. Nivel 1 = la pantalla principal de cada sección (por ejemplo Series). Nivel 2 y siguientes = lo que se abre desde ahí (por ejemplo serie → temporada → capítulo con su info y reproducción).
+
+- **Flechas (↑ ↓ → ←):** se mueven **de a un elemento por vez**, al más cercano en esa dirección, sin saltear nada. Si la lista es larga, la pantalla se desplaza sola. En un borde sin nada más, el foco se queda donde está.
+- **← es la única excepción:** cuando ya no queda nada a la izquierda, salta al menú lateral, al ítem de la **sección actual** (nunca cambia de sección sin querer). Funciona desde cualquier nivel.
+- **Volver:** sube **un nivel por vez** (capítulo → temporada → serie → Series → menú). Al subir, el foco cae en lo que se había elegido (si volvés de "Temporada 3", quedás sobre "Temporada 3"). Con un cartel abierto, Volver solo cierra el cartel. Desde el menú lateral, sale de la app.
+- **→ desde el menú:** vuelve exactamente adonde estabas (mismo nivel y mismo elemento), no al principio.
+
 ## Pantallas sin maqueta todavía
 
 Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Agenda, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.

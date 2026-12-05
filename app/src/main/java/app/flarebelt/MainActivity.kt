@@ -38,6 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -126,16 +131,20 @@ private fun rememberLib(): LibView {
 }
 
 /** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TvRoot(update: UpdateState, lib: LibView) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
-    // Un "ancla" por ítem del menú, para volver al que estabas con ← o Atrás.
+    // Navegación con el control: ver docs/UI.md, "Navegación con el control".
+    // Un "ancla" por ítem del menú (nivel 0), para volver al de la sección actual.
     val menu = remember { Section.entries.associateWith { FocusRequester() } }
-    // Primer elemento de la sección: ahí cae el foco al entrar con →.
+    // El contenido (nivel 1 en adelante) recuerda el último elemento con foco; si no hay, el primero.
+    val content = remember { FocusRequester() }
     val firstInContent = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
     val list = remember(section) { LazyListState() }
-    val scope = rememberCoroutineScope()
+    // Volver: por ahora solo existe el nivel 1, así que sube al menú. Con un cartel abierto lo cierra el cartel.
+    BackHandler(enabled = inContent) { runCatching { menu.getValue(section).requestFocus() } }
     LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
@@ -150,7 +159,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     Modifier
                         .fillMaxWidth()
                         .focusRequester(menu.getValue(s))
-                        .focusProperties { right = firstInContent }
+                        .focusProperties { right = content }
                         .onFocusChanged { if (it.isFocused) section = s }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
@@ -174,16 +183,13 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .weight(1f)
                 .fillMaxHeight()
                 .onFocusChanged { inContent = it.hasFocus }
-                // ← o Atrás desde el contenido: vuelve al ítem del menú de esta sección (y la lista vuelve arriba).
-                .onPreviewKeyEvent { e ->
-                    val back = e.key == Key.Back || e.key == Key.DirectionLeft
-                    if (!inContent || !back) return@onPreviewKeyEvent false
-                    if (e.type == KeyEventType.KeyDown) {
-                        runCatching { menu.getValue(section).requestFocus() }
-                        scope.launch { list.scrollToItem(0) }
-                    }
-                    true
-                },
+                // ← sin nada más a la izquierda: al menú, al ítem de esta sección. ↑ ↓ → en el borde: se queda.
+                .focusProperties {
+                    exit = { dir -> if (dir == FocusDirection.Left) menu.getValue(section) else FocusRequester.Cancel }
+                }
+                .focusRequester(content)
+                .focusRestorer { firstInContent }
+                .focusGroup(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
