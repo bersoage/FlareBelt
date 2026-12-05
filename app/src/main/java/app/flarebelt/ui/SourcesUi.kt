@@ -52,7 +52,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
+import app.flarebelt.scan.Discover
+import app.flarebelt.scan.FoundPc
+import androidx.compose.foundation.border
 import app.flarebelt.diag.Crash
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.LocalFs
@@ -73,19 +77,23 @@ private sealed interface Dlg {
     data object NoPermission : Dlg
     data object PickVolume : Dlg
     data class BrowseLocal(val vol: Volume) : Dlg
-    data class SmbForm(val edit: SourceRow?) : Dlg
-    data class BrowseSmb(val form: SourceRow, val fs: SmbBrowser) : Dlg
+    data object Discover : Dlg
+    data class PcForm(val edit: PcRow?, val host: String = "", val name: String = "") : Dlg
+    data class Connecting(val pc: PcRow) : Dlg
+    data class BrowsePc(val pc: PcRow, val fs: SmbBrowser) : Dlg
+    data class Error(val msg: String) : Dlg
     data class Remove(val s: SourceRow) : Dlg
+    data class RemovePc(val pc: PcRow, val folders: Int) : Dlg
     data object Clean : Dlg
 }
 
-private fun kindLabel(k: String) = when (k) { "smb" -> "Carpeta de Windows"; "usb" -> "USB"; else -> "Memoria de la tele" }
 private val fecha = SimpleDateFormat("dd/MM HH:mm", Locale("es"))
+private val btnRound = RoundedCornerShape(50)
 
-/** Ajustes → Fuentes de video. */
+/** Ajustes → Fuentes de video: memoria de la tele y USB, y PCs en red con sus carpetas. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
+fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, Int>) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var dlg by remember { mutableStateOf<Dlg?>(null) }
@@ -93,51 +101,65 @@ fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
         dlg = if (ok || Volumes.canRead(ctx)) Dlg.PickVolume else Dlg.NoPermission
     }
     val busy = Library.status != null
+    val local = sources.filter { it.kind != "smb" }
+    val smb = sources.filter { it.kind == "smb" }
+    val orphans = smb.filter { s -> pcs.none { it.id == s.pcId } }
+    val close: () -> Unit = { dlg = null }
 
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Fuentes de video", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            if (sources.isEmpty()) Text(
-                "Todavía no agregaste ninguna. Podés sumar carpetas de la memoria de la tele, de un USB o de una carpeta compartida de Windows.",
-                color = Fb.Texto2,
-            )
-            sources.forEach { s ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.name, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
-                        val estado = if (s.connected) "Conectada" else "Desconectada"
-                        val detalle = buildList {
-                            add(kindLabel(s.kind)); add(estado); add("${counts[s.id] ?: 0} videos")
-                            if (s.lastScan > 0) add("escaneada ${fecha.format(Date(s.lastScan))}")
-                        }.joinToString(" · ")
-                        Text(detalle, color = if (s.connected) Fb.Texto2 else Fb.Empezada, style = MaterialTheme.typography.bodySmall)
-                        if (s.lastError.isNotBlank()) Text(s.lastError, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+
+            // Memoria de la tele y USB
+            Text("Memoria de la tele y USB", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
+            if (local.isEmpty()) Text("Ninguna carpeta todavía.", color = Fb.Texto2)
+            local.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+            Button(
+                onClick = { if (Volumes.canRead(ctx)) dlg = Dlg.PickVolume else perm.launch(Volumes.readPermission) },
+                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+                modifier = Modifier.focusRing(btnRound),
+            ) { Text("Agregar de la tele o USB") }
+
+            // PCs en red
+            Text("PCs en red", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            if (pcs.isEmpty() && orphans.isEmpty()) Text("Ninguna PC todavía.", color = Fb.Texto2)
+            pcs.forEach { pc ->
+                val mine = smb.filter { it.pcId == pc.id }
+                Column(
+                    Modifier.fillMaxWidth().border(1.dp, Fb.Linea2, RoundedCornerShape(14.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("🖥  " + pc.name, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOf(pc.host, if (pc.user.isBlank()) "sin usuario" else "usuario ${pc.user}").joinToString(" · "),
+                        color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (mine.isEmpty()) Text("Sin carpetas indexadas.", color = Fb.Texto2)
+                    mine.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { dlg = Dlg.Connecting(pc) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+                            modifier = Modifier.focusRing(btnRound),
+                        ) { Text("Agregar carpeta") }
+                        OutlinedButton(onClick = { dlg = Dlg.PcForm(pc) }, modifier = Modifier.focusRing(btnRound)) { Text("Editar PC") }
+                        OutlinedButton(onClick = { dlg = Dlg.RemovePc(pc, mine.size) }, modifier = Modifier.focusRing(btnRound)) { Text("Quitar PC") }
                     }
-                    if (s.kind == "smb") TextButton(onClick = { dlg = Dlg.SmbForm(s) }, modifier = Modifier.focusRing(RoundedCornerShape(50))) { Text("Editar") }
-                    TextButton(onClick = { dlg = Dlg.Remove(s) }, modifier = Modifier.focusRing(RoundedCornerShape(50))) { Text("Quitar") }
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { if (Volumes.canRead(ctx)) dlg = Dlg.PickVolume else perm.launch(Volumes.readPermission) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
-                ) { Text("Agregar de la tele o USB") }
-                Button(
-                    onClick = { dlg = Dlg.SmbForm(null) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
-                ) { Text("Agregar carpeta de Windows") }
-                if (sources.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { scope.launch { Library.scanAll(clean = false) } }, enabled = !busy,
-                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
-                    ) { Text("Escanear ahora") }
-                    OutlinedButton(
-                        onClick = { dlg = Dlg.Clean }, enabled = !busy,
-                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
-                    ) { Text("Reindexar y limpiar") }
-                }
+            orphans.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+            Button(
+                onClick = { dlg = Dlg.Discover },
+                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+                modifier = Modifier.focusRing(btnRound),
+            ) { Text("Agregar PC en red") }
+
+            if (sources.isNotEmpty()) FlowRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(onClick = { scope.launch { Library.scanAll(clean = false) } }, enabled = !busy, modifier = Modifier.focusRing(btnRound)) { Text("Escanear ahora") }
+                OutlinedButton(onClick = { dlg = Dlg.Clean }, enabled = !busy, modifier = Modifier.focusRing(btnRound)) { Text("Reindexar y limpiar") }
             }
             Library.status?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -150,39 +172,32 @@ fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
 
     when (val d = dlg) {
         null -> {}
-        Dlg.NoPermission -> AlertDialog(
-            onDismissRequest = { dlg = null }, containerColor = Fb.Superficie,
-            title = { Text("Falta el permiso") },
-            text = { Text("FlareBelt necesita permiso para leer los videos. Si Android no te lo preguntó, activá \"Acceso a todos los archivos\" (o los permisos de la app) y volvé.") },
-            confirmButton = { TextButton(onClick = { Volumes.openAllFilesAccess(ctx); dlg = null }, modifier = Modifier.focusRing()) { Text("Abrir permisos") } },
-            dismissButton = { TextButton(onClick = { dlg = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        Dlg.NoPermission -> SimpleDialog(
+            "Falta el permiso",
+            "FlareBelt necesita permiso para leer los videos. Si Android no te lo preguntó, activá \"Acceso a todos los archivos\" (o los permisos de la app) y volvé.",
+            ok = "Abrir permisos", onOk = { Volumes.openAllFilesAccess(ctx); close() }, onCancel = close,
         )
         Dlg.PickVolume -> {
             val vols = remember { Volumes.list(ctx) }
             AlertDialog(
-                onDismissRequest = { dlg = null }, containerColor = Fb.Superficie,
+                onDismissRequest = close, containerColor = Fb.Superficie,
                 title = { Text("¿De dónde?") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (vols.isEmpty()) Text("No encuentro ninguna memoria ni USB.", color = Fb.Texto2)
-                        vols.forEach { v ->
-                            PickRow((if (v.usb) "USB · " else "Memoria de la tele · ") + v.name) { dlg = Dlg.BrowseLocal(v) }
-                        }
+                        vols.forEach { v -> PickRow((if (v.usb) "USB · " else "Memoria de la tele · ") + v.name) { dlg = Dlg.BrowseLocal(v) } }
                     }
                 },
                 confirmButton = {},
-                dismissButton = { TextButton(onClick = { dlg = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+                dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cancelar") } },
             )
         }
         is Dlg.BrowseLocal -> FolderBrowser(
-            title = d.vol.name,
-            open = { LocalFs(d.vol.dir) },
-            closeOnDismiss = true,
-            rootPickable = true,
-            start = "",
-            onCancel = { dlg = null },
+            title = d.vol.name, open = { LocalFs(d.vol.dir) }, closeOnDismiss = true, rootPickable = true, start = "",
+            marked = local.filter { it.volume == d.vol.id }.map { it.root }.toSet(),
+            onCancel = close,
             onPick = { rel ->
-                dlg = null
+                close()
                 scope.launch {
                     val id = Library.addSource(
                         SourceRow(
@@ -195,47 +210,228 @@ fun SourcesCard(sources: List<SourceRow>, counts: Map<Long, Int>) {
                 }
             },
         )
-        is Dlg.SmbForm -> SmbFormDialog(d.edit, onCancel = { dlg = null }, onSaved = { dlg = null }, onBrowse = { form, fs -> dlg = Dlg.BrowseSmb(form, fs) })
-        is Dlg.BrowseSmb -> FolderBrowser(
-            title = "\\\\${d.form.host}",
-            open = { d.fs },
-            closeOnDismiss = true,
-            rootPickable = false,
-            start = joinPath(d.form.share, d.form.root),
-            onCancel = { dlg = null },
+        Dlg.Discover -> DiscoverDialog(
+            known = pcs.map { it.host.lowercase() }.toSet(),
+            onCancel = close,
+            onPick = { host, name -> dlg = Dlg.PcForm(null, host, name) },
+        )
+        is Dlg.PcForm -> PcFormDialog(
+            d.edit, d.host, d.name, onCancel = close,
+            onSaved = {
+                close()
+                scope.launch { Library.scanAll(clean = false) }
+            },
+            onConnected = { pc, fs -> dlg = Dlg.BrowsePc(pc, fs) },
+        )
+        is Dlg.Connecting -> ConnectingDialog(d.pc, onCancel = close, onOk = { fs -> dlg = Dlg.BrowsePc(d.pc, fs) }, onError = { dlg = Dlg.Error(it) })
+        is Dlg.BrowsePc -> FolderBrowser(
+            title = d.pc.name, open = { d.fs }, closeOnDismiss = true, rootPickable = false, start = "",
+            marked = smb.filter { it.pcId == d.pc.id }.map { joinPath(it.share, it.root) }.toSet(),
+            onCancel = close,
             onPick = { rel ->
-                dlg = null
+                close()
                 scope.launch {
                     val share = rel.substringBefore('/')
                     val root = rel.substringAfter('/', "")
-                    val auto = share + if (root.isEmpty()) "" else " · " + root.substringAfterLast('/')
-                    val keepName = d.form.id != 0L && d.form.share == share && d.form.root == root
-                    val s = d.form.copy(share = share, root = root, name = if (keepName && d.form.name.isNotBlank()) d.form.name else auto)
-                    val id = if (s.id == 0L) Library.addSource(s) else { Library.updateSource(s); s.id }
+                    val id = Library.addSource(
+                        SourceRow(
+                            kind = "smb", pcId = d.pc.id,
+                            name = share + if (root.isEmpty()) "" else " · " + root.substringAfterLast('/'),
+                            host = d.pc.host, user = d.pc.user, password = d.pc.password, share = share, root = root,
+                        ),
+                    )
                     Library.scanAll(clean = false, only = id)
                 }
             },
         )
-        is Dlg.Remove -> AlertDialog(
-            onDismissRequest = { dlg = null }, containerColor = Fb.Superficie,
-            title = { Text("¿Quitar «${d.s.name}»?") },
-            text = { Text("Se saca la fuente y sus ${counts[d.s.id] ?: 0} videos del índice. Los archivos no se tocan.") },
-            confirmButton = { TextButton(onClick = { scope.launch { Library.removeSource(d.s) }; dlg = null }, modifier = Modifier.focusRing()) { Text("Quitar") } },
-            dismissButton = { TextButton(onClick = { dlg = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        is Dlg.Error -> SimpleDialog("No se pudo conectar", d.msg, ok = "Entendido", onOk = close, onCancel = null)
+        is Dlg.Remove -> SimpleDialog(
+            "¿Quitar «${d.s.name}»?", "Se saca la carpeta y sus ${counts[d.s.id] ?: 0} videos del índice. Los archivos no se tocan.",
+            ok = "Quitar", onOk = { scope.launch { Library.removeSource(d.s) }; close() }, onCancel = close,
         )
-        Dlg.Clean -> AlertDialog(
-            onDismissRequest = { dlg = null }, containerColor = Fb.Superficie,
-            title = { Text("Reindexar y limpiar") },
-            text = {
-                Text(
-                    "Primero hago un backup del índice. Después saco, sin preguntar, lo que ya no está, " +
-                        "pero solo en las fuentes conectadas ahora. Si alguna no responde, en esa no limpio nada y te aviso.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { scope.launch { Library.scanAll(clean = true) }; dlg = null }, modifier = Modifier.focusRing()) { Text("Dale") } },
-            dismissButton = { TextButton(onClick = { dlg = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        is Dlg.RemovePc -> SimpleDialog(
+            "¿Quitar «${d.pc.name}»?", "Se saca la PC y sus ${d.folders} carpetas del índice. Los archivos de la PC no se tocan.",
+            ok = "Quitar", onOk = { scope.launch { Library.removePc(d.pc) }; close() }, onCancel = close,
+        )
+        Dlg.Clean -> SimpleDialog(
+            "Reindexar y limpiar",
+            "Primero hago un backup del índice. Después saco, sin preguntar, lo que ya no está, pero solo en las fuentes conectadas ahora. " +
+                "Si alguna no responde, en esa no limpio nada y te aviso.",
+            ok = "Dale", onOk = { scope.launch { Library.scanAll(clean = true) }; close() }, onCancel = close,
         )
     }
+}
+
+/** Una carpeta indexada con su estado. */
+@Composable
+private fun SourceLine(s: SourceRow, counts: Map<Long, Int>, onRemove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("📁  " + s.name, color = Fb.Texto)
+            val detalle = buildList {
+                add(if (s.connected) "Conectada" else "Desconectada"); add("${counts[s.id] ?: 0} videos")
+                if (s.lastScan > 0) add("escaneada ${fecha.format(Date(s.lastScan))}")
+            }.joinToString(" · ")
+            Text(detalle, color = if (s.connected) Fb.Texto2 else Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+            if (s.lastError.isNotBlank()) Text(s.lastError, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton(onClick = onRemove, modifier = Modifier.focusRing(btnRound)) { Text("Quitar") }
+    }
+}
+
+@Composable
+private fun SimpleDialog(title: String, text: String, ok: String, onOk: () -> Unit, onCancel: (() -> Unit)?) {
+    AlertDialog(
+        onDismissRequest = { (onCancel ?: onOk)() }, containerColor = Fb.Superficie,
+        title = { Text(title) }, text = { Text(text) },
+        confirmButton = { TextButton(onClick = onOk, modifier = Modifier.focusRing()) { Text(ok) } },
+        dismissButton = { if (onCancel != null) TextButton(onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+    )
+}
+
+/** Busca PCs con carpetas compartidas en la red, como NOVA. Siempre se puede cargar a mano. */
+@Composable
+private fun DiscoverDialog(known: Set<String>, onCancel: () -> Unit, onPick: (String, String) -> Unit) {
+    var found by remember { mutableStateOf<List<FoundPc>?>(null) }
+    var progress by remember { mutableStateOf(0 to 0) }
+    LaunchedEffect(Unit) {
+        found = runCatching { Discover.scan { d, t -> progress = d to t } }.getOrDefault(emptyList())
+    }
+    AlertDialog(
+        onDismissRequest = onCancel, containerColor = Fb.Superficie,
+        title = { Text("PCs en la red") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PickRow("✍  Cargar a mano (IP o nombre)") { onPick("", "") }
+                val f = found
+                if (f == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, color = Fb.Acento)
+                    Text(if (progress.second > 0) "Buscando… ${progress.first} de ${progress.second}" else "Buscando…", color = Fb.Texto2)
+                } else if (f.isEmpty()) Text(
+                    "No encontré ninguna. Puede que Windows no se deje ver: cargala a mano con su IP.",
+                    color = Fb.Texto2,
+                ) else LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(f) { pc ->
+                        val already = pc.ip in known || (pc.name?.lowercase() ?: "") in known
+                        val label = (pc.name ?: "PC") + " · " + pc.ip + if (already) "  (ya agregada)" else ""
+                        PickRow("🖥  $label") { onPick(pc.ip, pc.name ?: pc.ip) }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+    )
+}
+
+/** Conecta con una PC ya agregada y abre sus carpetas compartidas. */
+@Composable
+private fun ConnectingDialog(pc: PcRow, onCancel: () -> Unit, onOk: (SmbBrowser) -> Unit, onError: (String) -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(pc) {
+        val r = withContext(Dispatchers.IO) { runCatching { SmbBrowser(pc.host, pc.user, pc.password) } }
+        r.onSuccess(onOk).onFailure {
+            runCatching { Crash.save(ctx, "Error al conectar con la PC (no se cerró)", it) }
+            onError(Library.friendly(it) + "\n(" + it.javaClass.simpleName + ")\n\nSi cambió la IP o la contraseña, usá \"Editar PC\".")
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onCancel, containerColor = Fb.Superficie,
+        title = { Text(pc.name) },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator(strokeWidth = 2.dp, color = Fb.Acento)
+                Text("Conectando con la PC…", color = Fb.Texto2)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+    )
+}
+
+/** Datos de la PC. Al editar, la IP, el usuario y la contraseña valen para todas sus carpetas. */
+@Composable
+private fun PcFormDialog(
+    edit: PcRow?,
+    host0: String,
+    name0: String,
+    onCancel: () -> Unit,
+    onSaved: () -> Unit,
+    onConnected: (PcRow, SmbBrowser) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var host by remember { mutableStateOf(edit?.host ?: host0) }
+    var user by remember { mutableStateOf(edit?.user ?: "") }
+    var pass by remember { mutableStateOf(edit?.password ?: "") }
+    var name by remember { mutableStateOf(edit?.name ?: name0) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
+    val fFirst = remember { FocusRequester() }
+    var input by remember { mutableStateOf<Input?>(null) }
+    LaunchedEffect(Unit) { delay(150); runCatching { fFirst.requestFocus() } }
+
+    fun pc() = (edit ?: PcRow(name = "", host = "")).copy(
+        host = host.trim().trimStart('\\', '/'), user = user.trim(), password = pass,
+        name = name.trim().ifEmpty { host.trim().trimStart('\\', '/') },
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!working) onCancel() }, containerColor = Fb.Superficie,
+        title = { Text(if (edit == null) "Agregar PC" else "Editar «${edit.name}»") },
+        text = {
+            // Sin campos de texto en el cartel (en la tele se enciman al abrirse el teclado):
+            // cada renglón abre su propio cartelito con un solo campo.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ValueRow("IP o nombre de la PC", host, me = fFirst) { input = Input("IP o nombre de la PC", host, KeyboardType.Uri, false) { host = it } }
+                ValueRow("Usuario", user.ifEmpty { "(sin usuario)" }) { input = Input("Usuario (vacío = sin usuario)", user, KeyboardType.Email, false) { user = it } }
+                ValueRow("Contraseña", if (pass.isEmpty()) "(sin contraseña)" else "•".repeat(pass.length)) { input = Input("Contraseña", pass, KeyboardType.Password, true) { pass = it } }
+                ValueRow("Nombre en FlareBelt", name.ifEmpty { "(el de la PC)" }) { input = Input("Nombre en FlareBelt", name, KeyboardType.Text, false) { name = it } }
+                Text(
+                    "Con cuenta de Microsoft, el usuario es tu mail y la contraseña la de esa cuenta.",
+                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                )
+                error?.let { Text(it, color = Fb.Empezada) }
+                if (working) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(color = Fb.Acento)
+                    Text("Conectando con la PC…", color = Fb.Texto2)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !working && host.isNotBlank(),
+                modifier = Modifier.focusRing(),
+                onClick = {
+                    working = true; error = null
+                    val p = pc()
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { SmbBrowser(p.host, p.user, p.password) } }
+                        r.onSuccess { fs ->
+                            val id = Library.savePc(p)
+                            working = false
+                            if (edit == null) onConnected(p.copy(id = id), fs)
+                            else { withContext(Dispatchers.IO) { runCatching { fs.close() } }; onSaved() }
+                        }.onFailure {
+                            working = false
+                            error = Library.friendly(it) + "\n(" + it.javaClass.simpleName + ")"
+                            runCatching { Crash.save(ctx, "Error al conectar con la PC (no se cerró)", it) }
+                        }
+                    }
+                },
+            ) { Text(if (edit == null) "Conectar y elegir carpeta" else "Probar y guardar") }
+        },
+        dismissButton = {
+            Row {
+                if (edit != null) TextButton(
+                    enabled = !working && host.isNotBlank(), modifier = Modifier.focusRing(),
+                    onClick = { val p = pc(); scope.launch { Library.savePc(p); onSaved() } },
+                ) { Text("Guardar sin probar") }
+                TextButton(enabled = !working, onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") }
+            }
+        },
+    )
+    input?.let { i -> InputDialog(i) { input = null } }
 }
 
 @Composable
@@ -255,6 +451,7 @@ private fun FolderBrowser(
     closeOnDismiss: Boolean,
     rootPickable: Boolean,
     start: String,
+    marked: Set<String> = emptySet(),
     onCancel: () -> Unit,
     onPick: (String) -> Unit,
 ) {
@@ -298,7 +495,7 @@ private fun FolderBrowser(
                         items(dirs!!) { d ->
                             // Como NOVA: entrar a explorarla o indexarla directamente.
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { PickRow((if (!rootPickable && path.isEmpty()) "🖧  " else "📁  ") + d) { path = joinPath(path, d) } }
+                                Box(Modifier.weight(1f)) { PickRow((if (!rootPickable && path.isEmpty()) "🖧  " else "📁  ") + d + if (joinPath(path, d) in marked) "  ✓" else "") { path = joinPath(path, d) } }
                                 TextButton(
                                     enabled = !picked,
                                     onClick = { picked = true; onPick(joinPath(path, d)) },
@@ -319,88 +516,6 @@ private fun FolderBrowser(
         },
         dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") } },
     )
-}
-
-/** Datos de la carpeta compartida de Windows. Editar sirve si cambia la IP de la PC: no se pierde nada. */
-@Composable
-private fun SmbFormDialog(
-    edit: SourceRow?,
-    onCancel: () -> Unit,
-    onSaved: () -> Unit,
-    onBrowse: (SourceRow, SmbBrowser) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val ctx = LocalContext.current
-    var host by remember { mutableStateOf(edit?.host ?: "") }
-    var user by remember { mutableStateOf(edit?.user ?: "") }
-    var pass by remember { mutableStateOf(edit?.password ?: "") }
-    var name by remember { mutableStateOf(edit?.name ?: "") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var working by remember { mutableStateOf(false) }
-
-    val fHost = remember { FocusRequester() }
-    var input by remember { mutableStateOf<Input?>(null) }
-    LaunchedEffect(Unit) { delay(150); runCatching { fHost.requestFocus() } }
-
-    fun form() = (edit ?: SourceRow(kind = "smb", name = "")).copy(
-        host = host.trim().trimStart('\\', '/'), user = user.trim(), password = pass, name = name.trim(),
-    )
-
-    AlertDialog(
-        onDismissRequest = { if (!working) onCancel() }, containerColor = Fb.Superficie,
-        title = { Text(if (edit == null) "PC con Windows" else "Editar «${edit.name}»") },
-        text = {
-            // Sin campos de texto en el cartel (en la tele se enciman al abrirse el teclado):
-            // cada renglón abre su propio cartelito con un solo campo.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ValueRow("IP o nombre de la PC", host, me = fHost) { input = Input("IP o nombre de la PC", host, KeyboardType.Uri, false) { host = it } }
-                ValueRow("Usuario", user.ifEmpty { "(sin usuario)" }) { input = Input("Usuario (vacío = sin usuario)", user, KeyboardType.Email, false) { user = it } }
-                ValueRow("Contraseña", if (pass.isEmpty()) "(sin contraseña)" else "•".repeat(pass.length)) { input = Input("Contraseña", pass, KeyboardType.Password, true) { pass = it } }
-                if (edit != null) ValueRow("Nombre en FlareBelt", name) { input = Input("Nombre en FlareBelt", name, KeyboardType.Text, false) { name = it } }
-                Text(
-                    "Con cuenta de Microsoft, el usuario es tu mail y la contraseña la de esa cuenta.",
-                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
-                )
-                error?.let { Text(it, color = Fb.Empezada) }
-                if (working) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(color = Fb.Acento)
-                    Text("Conectando con la PC…", color = Fb.Texto2)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !working && host.isNotBlank(),
-                modifier = Modifier.focusRing(),
-                onClick = {
-                    working = true; error = null
-                    val f = form()
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { SmbBrowser(f.host, f.user, f.password) } }
-                        working = false
-                        r.onSuccess { onBrowse(f, it) }.onFailure {
-                            error = Library.friendly(it) + "\n(" + it.javaClass.simpleName + ")"
-                            runCatching { Crash.save(ctx, "Error al conectar con la PC (no se cerró)", it) }
-                        }
-                    }
-                },
-            ) { Text(if (edit == null) "Buscar carpetas compartidas" else "Cambiar carpeta") }
-        },
-        dismissButton = {
-            Row {
-                if (edit != null) TextButton(
-                    enabled = !working && host.isNotBlank(),
-                    modifier = Modifier.focusRing(),
-                    onClick = {
-                        val f = form().let { it.copy(name = it.name.ifBlank { edit.name }) }
-                        scope.launch { Library.updateSource(f); onSaved(); Library.scanAll(clean = false, only = f.id) }
-                    },
-                ) { Text("Guardar") }
-                TextButton(enabled = !working, onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") }
-            }
-        },
-    )
-    input?.let { i -> InputDialog(i) { input = null } }
 }
 
 /** Un dato a editar en su propio cartelito. */

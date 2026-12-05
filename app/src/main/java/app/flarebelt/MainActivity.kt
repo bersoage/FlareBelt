@@ -115,9 +115,11 @@ private fun rememberLib(): LibView {
     val filesFlow = remember { Library.dao.files() }
     val sources by sourcesFlow.collectAsState(initial = emptyList())
     val files by filesFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), emptyList(), emptyMap()), sources, files) {
+    val pcsFlow = remember { Library.dao.pcs() }
+    val pcs by pcsFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), emptyList(), emptyMap()), sources, files, pcs) {
         value = withContext(Dispatchers.Default) {
-            LibView(sources, buildItems(sources, files), files.groupingBy { it.sourceId }.eachCount())
+            LibView(sources, buildItems(sources, files), files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view

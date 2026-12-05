@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import app.flarebelt.data.FileRow
 import app.flarebelt.data.LibDao
 import app.flarebelt.data.LibDb
+import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -176,6 +177,21 @@ object Library {
         asks.remove(a)
         if (remove) dao.deleteFiles(a.ids)
         else dao.updateFiles(dao.filesOf(a.sourceId).filter { it.id in a.ids }.map { it.copy(missing = true, keepMissing = true) })
+    }
+
+    /** Guarda la PC y copia sus datos a todas sus carpetas (si cambió la IP o la contraseña, vale para todas). */
+    suspend fun savePc(pc: PcRow): Long = withContext(Dispatchers.IO) {
+        if (pc.id == 0L) dao.insertPc(pc)
+        else {
+            dao.updatePc(pc)
+            dao.sourcesOfPc(pc.id).forEach { dao.update(it.copy(host = pc.host, user = pc.user, password = pc.password)) }
+            pc.id
+        }
+    }
+
+    suspend fun removePc(pc: PcRow) = withContext(Dispatchers.IO) {
+        dao.sourcesOfPc(pc.id).forEach { removeSource(it) }
+        dao.deletePc(pc.id)
     }
 
     suspend fun addSource(s: SourceRow): Long = withContext(Dispatchers.IO) { dao.insert(s) }

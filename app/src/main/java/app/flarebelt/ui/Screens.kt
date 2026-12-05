@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import app.flarebelt.R
+import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
 import app.flarebelt.scan.Item
 import app.flarebelt.scan.humanSize
@@ -119,7 +120,7 @@ fun StatusChip(text: String, on: Boolean) {
 }
 
 /** Lo que la pantalla necesita de la biblioteca. */
-data class LibView(val sources: List<SourceRow>, val items: List<Item>, val counts: Map<Long, Int>)
+data class LibView(val sources: List<SourceRow>, val items: List<Item>, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList())
 
 private val agregado = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
 
@@ -128,7 +129,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
     when (section) {
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
-            item { SourcesCard(lib.sources, lib.counts) }
+            item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
                 Card(Modifier.fillMaxWidth()) {
