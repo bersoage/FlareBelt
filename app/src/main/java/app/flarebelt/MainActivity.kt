@@ -140,7 +140,6 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     val menu = remember { Section.entries.associateWith { FocusRequester() } }
     // El contenido (nivel 1 en adelante) recuerda el último elemento con foco; si no hay, el primero.
     val content = remember { FocusRequester() }
-    val firstInContent = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
     val list = remember(section) { LazyListState() }
     // Volver: por ahora solo existe el nivel 1, así que sube al menú. Con un cartel abierto lo cierra el cartel.
@@ -188,13 +187,15 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     exit = { dir -> if (dir == FocusDirection.Left) menu.getValue(section) else FocusRequester.Cancel }
                 }
                 .focusRequester(content)
-                .focusRestorer { firstInContent }
+                // Sin "plan B" a un elemento puntual: si no hay a quién volver, entra al primero que exista
+                // (apuntar a uno que todavía no se dibujó cerraba la app, beta 8).
+                .focusRestorer()
                 .focusGroup(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item { Text(section.label, style = MaterialTheme.typography.displayMedium, color = Fb.Texto) }
-            sectionItems(section, update, lib, compact = false, first = Modifier.focusRequester(firstInContent))
+            sectionItems(section, update, lib, compact = false, first = Modifier)
         }
     }
 }
