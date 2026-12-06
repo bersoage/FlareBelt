@@ -95,6 +95,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.flarebelt.ui.focusRing
+import app.flarebelt.ui.FocusKeep
 import app.flarebelt.update.UpdateDialog
 import app.flarebelt.update.UpdateState
 import app.flarebelt.update.Updater
@@ -182,10 +183,12 @@ private fun rememberLib(): LibView {
     val watches by watchFlow.collectAsState(initial = emptyList())
     val techFlow = remember { Library.dao.techs() }
     val techs by techFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs) {
+    val epFlow = remember { Library.dao.episodeInfos() }
+    val episodeInfos by epFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs, episodeInfos) {
         value = withContext(Dispatchers.Default) {
             val bases = sourceBases(ctx, sources, pcs)
-            LibView(sources, buildLib(sources, files, matches, titles, watches, techs) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
+            LibView(sources, buildLib(sources, files, matches, titles, watches, techs, episodeInfos) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view
@@ -220,6 +223,20 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // El contenido (nivel 1 en adelante) recuerda el último elemento con foco; si no hay, el primero.
     val content = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
+    var inMenu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Red de seguridad (beta 21): si el contenido pierde el foco y nadie lo tiene (lo enfocado desapareció),
+    // se devuelve a lo mismo o a una vecina; si no hay, al contenido. Si el usuario fue al menú, no se toca.
+    fun rescue() = scope.launch {
+        withFrameNanos { }; withFrameNanos { }
+        if (inContent || inMenu) return@launch
+        for (r in FocusKeep.candidates()) {
+            runCatching { r.requestFocus() }
+            withFrameNanos { }
+            if (inContent) return@launch
+        }
+        if (!inContent && !inMenu) runCatching { content.requestFocus() }
+    }
     val list = remember(section) { LazyListState() }
     // ¿El foco viene de moverse dentro del menú? Solo así un ítem del menú cambia la sección
     // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
@@ -232,6 +249,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .width(220.dp)
                 .fillMaxHeight()
                 .background(Fb.Menu)
+                .onFocusChanged { inMenu = it.hasFocus }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 22.dp),
@@ -247,13 +265,13 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         .focusProperties { right = content }
                         .onFocusChanged {
                             if (it.isFocused) {
-                                if (movingInMenu[0] && section != s) { section = s; Nav.clear() }
+                                if (movingInMenu[0] && section != s) { section = s; Nav.clear(); FocusKeep.forget() }
                                 movingInMenu[0] = true
                             }
                         }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
-                        .clickable { section = s; Nav.clear() }
+                        .clickable { section = s; Nav.clear(); FocusKeep.forget() }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -271,7 +289,12 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .onFocusChanged { inContent = it.hasFocus; if (it.hasFocus) movingInMenu[0] = false }
+                .onFocusChanged {
+                    val had = inContent
+                    inContent = it.hasFocus
+                    if (it.hasFocus) movingInMenu[0] = false
+                    else if (had) rescue()
+                }
                 // Volver: sube un nivel (ficha → lista → menú). En la lista (nivel 1) va al menú, al ítem de esta sección.
                 // Con un cartel abierto, Volver lo cierra el cartel.
                 .onPreviewKeyEvent { e ->

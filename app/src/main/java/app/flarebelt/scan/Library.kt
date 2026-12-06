@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.flarebelt.data.EpisodeInfoRow
 import app.flarebelt.data.FileRow
+import app.flarebelt.data.SeasonFetchRow
 import app.flarebelt.data.LibDao
 import app.flarebelt.data.LibDb
 import app.flarebelt.data.MatchRow
@@ -556,12 +558,49 @@ object Library {
                 }
             }
             if (done.get() > 0) tmdbLine = "TMDb: ${movies.get()} pelis, ${episodes.get()} capítulos y ${others.get()} otros videos identificados."
+            fetchSeasons()
         } catch (e: Tmdb.BadKey) {
             tmdbLine = "TMDb no acepta la clave de esta compilación: no se identificó nada."
         } catch (e: Exception) {
             tmdbLine = "TMDb no responde (${friendly(e)}). Lo que falta se busca en la próxima."
         } finally {
             tmdb = null
+        }
+    }
+
+    /**
+     * Nombre, estreno e imagen de cada capítulo (beta 21): una consulta por temporada que hay en el disco.
+     * Se vuelve a pedir si apareció un capítulo que TMDb no tenía (como mucho una vez por día) y, una vez por
+     * semana, las temporadas que se están emitiendo (TMDb corrige fechas).
+     */
+    private suspend fun fetchSeasons() {
+        val now = System.currentTimeMillis()
+        val day = 24 * 3600_000L
+        val recent = java.time.LocalDate.now().minusDays(60).toString()
+        val onDisk = dao.matchesNow().filter { it.kind == "episode" && it.tmdbId > 0 }
+            .groupBy { it.tmdbId to it.season }.mapValues { (_, l) -> l.map { it.episode }.toSet() }
+        val fetched = dao.seasonFetches().associate { (it.tmdbId to it.season) to it.fetchedAt }
+        val todo = onDisk.filter { (k, eps) ->
+            val at = fetched[k] ?: return@filter true
+            val infos = dao.episodeInfosOf(k.first, k.second)
+            val missing = eps.any { e -> infos.none { it.episode == e } }
+            val airing = infos.isEmpty() || infos.any { it.airDate.isBlank() || it.airDate >= recent }
+            (missing && now - at > day) || (airing && now - at > 7 * day)
+        }.keys.toList()
+        if (todo.isEmpty()) return
+        val done = AtomicInteger()
+        val sem = Semaphore(4)
+        coroutineScope {
+            todo.map { (id, season) ->
+                async {
+                    sem.withPermit {
+                        val eps = Tmdb.season(id, season)
+                        dao.putEpisodeInfos(eps.map { EpisodeInfoRow(id, season, it.number, it.name, it.airDate, it.still, it.overview) })
+                        dao.putSeasonFetch(SeasonFetchRow(id, season, System.currentTimeMillis()))
+                        tmdb = "Buscando fechas de capítulos en TMDb: ${n(done.incrementAndGet())} de ${n(todo.size)}"
+                    }
+                }
+            }.awaitAll()
         }
     }
 

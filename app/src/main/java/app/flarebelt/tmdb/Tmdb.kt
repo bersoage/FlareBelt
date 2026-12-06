@@ -54,6 +54,38 @@ object Tmdb {
     fun movie(id: Long): Details = details("/movie/$id", "title", "original_title", "release_date")
     fun tv(id: Long): Details = details("/tv/$id", "name", "original_name", "first_air_date")
 
+    data class Ep(val number: Int, val name: String, val airDate: String, val still: String, val overview: String)
+
+    /**
+     * Capítulos de una temporada (beta 21). Nombre y argumento en es-AR; si no hay traducción ("Episodio 5", sin
+     * argumento), es-MX, es-ES y por último el original en inglés. La fecha es la de estreno mundial.
+     */
+    fun season(id: Long, season: Int): List<Ep> {
+        fun fetch(lang: String) = get("/tv/$id/season/$season", mapOf("language" to lang)).optJSONArray("episodes")
+        val generic = Regex("^(Episodio|Episode|Capítulo) \\d+$")
+        val base = fetch("es-AR") ?: return emptyList()
+        val eps = (0 until base.length()).map { i ->
+            val e = base.getJSONObject(i)
+            Ep(
+                e.optInt("episode_number"), e.optString("name"), e.optString("air_date").takeIf { it != "null" }.orEmpty(),
+                e.optString("still_path").takeIf { it != "null" }.orEmpty(), e.optString("overview"),
+            )
+        }.toMutableList()
+        for (lang in listOf("es-MX", "es-ES", "en-US")) {
+            if (eps.none { generic.matches(it.name) || it.name.isBlank() || it.overview.isBlank() }) break
+            val more = fetch(lang) ?: continue
+            val byNum = (0 until more.length()).associate { i -> more.getJSONObject(i).let { it.optInt("episode_number") to it } }
+            for (i in eps.indices) {
+                val o = byNum[eps[i].number] ?: continue
+                val name = o.optString("name")
+                if ((generic.matches(eps[i].name) || eps[i].name.isBlank()) && name.isNotBlank() && !generic.matches(name)) eps[i] = eps[i].copy(name = name)
+                // El argumento solo en castellano: en inglés no.
+                if (eps[i].overview.isBlank() && lang != "en-US") eps[i] = eps[i].copy(overview = o.optString("overview"))
+            }
+        }
+        return eps.map { if (generic.matches(it.name)) it.copy(name = "") else it }
+    }
+
     /** Un solo pedido con todas las traducciones: elige título y argumento según el orden de idiomas. */
     private fun details(path: String, titleKey: String, originalKey: String, dateKey: String): Details {
         val j = get(path, mapOf("language" to "es-AR", "append_to_response" to "translations,external_ids"))

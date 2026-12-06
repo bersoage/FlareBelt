@@ -1,5 +1,6 @@
 package app.flarebelt.scan
 
+import app.flarebelt.data.EpisodeInfoRow
 import app.flarebelt.data.FileRow
 import app.flarebelt.data.MatchRow
 import app.flarebelt.data.SourceRow
@@ -58,7 +59,11 @@ data class Movie(
     val started get() = watch?.started == true
 }
 
-data class Episode(val season: Int, val number: Int, val versions: List<Version>, val key: String = "", val watch: WatchRow? = null) {
+data class Episode(
+    val season: Int, val number: Int, val versions: List<Version>, val key: String = "", val watch: WatchRow? = null,
+    /** De TMDb (beta 21): nombre, estreno ("aaaa-mm-dd"), imagen y argumento. Vacíos si todavía no se buscaron. */
+    val name: String = "", val airDate: String = "", val still: String = "", val overview: String = "",
+) {
     val watched get() = watch?.watched == true
     val started get() = watch?.started == true
 }
@@ -91,6 +96,10 @@ data class Show(
     val lastPlayed get() = episodes.maxOfOrNull { it.watch?.lastPlayed ?: 0 } ?: 0
     val fingerprints get() = episodes.flatMap { e -> e.versions.map { it.fingerprint } }
     val seasons get() = episodes.map { it.season }.distinct().sorted()
+    /** El capítulo del disco que se estrenó último (beta 21); null si TMDb no tiene fechas. */
+    val latest get() = episodes.filter { it.airDate.isNotBlank() }.maxByOrNull { it.airDate }
+    /** Estreno para ordenar: el del capítulo más nuevo que hay en el disco; si no se sabe, el de la serie. */
+    val lastAired get() = latest?.airDate ?: firstAired
 }
 
 /** Video personal o algo que TMDb no reconoció (o que todavía no se buscó: [pending]). */
@@ -140,8 +149,10 @@ fun buildLib(
     titles: List<TitleRow>,
     watches: List<WatchRow> = emptyList(),
     techs: List<TechRow> = emptyList(),
+    episodeInfos: List<EpisodeInfoRow> = emptyList(),
     base: (SourceRow) -> String = { "" },
 ): Lib {
+    val epInfo = episodeInfos.associateBy { Triple(it.tmdbId, it.season, it.episode) }
     val techOf = techs.associateBy { it.fingerprint }
     val seen = watches.associateBy { it.key }
     val src = sources.associateBy { it.id }
@@ -203,7 +214,11 @@ fun buildLib(
         val episodes = eps.groupBy { (m, _) -> m.season to m.episode }
             .map { (se, list) ->
                 val k = episodeKey(key, se.first, se.second)
-                Episode(se.first, se.second, list.map { it.second }.sortedWith(versionOrder), k, seen[k])
+                val info = epInfo[Triple(t.tmdbId, se.first, se.second)]
+                Episode(
+                    se.first, se.second, list.map { it.second }.sortedWith(versionOrder), k, seen[k],
+                    info?.name.orEmpty(), info?.airDate.orEmpty(), info?.still.orEmpty(), info?.overview.orEmpty(),
+                )
             }
             .sortedWith(compareBy({ it.season }, { it.number }))
         Show(

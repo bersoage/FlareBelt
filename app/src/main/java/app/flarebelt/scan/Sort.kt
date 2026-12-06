@@ -41,7 +41,8 @@ fun sortShows(list: List<Show>, by: ShowSort, asc: Boolean, only4K: Boolean = fa
     val byName = Comparator<Show> { a, b -> names.compare(a.title, b.title) }
     return when (by) {
         ShowSort.NOMBRE -> l.sortedWith(if (asc) byName else byName.reversed())
-        ShowSort.ESTRENO -> l.sortedWith(lastIfEmpty({ it.firstAired.ifBlank { null } }, asc, byName))
+        // Por el capítulo más nuevo del disco (beta 21): una serie de 2024 con un capítulo de ayer va arriba.
+        ShowSort.ESTRENO -> l.sortedWith(lastIfEmpty({ it.lastAired.ifBlank { null } }, asc, byName))
         ShowSort.AGREGADA -> l.sortedWith(lastIfEmpty({ it.addedAt }, asc, byName))
         ShowSort.PUNTAJE -> l.sortedWith(lastIfEmpty({ it.rating.takeIf { r -> r > 0 } }, asc, byName))
     }

@@ -97,6 +97,19 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - Una fuente queda **conectada apenas se abre**, no al terminar el primer escaneo: pausarla ya no deja lo indexado como "desconectada".
 - Al darle **Reproducir** a algo de una fuente "desconectada", primero se la prueba en el momento: si responde, se marca conectada y reproduce.
 
+## Foco (beta 21)
+
+- **Red de seguridad:** si lo que tiene el foco desaparece (una fila que se rearma porque entró una peli nueva, un botón de Indexación que se va al terminar, un video que pasa de "Otros" a Pelis) y el usuario no fue al menú, el foco vuelve a la misma cosa aunque se haya movido de lugar, o si ya no está a una vecina (`ui/FocusKeep.kt`, `Modifier.keep`).
+- Carátulas, capítulos y videos van identificados por su peli, capítulo o huella (no por posición): si se corren, el foco los sigue.
+- Botones que cambian de aspecto siguen siendo el mismo botón (`Pill` cambia solo color y borde). Los renglones que se reemplazan solos (como "Todavía sin analizar") no toman foco.
+
+## Series: fecha del último capítulo (beta 21)
+
+- Se trae de TMDb el detalle de cada temporada del disco: nombre, estreno, imagen y argumento de cada capítulo.
+- **Orden "Estreno" en Series:** por el estreno del capítulo más nuevo que hay en el disco (una serie de 2024 con un capítulo de ayer va arriba). Sin fechas, la de la serie.
+- Carátula de la serie: "Último: T2 E5 · 12/03/2025". Lista de capítulos con nombre y estreno; la ficha del capítulo con su nombre, argumento e imagen de fondo.
+- "Series con capítulos nuevos" de Inicio sigue siendo lo último que llegó al disco.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").

@@ -141,17 +141,34 @@ fun MoviePoster(m: Movie, modifier: Modifier) {
 @Composable
 fun ShowPoster(s: Show, modifier: Modifier) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
-    val sub = if (!ok) "Fuente desconectada" else "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
+    // Con fechas de TMDb: el capítulo más nuevo del disco (beta 21); si no, cuántos hay.
+    val sub = when {
+        !ok -> "Fuente desconectada"
+        s.latest != null -> s.latest!!.let { "Último: T${it.season} E${it.number} · ${dayLabel(it.airDate)}" }
+        else -> "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
+    }
     val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
     Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
 }
 
-/** Grilla de carátulas dentro de la lista (una fila por ítem: así aguanta bibliotecas grandes). */
+/**
+ * Grilla de carátulas dentro de la lista (una fila por ítem: así aguanta bibliotecas grandes).
+ * Las filas van por número y cada carátula por su peli: si entra una nueva y todo se corre, el foco sigue a la
+ * misma peli (FocusKeep) en vez de irse al menú (beta 21).
+ */
 fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, cell: @Composable (T, Modifier) -> Unit) {
-    items(list.chunked(cols), key = { "g" + key(it.first()) }) { row ->
+    val keys = list.map(key)
+    val rows = list.chunked(cols)
+    items(rows.size, key = { "g$it" }) { r ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            row.forEach { cell(it, Modifier.weight(1f)) }
-            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            rows[r].forEachIndexed { c, item ->
+                val i = r * cols + c
+                val k = keys[i]
+                androidx.compose.runtime.key(k) {
+                    cell(item, Modifier.weight(1f).keep(k, keys.getOrNull(i + 1), keys.getOrNull(i - 1), keys.getOrNull(i + cols), keys.getOrNull(i - cols)))
+                }
+            }
+            repeat(cols - rows[r].size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -254,7 +271,7 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                             containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
                             contentColor = if (on) Color.White else Fb.AcentoSuave,
                         ),
-                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                        modifier = Modifier.keep("idx/modo/$v").focusRing(RoundedCornerShape(50)),
                     ) { Text(if (on) "✓ $label" else label) }
                 }
             }
@@ -269,7 +286,8 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                 val anyRunning = runs.values.any { it.running }
                 OutlinedButton(
                     onClick = { if (anyRunning) Library.pauseAll() else Library.resumeAll() },
-                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                    // Si se va (terminó el escaneo) con el foco encima, el foco pasa a "Automática" (beta 21).
+                    modifier = Modifier.keep("idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
                 ) { Text(if (anyRunning) "Pausar todo" else "Seguir todo") }
             }
             sources.forEach { s ->
@@ -281,15 +299,15 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                         color = if (r?.paused == true) Fb.Empezada else Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                     )
                     if (r != null) {
-                        val main = remember { FocusRequester() }
+                        // Cuando termina, estos botones se van: el foco pasa a "Pausar todo" o a "Automática" (beta 21).
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
                             OutlinedButton(
                                 onClick = { if (r.running) Library.pause(s.id) else Library.resume(s.id) },
-                                modifier = Modifier.focusRequester(main).focusRing(RoundedCornerShape(50)),
+                                modifier = Modifier.keep("idx/${s.id}", "idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
                             ) { Text(if (r.running) "Pausar" else "Seguir") }
                             OutlinedButton(
-                                onClick = { Library.cancel(s.id); runCatching { main.requestFocus() } },
-                                modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                                onClick = { Library.cancel(s.id) },
+                                modifier = Modifier.keep("idx/${s.id}/cancelar", "idx/${s.id}", "idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
                             ) { Text("Cancelar") }
                         }
                     }

@@ -147,9 +147,25 @@ interface LibDao {
 
     @Query("DELETE FROM tech")
     suspend fun forgetTech()
+
+    // Capítulos según TMDb (beta 21)
+    @Query("SELECT * FROM episode_info")
+    fun episodeInfos(): Flow<List<EpisodeInfoRow>>
+
+    @Query("SELECT * FROM episode_info WHERE tmdbId = :id AND season = :season")
+    suspend fun episodeInfosOf(id: Long, season: Int): List<EpisodeInfoRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putEpisodeInfos(e: List<EpisodeInfoRow>)
+
+    @Query("SELECT * FROM season_fetch")
+    suspend fun seasonFetches(): List<SeasonFetchRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putSeasonFetch(s: SeasonFetchRow)
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class], version = 6, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class, EpisodeInfoRow::class, SeasonFetchRow::class], version = 7, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -221,9 +237,23 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 21: nombre, estreno e imagen de cada capítulo (TMDb). */
+        private val V6_V7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `episode_info` (`tmdbId` INTEGER NOT NULL, `season` INTEGER NOT NULL, `episode` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, `airDate` TEXT NOT NULL, `still` TEXT NOT NULL, `overview` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`tmdbId`, `season`, `episode`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `season_fetch` (`tmdbId` INTEGER NOT NULL, `season` INTEGER NOT NULL, " +
+                        "`fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`tmdbId`, `season`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6, V6_V7).build().also { db = it }
         }
     }
 }

@@ -164,3 +164,26 @@ data class TechRow(
     val analyzedAt: Long = 0,
     val parser: Int = 1,
 )
+
+/**
+ * Un capítulo según TMDb (beta 21): nombre, estreno ("aaaa-mm-dd"), imagen y argumento.
+ * Sirve para ordenar las series por el estreno del capítulo más nuevo que hay en el disco.
+ */
+@Entity(tableName = "episode_info", primaryKeys = ["tmdbId", "season", "episode"])
+data class EpisodeInfoRow(
+    val tmdbId: Long,
+    val season: Int,
+    val episode: Int,
+    val name: String = "",
+    val airDate: String = "",
+    val still: String = "",
+    val overview: String = "",
+)
+
+/** Cuándo se pidió a TMDb el detalle de cada temporada (para no pedirlo de más). */
+@Entity(tableName = "season_fetch", primaryKeys = ["tmdbId", "season"])
+data class SeasonFetchRow(
+    val tmdbId: Long,
+    val season: Int,
+    val fetchedAt: Long,
+)

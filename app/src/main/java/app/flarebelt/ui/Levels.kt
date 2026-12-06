@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -178,14 +179,16 @@ private fun Big(poster: String, title: String, compact: Boolean) {
     }
 }
 
+/** Siempre el mismo botón (si cambiara de tipo, el foco se escapa al menú): solo cambian colores y borde. */
 @Composable
 private fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false, onClick: () -> Unit) {
-    if (strong) Button(
+    Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+        colors = if (strong) ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White)
+        else ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Fb.AcentoSuave),
+        border = if (strong) null else androidx.compose.foundation.BorderStroke(1.dp, Fb.AcentoSuave.copy(alpha = 0.6f)),
         modifier = me.focusRing(RoundedCornerShape(50)),
     ) { Text(text) }
-    else OutlinedButton(onClick = onClick, modifier = me.focusRing(RoundedCornerShape(50))) { Text(text) }
 }
 
 /** Cabecera común de la ficha: póster a la izquierda, datos y botones a la derecha. */
@@ -289,7 +292,8 @@ private fun Table(head: List<String>, weights: List<Float>, rows: List<List<Stri
 @Composable
 private fun TechPanel(v: Version) {
     val t = v.tech
-    if (t == null) InfoBox("Video y audio") { InfoLine("Estado", "Todavía sin analizar (se hace solo, en segundo plano).") }
+    // Sin foco: cuando llega el análisis este renglón se reemplaza, y si tuviera el foco se iría al menú.
+    if (t == null) InfoBox("Video y audio") { Text("Todavía sin analizar (se hace solo, en segundo plano).", color = Fb.Texto2) }
     t?.video?.let { vi ->
         InfoBox("Video") {
             InfoLine("Resolución", listOfNotNull(resolutionLabel(vi.width, vi.height).ifEmpty { null }, if (vi.width > 0) "${vi.width}×${vi.height}" else null).joinToString(" · "))
@@ -409,9 +413,18 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             }
             if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
         }
+        // Cada temporada y capítulo por su número: si entra uno nuevo, el foco sigue en el mismo (beta 21).
+        val all = s.episodes.map { it.key }
         s.episodes.groupBy { it.season }.toSortedMap().forEach { (season, eps) ->
-            Text("Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
-            eps.forEach { e -> EpisodeRow(e) }
+            key("T$season") {
+                Text("Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
+                eps.forEach { e ->
+                    key(e.key) {
+                        val i = all.indexOf(e.key)
+                        EpisodeRow(e, Modifier.keep(e.key, all.getOrNull(i + 1), all.getOrNull(i - 1)))
+                    }
+                }
+            }
         }
         Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
@@ -419,15 +432,22 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
 
 /** Un capítulo en la lista de la serie (nivel 2): abre el nivel 3. */
 @Composable
-private fun EpisodeRow(e: Episode) {
+private fun EpisodeRow(e: Episode, keep: Modifier) {
     val qs = e.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
     Row(
-        Nav.mark(e.key).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
+        keep.then(Nav.mark(e.key)).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
             .background(Fb.Superficie).clickable { Nav.open(Level.EpisodeL(e.key.substringBefore(':'), e.season, e.number), e.key) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Capítulo ${e.number}", color = if (e.versions.any { it.available }) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Capítulo ${e.number}" + if (e.name.isNotBlank()) " · ${e.name}" else "",
+                color = if (e.versions.any { it.available }) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (e.airDate.isNotBlank()) Text("Estreno: ${dayLabel(e.airDate)}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
         if (qs.isNotEmpty()) Text(qs.joinToString(" · ") + if (e.versions.size > 1) " (${e.versions.size} versiones)" else "", color = Fb.Texto2)
         watchBadge(e.watch)?.let { Text(it, color = if (e.watched) Fb.AcentoSuave else Fb.Empezada) }
     }
@@ -441,11 +461,11 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
     val label = "T${e.season} E${e.number}"
     var pick by remember(e.key) { mutableStateOf(bestOf(e.versions).fingerprint) }
     val sel = e.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(e.versions)
-    Screen(s.backdrop) {
+    Screen(e.still.ifBlank { s.backdrop }) {
         Head(
-            s.poster, "$label · Capítulo ${e.number}",
-            listOfNotNull(s.title, "Temporada ${e.season}"),
-            "", compact,
+            s.poster, "$label · " + e.name.ifBlank { "Capítulo ${e.number}" },
+            listOfNotNull(s.title, "Temporada ${e.season}", if (e.airDate.isNotBlank()) "Estreno: ${dayLabel(e.airDate)}" else null),
+            e.overview, compact,
             below = { VersionPicker(e.versions, sel) { pick = it.fingerprint } },
         ) {
             PlayButtons(sel, e.watch, e.key, "${s.title} · $label", first, scope)
@@ -460,6 +480,12 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
         // Cambió de número: el capítulo ya no está acá; se vuelve a la serie.
         Nav.back()
     }
+}
+
+/** "2025-03-12" → "12/03/2025". */
+internal fun dayLabel(iso: String): String {
+    val p = iso.split('-')
+    return if (p.size == 3) "${p[2]}/${p[1]}/${p[0]}" else iso
 }
 
 /** La versión que usa "Reproducir": la mejor disponible (docs/REQUISITOS.md §13). */

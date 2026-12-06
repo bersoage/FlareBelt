@@ -269,7 +269,11 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 item { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
                 others.groupBy { it.folder }.forEach { (folder, list) ->
                     item(key = "f/" + folder) { Header(folder.ifEmpty { "Raíz" }) }
-                    items(list, key = { "o" + it.version.fingerprint }) { OtherRow(it) }
+                    items(list.size, key = { "o" + list[it].version.fingerprint }) { i ->
+                        // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21).
+                        val k = "o" + list[i].version.fingerprint
+                        Box(Modifier.keep(k, list.getOrNull(i + 1)?.let { "o" + it.version.fingerprint }, list.getOrNull(i - 1)?.let { "o" + it.version.fingerprint })) { OtherRow(list[i]) }
+                    }
                 }
             }
         }
@@ -295,10 +299,15 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
     item(key = "h/$key") { Header(title) }
     item(key = "r/$key") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            list.forEach {
-                when (it) {
-                    is Movie -> MoviePoster(it, Modifier.weight(1f))
-                    is Show -> ShowPoster(it, Modifier.weight(1f))
+            // Cada carátula por su peli: si entra una nueva, el foco sigue a la misma (beta 21).
+            val keys = list.map { "$key/" + if (it is Movie) it.key else (it as Show).key }
+            list.forEachIndexed { i, it ->
+                androidx.compose.runtime.key(keys[i]) {
+                    val m = Modifier.weight(1f).keep(keys[i], keys.getOrNull(i + 1), keys.getOrNull(i - 1))
+                    when (it) {
+                        is Movie -> MoviePoster(it, m)
+                        is Show -> ShowPoster(it, m)
+                    }
                 }
             }
             repeat(cols - list.size) { Spacer(Modifier.weight(1f)) }
