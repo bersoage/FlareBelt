@@ -25,6 +25,8 @@ data class Version(
     val available: Boolean,
     /** Por ahora sale del nombre ("4K", "1080p"); el análisis técnico real viene más adelante. */
     val quality: String,
+    /** Ruta completa de cada copia (`//PC/compartida/…/archivo` o `/storage/…/archivo`), la local primero. */
+    val locations: List<String> = emptyList(),
 )
 
 data class Movie(
@@ -99,7 +101,17 @@ private fun qualityRank(q: String) = when (q) { "4K" -> 4; "1080p" -> 3; "720p" 
 /** Orden de versiones: disponibles primero, después la de más calidad, después la más pesada. */
 private val versionOrder = compareByDescending<Version> { it.available }.thenByDescending { qualityRank(it.quality) }.thenByDescending { it.size }
 
-fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<MatchRow>, titles: List<TitleRow>): Lib {
+/**
+ * [base] da la carpeta raíz completa de cada fuente (la arma la app: nombre de la PC o ruta real del volumen).
+ * Si devuelve vacío, se usa el nombre de la fuente.
+ */
+fun buildLib(
+    sources: List<SourceRow>,
+    files: List<FileRow>,
+    matches: List<MatchRow>,
+    titles: List<TitleRow>,
+    base: (SourceRow) -> String = { "" },
+): Lib {
     val src = sources.associateBy { it.id }
     val match = matches.associateBy { it.fingerprint }
     val title = titles.associateBy { it.key }
@@ -118,6 +130,11 @@ fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<Match
             sources = copies.sortedBy { if (src[it.sourceId]?.kind == "smb") 1 else 0 }.mapNotNull { src[it.sourceId]?.name }.distinct(),
             available = ok.isNotEmpty(),
             quality = qualityOf(main.path),
+            locations = copies.sortedBy { if (src[it.sourceId]?.kind == "smb") 1 else 0 }.mapNotNull { c ->
+                val s = src[c.sourceId] ?: return@mapNotNull null
+                val b = base(s).ifBlank { s.name }.trimEnd('/', '\\')
+                "$b/${c.path.trimStart('/')}"
+            }.distinct(),
         )
     }
 

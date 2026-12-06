@@ -15,6 +15,9 @@ import app.flarebelt.data.ScanStateRow
 import app.flarebelt.data.SourceRow
 import app.flarebelt.data.TitleRow
 import app.flarebelt.tmdb.Tmdb
+import app.flarebelt.bg.Background
+import app.flarebelt.bg.IndexService
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +98,9 @@ object Library {
 
     val scanning: Boolean get() = runs.values.any { it.running }
 
+    /** Hay algo trabajando (escaneo o TMDb): lo usa el aviso de Android para saber cuándo irse. */
+    val busy: Boolean get() = scanning || tmdb != null
+
     /** Lo que se está escaneando ahora (null = nada). */
     val status: String?
         get() = runs.values.filter { it.running }.takeIf { it.isNotEmpty() }?.joinToString("\n") { "${it.name}: ${it.detail}" }
@@ -108,9 +114,41 @@ object Library {
         auto = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexAuto", true)
     }
 
+    /** Arranca el aviso de Android que mantiene viva la indexación con la app cerrada. */
+    private fun keepAlive() {
+        if (::app.isInitialized) IndexService.start(app)
+    }
+
+    /**
+     * Indexación en segundo plano (WorkManager: cada unas horas o al enchufar un USB). Solo en modo automático.
+     * Sigue las que se cortaron, nunca toca las pausadas y espera a que TMDb termine.
+     */
+    suspend fun background(onlyLocal: Boolean) = withContext(Dispatchers.IO) {
+        if (!auto) return@withContext
+        kickIdentify()
+        val sources = dao.sourcesNow().filter { !onlyLocal || it.kind != "smb" }.associateBy { it.id }
+        val states = dao.scanStates().filter { it.sourceId in sources }
+        val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
+        val busyIds = states.map { it.sourceId }.toSet()
+        lastAuto = System.currentTimeMillis()
+        started += sources.values.filter { it.id !in busyIds }.mapNotNull { start(it, clean = false) }
+        started.joinAll()
+        awaitIdle()
+    }
+
+    /** Espera a que no quede nada trabajando (dos miradas seguidas, por si TMDb arranca justo). */
+    suspend fun awaitIdle() {
+        var quiet = 0
+        while (quiet < 2) {
+            delay(3_000)
+            quiet = if (busy) 0 else quiet + 1
+        }
+    }
+
     fun chooseAuto(v: Boolean) {
         auto = v
         app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putBoolean("reindexAuto", v).apply()
+        Background.schedule(app)
     }
 
     /** Abre la fuente. Tira IOException con un mensaje entendible si no se puede ver. */
@@ -195,6 +233,7 @@ object Library {
         val ctl = ScanControl()
         controls[s.id] = ctl
         runs[s.id] = SourceRun(s.name, "Conectando…", running = true, paused = false)
+        keepAlive()
         scope.launch {
             try {
                 lines[s.id] = scanSource(s, clean, ctl)
@@ -406,6 +445,7 @@ object Library {
             while (true) {
                 val fps = dao.unmatched()
                 if (fps.isEmpty()) break
+                if (tmdb == null) { tmdb = "Identificando con TMDb…"; keepAlive() }
                 val total = done.get() + fps.size
                 coroutineScope {
                     fps.take(40).map { fp ->

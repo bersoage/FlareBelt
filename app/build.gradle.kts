@@ -93,6 +93,9 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
+    // Indexación con la app cerrada: cada unas horas y al enchufar un USB
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // Carátulas de TMDb con caché (docs/ARQUITECTURA.md: Coil)
     implementation("io.coil-kt:coil-compose:2.7.0")
 

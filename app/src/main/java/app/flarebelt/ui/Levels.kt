@@ -187,6 +187,10 @@ private fun VersionCard(v: Version, extra: String? = null, onClick: () -> Unit =
     ) {
         Text(listOfNotNull(extra, versionText(v)).joinToString(" · "), color = if (v.available) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold)
         Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Tercera línea: dónde está cada copia, con la carpeta completa (una línea por fuente).
+        v.locations.forEach {
+            Text(it, color = Fb.Texto2, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

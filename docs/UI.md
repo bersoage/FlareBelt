@@ -45,7 +45,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 - Izquierda: fondo, título, fechas (estreno, último emitido, próximo), insignias, interruptor **"Próximamente"** y progreso ("17 de 25 vistos", o la insignia **"Al día"**), con aviso de los capítulos que faltan en el disco.
 - Derecha: pestañas de temporada, filtro y orden, y lista de capítulos **que están en el disco** con su estado (Vista, Empezada %, Sin ver).
-- Sección **PRÓXIMAMENTE** (solo con el interruptor prendido; la maqueta todavía dice "Agendar serie" y "Próximos"): capítulos no estrenados, apagados, con borde punteado, nombre si lo hay y fecha o "Fecha a confirmar".
+- Sección **PRÓXIMAMENTE** (solo con el interruptor "Próximamente" prendido): capítulos no estrenados, apagados, con borde punteado, nombre si lo hay y fecha o "Fecha a confirmar".
 - Falta dibujar: el menú de **marcar en bloque** ("Al día", "Temporada vista", "Hasta acá").
 
 ## Teléfono · Películas

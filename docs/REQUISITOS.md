@@ -52,7 +52,9 @@ Pedido de Ber (2026-12-06):
 - Reindexación **automática o manual**, a elección en Ajustes.
 - Un archivo que tarda más de 30 s en leerse se saltea y se reintenta en la próxima pasada.
 - Solo una pasada **completa** puede marcar faltantes.
-- Pendiente: seguir indexando con la app cerrada (segundo plano, con aviso de Android) → beta 13 o después.
+- **Segundo plano (beta 14):** si se cierra la app, la indexación y TMDb siguen con un aviso de Android ("FlareBelt está indexando", con botón "Pausar"). El aviso se va solo cuando termina.
+- **En modo Automática (beta 14):** cada unas 6 horas busca cambios aunque la app esté cerrada, y al enchufar un USB busca en la memoria de la tele y los USB. Las pausadas no se tocan. En Manual no hace nada solo.
+- **Ruta completa (beta 14):** cada archivo muestra una tercera línea con la carpeta completa, una por fuente: `//NOMBRE-PC/compartida/carpeta/…/archivo` o `/storage/…/archivo`.
 
 ## 3. Huella de archivo: renombrar y mover sin duplicar
 

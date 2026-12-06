@@ -2,6 +2,15 @@ package app.flarebelt
 
 import android.app.UiModeManager
 import android.content.res.Configuration
+import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import app.flarebelt.bg.Background
+import androidx.compose.ui.platform.LocalContext
+import app.flarebelt.data.PcRow
+import app.flarebelt.data.SourceRow
+import app.flarebelt.scan.Volumes
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -96,6 +105,8 @@ class MainActivity : ComponentActivity() {
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
         Library.init(this)
+        Background.schedule(this)
+        askNotifications()
         SizePref.load(this)
         setContent {
             FlareTheme {
@@ -118,6 +129,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { Library.autoScan() }
     }
 
+    /** Android 13+: el aviso de "indexando" necesita permiso. Se pide una sola vez. */
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("ajustes", MODE_PRIVATE)
+        if (prefs.getBoolean("pidioAvisos", false)) return
+        prefs.edit().putBoolean("pidioAvisos", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 33)
+    }
+
     private fun isTv(): Boolean {
         val ui = getSystemService(UiModeManager::class.java)
         return ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -128,6 +149,7 @@ class MainActivity : ComponentActivity() {
 /** Fuentes y archivos del índice, armados fuera del hilo de la pantalla. */
 @Composable
 private fun rememberLib(): LibView {
+    val ctx = LocalContext.current.applicationContext
     val sourcesFlow = remember { Library.dao.sources() }
     val filesFlow = remember { Library.dao.files() }
     val sources by sourcesFlow.collectAsState(initial = emptyList())
@@ -140,10 +162,29 @@ private fun rememberLib(): LibView {
     val titles by titlesFlow.collectAsState(initial = emptyList())
     val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles) {
         value = withContext(Dispatchers.Default) {
-            LibView(sources, buildLib(sources, files, matches, titles), files.groupingBy { it.sourceId }.eachCount(), pcs)
+            val bases = sourceBases(ctx, sources, pcs)
+            LibView(sources, buildLib(sources, files, matches, titles) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view
+}
+
+/**
+ * Carpeta raíz completa de cada fuente, para la tercera línea de cada archivo:
+ * `//NOMBRE-PC/compartida/carpeta` o la ruta real del volumen (`/storage/…/carpeta`).
+ */
+private fun sourceBases(ctx: Context, sources: List<SourceRow>, pcs: List<PcRow>): Map<Long, String> {
+    val volumes = runCatching { Volumes.list(ctx) }.getOrDefault(emptyList())
+    fun clean(p: String) = p.replace('\\', '/').trim('/')
+    return sources.associate { s ->
+        s.id to if (s.kind == "smb") {
+            val pc = pcs.firstOrNull { it.id == s.pcId }?.name?.ifBlank { null } ?: s.host
+            listOf(pc, clean(s.share), clean(s.root)).filter { it.isNotEmpty() }.joinToString("/", prefix = "//")
+        } else {
+            val dir = volumes.firstOrNull { it.id == s.volume }?.dir?.path ?: return@associate s.id to ""
+            listOf(dir.trimEnd('/'), clean(s.root)).filter { it.isNotEmpty() }.joinToString("/")
+        }
+    }
 }
 
 /** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
