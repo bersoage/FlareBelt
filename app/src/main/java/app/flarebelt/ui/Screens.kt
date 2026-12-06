@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +75,6 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     INICIO("Inicio", Icons.Outlined.Home, "«Seguir viendo» y «Recién agregadas» aparecen cuando FlareBelt tenga fuentes para leer."),
     PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
     SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
-    OTROS("Otros videos", Icons.Outlined.VideoLibrary, ""),
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
     PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, "Los próximos capítulos de las series con «Próximamente» prendido: hoy, esta semana y más adelante."),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
@@ -150,6 +148,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { TmdbCard(lib.lib) }
             item { TechCard() }
             item { ExcludedCard(lib.excluded) }
+            item { OthersCard(lib.lib) }
         }
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
@@ -214,7 +213,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                             when {
                                 lib.sources.isEmpty() -> "Agregá tus carpetas en Index → Fuentes de video."
                                 l.pending > 0 -> "Hay ${l.pending} videos esperando que los busque en TMDb."
-                                else -> "Lo que TMDb no reconoce aparece en «Otros videos»."
+                                else -> "Lo que TMDb no reconoce aparece en Index → Otros videos."
                             },
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
@@ -262,28 +261,6 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val cols = if (compact) 3 else 6
                 posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }) { x, m ->
                     when (x) { is Movie -> MoviePoster(x, m); is Show -> ShowPoster(x, m) }
-                }
-            }
-        }
-        Section.OTROS -> {
-            val others = lib.lib.others
-            if (others.isEmpty()) item {
-                Card(first.fillMaxWidth()) {
-                    Column {
-                        Text("Nada por acá", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                        Text("Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.",
-                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
-                    }
-                }
-            } else {
-                item { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
-                others.groupBy { it.folder }.forEach { (folder, list) ->
-                    item(key = "f/" + folder) { Header(folder.ifEmpty { "Raíz" }) }
-                    items(list.size, key = { "o" + list[it].version.fingerprint }) { i ->
-                        // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21).
-                        val k = "o" + list[i].version.fingerprint
-                        Box(Modifier.keep(k, list.getOrNull(i + 1)?.let { "o" + it.version.fingerprint }, list.getOrNull(i - 1)?.let { "o" + it.version.fingerprint })) { OtherRow(list[i]) }
-                    }
                 }
             }
         }

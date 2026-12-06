@@ -94,6 +94,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transform
 import app.flarebelt.ui.focusRing
 import app.flarebelt.ui.FocusKeep
 import app.flarebelt.update.UpdateDialog
@@ -142,9 +147,14 @@ class MainActivity : ComponentActivity() {
                     Player.picking?.let { PickPlayer(it) }
                     Player.notice?.let { msg ->
                         AlertDialog(
-                            onDismissRequest = { Player.notice = null }, containerColor = Fb.Superficie,
-                            text = { Text(msg, color = Fb.Texto) },
-                            confirmButton = { TextButton(onClick = { Player.notice = null }, modifier = Modifier.focusRing()) { Text("Entendido") } },
+                            onDismissRequest = { Player.notice = null; Player.offerJust = false }, containerColor = Fb.Superficie,
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Text(msg, color = Fb.Texto)
+                                    if (Player.offerJust) app.flarebelt.update.JustInstallButton()
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { Player.notice = null; Player.offerJust = false }, modifier = Modifier.focusRing()) { Text("Entendido") } },
                         )
                     }
                     app.flarebelt.ui.AvisoHost()
@@ -181,32 +191,36 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun rememberLib(): LibView {
     val ctx = LocalContext.current.applicationContext
-    val sourcesFlow = remember { Library.dao.sources() }
-    val filesFlow = remember { Library.dao.files() }
-    val sources by sourcesFlow.collectAsState(initial = emptyList())
-    val files by filesFlow.collectAsState(initial = emptyList())
-    val pcsFlow = remember { Library.dao.pcs() }
-    val pcs by pcsFlow.collectAsState(initial = emptyList())
-    val matchesFlow = remember { Library.dao.matches() }
-    val matches by matchesFlow.collectAsState(initial = emptyList())
-    val titlesFlow = remember { Library.dao.titles() }
-    val titles by titlesFlow.collectAsState(initial = emptyList())
-    val watchFlow = remember { Library.dao.watches() }
-    val watches by watchFlow.collectAsState(initial = emptyList())
-    val techFlow = remember { Library.dao.techs() }
-    val techs by techFlow.collectAsState(initial = emptyList())
-    val epFlow = remember { Library.dao.episodeInfos() }
-    val episodeInfos by epFlow.collectAsState(initial = emptyList())
-    val exFlow = remember { Library.dao.excluded() }
-    val excluded by exFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs, episodeInfos, excluded) {
-        value = withContext(Dispatchers.Default) {
-            val bases = sourceBases(ctx, sources, pcs)
-            LibView(sources, buildLib(sources, files, matches, titles, watches, techs, episodeInfos, excluded.mapTo(HashSet()) { it.fingerprint }) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs, excluded)
-        }
+    // Beta 29: antes cada cambio del índice cancelaba el armado anterior; indexando, los cambios llegan sin parar
+    // y la biblioteca nunca terminaba de armarse (Pelis y Series vacías). Ahora el armado que empezó termina siempre,
+    // los cambios que llegan mientras tanto se juntan en uno solo, y como mucho se rearma dos veces por segundo.
+    val flow = remember {
+        val d = Library.dao
+        val a = combine(d.sources(), d.files(), d.pcs(), d.matches(), d.titles()) { s, f, p, m, t -> Raw(s, f, p, m, t) }
+        combine(a, d.watches(), d.techs(), d.episodeInfos(), d.excluded()) { r, w, te, ep, ex -> r.copy(watches = w, techs = te, episodeInfos = ep, excluded = ex) }
+            .conflate()
+            .transform { r ->
+                val bases = sourceBases(ctx, r.sources, r.pcs)
+                emit(LibView(
+                    r.sources,
+                    buildLib(r.sources, r.files, r.matches, r.titles, r.watches, r.techs, r.episodeInfos, r.excluded.mapTo(HashSet()) { it.fingerprint }) { bases[it.id].orEmpty() },
+                    r.files.groupingBy { it.sourceId }.eachCount(), r.pcs, r.excluded,
+                ))
+                delay(500)
+            }
+            .flowOn(Dispatchers.Default)
     }
+    val view by flow.collectAsState(initial = LibView(emptyList(), Lib(), emptyMap()))
     return view
 }
+
+/** Todo lo que sale del índice, junto, para armar la biblioteca de una sola vez. */
+private data class Raw(
+    val sources: List<SourceRow>, val files: List<app.flarebelt.data.FileRow>, val pcs: List<PcRow>,
+    val matches: List<app.flarebelt.data.MatchRow>, val titles: List<app.flarebelt.data.TitleRow>,
+    val watches: List<app.flarebelt.data.WatchRow> = emptyList(), val techs: List<app.flarebelt.data.TechRow> = emptyList(),
+    val episodeInfos: List<app.flarebelt.data.EpisodeInfoRow> = emptyList(), val excluded: List<app.flarebelt.data.ExcludedRow> = emptyList(),
+)
 
 /**
  * Carpeta raíz completa de cada fuente, para la tercera línea de cada archivo:
@@ -381,7 +395,7 @@ private fun PickPlayer(p: Player.Pick) {
 }
 
 /** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */
-private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.OTROS, Section.INDEX, Section.AJUSTES)
+private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.INDEX, Section.AJUSTES)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {

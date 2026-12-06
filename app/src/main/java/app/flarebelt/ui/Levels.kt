@@ -91,6 +91,8 @@ sealed interface Level {
     data class EpisodeL(val showKey: String, val season: Int, val number: Int) : Level
     /** Buscar en TMDb para [fps]. [query]/[year] arrancan con lo que dice el nombre del archivo. */
     data class SearchL(val fps: List<String>, val movie: Boolean, val query: String, val year: Int?, val from: String, val labels: List<String> = emptyList()) : Level
+    /** Index → Otros videos: la lista de los que no son pelis ni series (beta 29). */
+    data object OthersL : Level
 }
 
 object Nav {
@@ -161,6 +163,43 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
                 s.episodes.firstOrNull { it.season == top.season && it.number == top.number }?.let { EpisodeScreen(s, it, first, compact) }
             } ?: Gone(first)
             is Level.SearchL -> SearchScreen(top, first)
+            Level.OthersL -> OthersScreen(lib, first)
+        }
+    }
+}
+
+/** Otros videos (nivel 2 de Index): por carpeta, el más nuevo primero. Volver sube a Index. */
+@Composable
+private fun OthersScreen(lib: Lib, first: FocusRequester) {
+    val others = lib.others
+    if (others.isEmpty()) {
+        Column(Modifier.padding(36.dp)) {
+            Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+            Text("Nada por acá. Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.",
+                color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+            OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text("Volver") }
+        }
+        return
+    }
+    val firstFp = others.first().version.fingerprint
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
+        others.groupBy { it.folder }.forEach { (folder, list) ->
+            item(key = "f/" + folder) {
+                Text(folder.ifEmpty { "Raíz" }, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
+            }
+            items(list.size, key = { "o" + list[it].version.fingerprint }) { i ->
+                // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21).
+                val fp = list[i].version.fingerprint
+                Box(Modifier.keep("o$fp", list.getOrNull(i + 1)?.let { "o" + it.version.fingerprint }, list.getOrNull(i - 1)?.let { "o" + it.version.fingerprint })) {
+                    OtherRow(list[i], if (fp == firstFp) Modifier.focusRequester(first) else Modifier)
+                }
+            }
         }
     }
 }

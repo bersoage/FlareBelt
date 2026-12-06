@@ -41,6 +41,8 @@ object Player {
     var threshold by mutableStateOf(90); private set
     /** Cartel para el usuario (null = nada). */
     var notice by mutableStateOf<String?>(null)
+    /** El cartel ofrece el botón para instalar JustAnotherPlayer (beta 29). */
+    var offerJust by mutableStateOf(false)
 
     /** Lo pone MainActivity: abre el reproductor pidiendo resultado. */
     var launch: ((Intent) -> Unit)? = null
@@ -78,7 +80,7 @@ object Player {
             go(intent)
         } catch (e: ActivityNotFoundException) {
             pending = null
-            notice = "Ese reproductor no se pudo abrir. Instalá JustAnotherPlayer (recomendado)."
+            notice = "Ese reproductor no se pudo abrir. Instalá JustAnotherPlayer (recomendado)."; offerJust = true
         }
     }
 
@@ -138,7 +140,7 @@ object Player {
         if (fixed != null) { start(intent.setPackage(fixed), key); return }
         val options = players()
         when (options.size) {
-            0 -> notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."
+            0 -> { notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."; offerJust = true }
             1 -> start(intent.setPackage(options[0].first), key)
             else -> picking = Pick(intent, key, options)
         }

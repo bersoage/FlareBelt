@@ -175,10 +175,10 @@ fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, c
 
 /** Un video de "Otros videos". */
 @Composable
-fun OtherRow(o: OtherVideo) {
+fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
     val v = o.version
     Card(
-        Nav.mark("o" + v.fingerprint).fillMaxWidth().focusRing(RoundedCornerShape(21.dp), grow = true)
+        me.then(Nav.mark("o" + v.fingerprint)).fillMaxWidth().focusRing(RoundedCornerShape(21.dp), grow = true)
             .clickable { Nav.open(Level.OtherL(v.fingerprint), "o" + v.fingerprint) },
         focusable = false,
     ) {
@@ -190,6 +190,26 @@ fun OtherRow(o: OtherVideo) {
             )
             if (o.pending) Text("Todavía sin buscar en TMDb", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
             if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Index → Otros videos: cuántos hay y "Ver" abre la lista como un nivel más (beta 29). */
+@Composable
+fun OthersCard(lib: app.flarebelt.scan.Lib) {
+    val n = lib.others.size
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Otros videos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                if (n == 0) "Nada por acá. Lo que TMDb no reconoce, o lo que marques como «No es peli ni serie», aparece acá."
+                else "$n videos que no son pelis ni series. Desde cada uno lo podés buscar en TMDb y pasarlo a Peli o Serie.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(
+                onClick = { Nav.open(Level.OthersL, "idx/otros") },
+                modifier = Nav.mark("idx/otros").focusRing(RoundedCornerShape(50)),
+            ) { Text(if (n == 0) "Ver" else "Ver ($n)") }
         }
     }
 }
@@ -439,6 +459,7 @@ fun PlayerCard() {
                 "JustAnotherPlayer no está instalado: mientras tanto FlareBelt pregunta con cuál abrir.",
                 color = Fb.Empezada, style = MaterialTheme.typography.bodySmall,
             )
+            app.flarebelt.update.JustInstallButton()
             Text("Se marca como vista al llegar a:", color = Fb.Texto2)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(80, 85, 90, 95).forEach { v -> ChoiceButton("$v%", Player.threshold == v) { Player.chooseThreshold(v) } }

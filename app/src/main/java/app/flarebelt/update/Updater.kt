@@ -98,11 +98,15 @@ object Updater {
     }
 
     /** Baja el APK. [progress] recibe 0..100 (o -1 si no se sabe el tamaño). */
-    suspend fun download(ctx: Context, r: Release, progress: (Int) -> Unit): Result<File> = withContext(Dispatchers.IO) {
-        val out = File(dir(ctx), "FlareBelt-beta-${r.beta}.apk")
+    suspend fun download(ctx: Context, r: Release, progress: (Int) -> Unit): Result<File> =
+        downloadTo(ctx, r.apkUrl, "FlareBelt-beta-${r.beta}.apk", progress)
+
+    /** Baja [url] a la carpeta de actualizaciones como [name] (también sirve para JustAnotherPlayer, beta 29). */
+    suspend fun downloadTo(ctx: Context, url: String, name: String, progress: (Int) -> Unit): Result<File> = withContext(Dispatchers.IO) {
+        val out = File(dir(ctx), name)
         val part = File(out.path + ".part")
         runCatching {
-            val c = URL(r.apkUrl).openConnection() as HttpURLConnection
+            val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.instanceFollowRedirects = true
