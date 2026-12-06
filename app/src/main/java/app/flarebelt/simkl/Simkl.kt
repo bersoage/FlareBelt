@@ -234,6 +234,15 @@ object Simkl {
         if (connected) scope.launch { runCatching { flush() } }
     }
 
+    /** Marcar en bloque (beta 26): todo a la cola de una vez y un solo envío. */
+    fun changedMany(items: List<Pending>) {
+        val ok = items.filter { it.key.startsWith("m") || it.key.startsWith("t") }
+        if (!hasId || ok.isEmpty()) return
+        val keys = ok.map { it.key }.toSet()
+        synchronized(queueLock) { saveQueue(queue().filter { it.key !in keys } + ok) }
+        if (connected) scope.launch { runCatching { flush() } }
+    }
+
     private suspend fun ids(key: String): TitleIds? {
         val t = Library.dao.title(key) ?: return null
         return TitleIds(t.tmdbId, t.imdbId)

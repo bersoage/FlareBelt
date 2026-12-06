@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.data.WatchRow
+import app.flarebelt.simkl.Pending
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.Version
 import app.flarebelt.scan.afterPlay
@@ -172,5 +173,25 @@ object Player {
             else old.copy(watched = false, position = 0, watchedAt = 0),
         )
         Simkl.changed(key, watched, now)
+    }
+
+    /** Marcar en bloque (beta 26). Devuelve cómo estaban antes, para "Deshacer". */
+    suspend fun markMany(keys: List<String>, watched: Boolean): List<WatchRow> {
+        if (keys.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        val old = keys.distinct().map { Library.dao.watch(it) ?: WatchRow(it) }
+        Library.dao.putWatches(old.map {
+            if (watched) it.copy(watched = true, position = 0, watchedAt = now) else it.copy(watched = false, position = 0, watchedAt = 0)
+        })
+        Simkl.changedMany(old.map { Pending(it.key, watched, now) })
+        return old
+    }
+
+    /** "Deshacer": vuelve todo a como estaba. */
+    suspend fun restore(old: List<WatchRow>) {
+        if (old.isEmpty()) return
+        val now = System.currentTimeMillis()
+        Library.dao.putWatches(old)
+        Simkl.changedMany(old.map { Pending(it.key, it.watched, now) })
     }
 }

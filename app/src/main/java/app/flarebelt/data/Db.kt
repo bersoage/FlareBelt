@@ -140,6 +140,14 @@ interface LibDao {
     @Query("DELETE FROM watch WHERE `key` = :key")
     suspend fun deleteWatch(key: String)
 
+    /** Marcar en bloque (beta 26): todo junto. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putWatches(w: List<WatchRow>)
+
+    /** Lo visto de una serie ("t123:" → sus capítulos). */
+    @Query("SELECT * FROM watch WHERE `key` LIKE :prefix || '%'")
+    suspend fun watchesStarting(prefix: String): List<WatchRow>
+
     // Análisis técnico (beta 18)
     @Query("SELECT * FROM tech")
     fun techs(): Flow<List<TechRow>>

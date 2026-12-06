@@ -605,6 +605,28 @@ object Library {
         }
     }
 
+    /**
+     * Marcar en bloque (beta 26): capítulos del disco más los ya emitidos según TMDb, de las temporadas que
+     * cumplen [want]. Trae de TMDb las temporadas que falten (como mucho una vez por día); sin internet, lo que ya se sabe.
+     */
+    suspend fun episodesFor(s: Show, want: (Int) -> Boolean): List<Pair<Int, Int>> = withContext(Dispatchers.IO) {
+        val disk = s.episodes.map { it.season to it.number }.filter { want(it.first) }
+        if (s.tmdbId <= 0) return@withContext knownEpisodes(disk, emptyList(), java.time.LocalDate.now().toString())
+        val nums = (runCatching { Tmdb.seasonNumbers(s.tmdbId) }.getOrDefault(emptyList()) + s.seasons).distinct().filter(want)
+        val fetched = dao.seasonFetches().filter { it.tmdbId == s.tmdbId }.associate { it.season to it.fetchedAt }
+        val now = System.currentTimeMillis()
+        for (n in nums) {
+            val at = fetched[n]
+            if (at != null && now - at < 24 * 3600_000L) continue
+            runCatching {
+                val eps = Tmdb.season(s.tmdbId, n)
+                if (eps.isNotEmpty()) dao.putEpisodeInfos(eps.map { EpisodeInfoRow(s.tmdbId, n, it.number, it.name, it.airDate, it.still, it.overview) })
+                dao.putSeasonFetch(SeasonFetchRow(s.tmdbId, n, now))
+            }
+        }
+        knownEpisodes(disk, nums.flatMap { dao.episodeInfosOf(s.tmdbId, it) }, java.time.LocalDate.now().toString())
+    }
+
     /** Identifica una huella y lo guarda. Devuelve el tipo ("movie", "episode" u "other"). */
     private suspend fun identifyOne(fp: String): String {
         val copies = dao.filesWith(fp)

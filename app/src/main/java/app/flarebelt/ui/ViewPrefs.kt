@@ -25,6 +25,8 @@ object ViewPrefs {
     var showDV by mutableStateOf(false); private set
     var movieEsp by mutableStateOf(false); private set
     var showEsp by mutableStateOf(false); private set
+    /** Capítulos en la ficha de la serie: del más nuevo arriba (beta 26). Vale para todas las series. */
+    var episodesNewest by mutableStateOf(false); private set
 
     fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -39,6 +41,7 @@ object ViewPrefs {
         showFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.series", null) } ?: WatchFilter.TODAS
         movieDV = p.getBoolean("dv.pelis", false); showDV = p.getBoolean("dv.series", false)
         movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
+        episodesNewest = p.getBoolean("capitulos.nuevos", false)
     }
 
     /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */
@@ -53,6 +56,8 @@ object ViewPrefs {
         showSort = s
         prefs.edit().putString("orden.series", s.name).putBoolean("asc.series", showAsc).apply()
     }
+
+    fun toggleEpisodeOrder() { episodesNewest = !episodesNewest; prefs.edit().putBoolean("capitulos.nuevos", episodesNewest).apply() }
 
     /** El "ojito": Todas, No vistas o Empezadas. */
     fun pickFilter(series: Boolean, f: WatchFilter) {

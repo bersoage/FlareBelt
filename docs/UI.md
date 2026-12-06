@@ -110,6 +110,14 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - Carátula de la serie: "Último: T2 E5 · 12/03/2025". Lista de capítulos con nombre y estreno; la ficha del capítulo con su nombre, argumento e imagen de fondo.
 - "Series con capítulos nuevos" de Inicio sigue siendo lo último que llegó al disco.
 
+## Series: marcar en bloque y orden de capítulos (beta 26)
+- Ficha de la serie: botón **"Al día"** (marca todo lo emitido hasta hoy, con pregunta; después el mismo botón dice **"Deshacer «Al día»"**). El renglón de datos dice "Al día" en lugar de "N vistos" cuando no falta nada.
+- Al lado de cada "Temporada N": **"Marcar temporada vista"** / **"Marcar temporada no vista"**.
+- Arriba de la lista, **"Orden: del primero"** / **"Orden: del más nuevo"** (temporadas y capítulos al revés). Se recuerda y vale para todas las series.
+- Ficha del capítulo: al tocar "Marcar visto", si hay anteriores sin ver pregunta "¿Marcar también los N anteriores como vistos?" (**Sí, todos** / **Solo este**). Al desmarcar, lo mismo con los siguientes vistos. Al terminar un capítulo en el reproductor no pregunta nada.
+- Cuentan los capítulos del disco y los ya emitidos según TMDb aunque no estén. Los especiales solo si están en el disco y van aparte.
+- Los botones de la cabecera bajan a otro renglón si no entran.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").

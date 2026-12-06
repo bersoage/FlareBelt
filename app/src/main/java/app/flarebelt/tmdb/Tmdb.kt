@@ -54,6 +54,12 @@ object Tmdb {
     fun movie(id: Long): Details = details("/movie/$id", "title", "original_title", "release_date")
     fun tv(id: Long): Details = details("/tv/$id", "name", "original_name", "first_air_date")
 
+    /** Números de temporada de una serie (beta 26, para "Al día"): sin especiales. */
+    fun seasonNumbers(id: Long): List<Int> {
+        val a = get("/tv/$id", emptyMap()).optJSONArray("seasons") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it).optInt("season_number") }.filter { it > 0 }.distinct().sorted()
+    }
+
     data class Ep(val number: Int, val name: String, val airDate: String, val still: String, val overview: String)
 
     /**

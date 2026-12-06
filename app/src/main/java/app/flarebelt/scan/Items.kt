@@ -85,6 +85,8 @@ data class Show(
     val episodes: List<Episode>,
     val manual: Boolean = false,
     val backdrop: String = "",
+    /** Beta 26: todo lo emitido hasta hoy (disco + TMDb, sin especiales) está visto. */
+    val upToDate: Boolean = false,
 ) {
     val year get() = firstAired.take(4)
     val watchedCount get() = episodes.count { it.watched }
@@ -152,9 +154,12 @@ fun buildLib(
     episodeInfos: List<EpisodeInfoRow> = emptyList(),
     /** Huellas quitadas de la biblioteca (beta 23): no se muestran. */
     excluded: Set<String> = emptySet(),
+    /** Hoy ("aaaa-mm-dd"), para saber qué capítulos ya se emitieron. */
+    today: String = java.time.LocalDate.now().toString(),
     base: (SourceRow) -> String = { "" },
 ): Lib {
     val epInfo = episodeInfos.associateBy { Triple(it.tmdbId, it.season, it.episode) }
+    val infosOf = episodeInfos.groupBy { it.tmdbId }
     val techOf = techs.associateBy { it.fingerprint }
     val seen = watches.associateBy { it.key }
     val src = sources.associateBy { it.id }
@@ -229,6 +234,7 @@ fun buildLib(
             episodes = episodes,
             manual = eps.any { it.first.manual },
             backdrop = t.backdrop,
+            upToDate = upToDate(key, knownEpisodes(episodes.map { it.season to it.number }, infosOf[t.tmdbId].orEmpty(), today), seen),
         )
     }.sortedWith { a, b -> collator.compare(a.title, b.title) }
 

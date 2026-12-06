@@ -134,6 +134,7 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 - **"Hasta acá"**: parado en un capítulo, se marcan como vistos ese y todos los anteriores.
 - Se marca en FlareBelt y en Simkl al mismo tiempo.
 - Si no falta ningún capítulo emitido, la ficha muestra la insignia **"Al día"** en lugar de "17 de 25 vistos".
+- **Hecho en la beta 26:** "Al día" con "Deshacer", marcar/desmarcar temporada, y en vez de "Hasta acá": al marcar un capítulo ofrece marcar los anteriores y al desmarcarlo ofrece desmarcar los siguientes (no al terminar en el reproductor). Cuentan también los emitidos según TMDb que no están en el disco. Todo a Simkl en un solo envío. Orden de capítulos "del primero" / "del más nuevo", el mismo para todas las series.
 
 **"Próximamente" (próximos capítulos):**
 - Cada serie tiene un interruptor **"Próximamente"**, **apagado de entrada**. En la versión en inglés de la interfaz se llama **"Soon"**.

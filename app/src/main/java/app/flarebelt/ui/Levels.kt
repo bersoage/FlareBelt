@@ -68,6 +68,11 @@ import app.flarebelt.scan.langName
 import app.flarebelt.scan.channelsLabel
 import androidx.compose.foundation.focusable
 import app.flarebelt.scan.otherKey
+import app.flarebelt.scan.unwatchedAired
+import app.flarebelt.scan.unwatchedBefore
+import app.flarebelt.scan.unwatchedInSeason
+import app.flarebelt.scan.watchedAfter
+import app.flarebelt.scan.watchedInSeason
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -192,6 +197,7 @@ private fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false,
 }
 
 /** Cabecera común de la ficha: póster a la izquierda, datos y botones a la derecha. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Head(
     poster: String, title: String, lines: List<String>, overview: String, compact: Boolean,
@@ -204,7 +210,11 @@ private fun Head(
             lines.forEach { Text(it, color = Fb.Texto2) }
             if (overview.isNotBlank()) Text(overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) { buttons() }
+            // Si no entran en un renglón, bajan al siguiente (beta 26: la serie tiene más botones).
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 12.dp),
+            ) { buttons() }
             below()
         }
     }
@@ -392,13 +402,23 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
 @Composable
 private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
+    // Marcar en bloque (beta 26): qué botón está trabajando, la pregunta de "Al día" y lo que deshace.
+    var busy by remember(s.key) { mutableStateOf<String?>(null) }
+    var askAll by remember(s.key) { mutableStateOf<List<String>?>(null) }
+    var undo by remember(s.key) { mutableStateOf<List<WatchRow>?>(null) }
+    suspend fun watches() = Library.dao.watchesStarting("${s.key}:")
+    fun work(tag: String, f: suspend () -> Unit) {
+        if (busy != null) return
+        busy = tag
+        scope.launch { try { f() } finally { busy = null } }
+    }
     Screen(s.backdrop) {
         Head(
             s.poster, s.title,
             listOfNotNull(
                 listOfNotNull(s.year.ifEmpty { null }, if (s.rating > 0) "★ %.1f".format(Locale("es"), s.rating) else null).joinToString(" · ").ifEmpty { null },
                 if (s.original.isNotBlank() && s.original != s.title) "Título original: ${s.original}" else null,
-                "${s.episodes.size} capítulos en ${s.seasons.size} temporadas · ${s.watchedCount} vistos",
+                "${s.episodes.size} capítulos en ${s.seasons.size} temporadas · " + if (s.upToDate) "Al día" else "${s.watchedCount} vistos",
                 if (s.manual) "Corregida a mano" else null,
             ),
             s.overview, compact,
@@ -417,14 +437,49 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 val g = guessOf(s.episodes.first().versions.first().path) as? Guess.Episode
                 Nav.open(Level.SearchL(s.fingerprints, false, g?.show ?: s.title, g?.year, s.key))
             }
+            // "Al día" y su "Deshacer" son el mismo botón (si cambiara de tipo, el foco se escapa).
+            Pill(
+                when { busy == "todo" -> "Buscando capítulos…"; undo != null -> "Deshacer «Al día»"; else -> "Al día" },
+                Modifier.keep("serie/aldia", "serie/orden"),
+            ) {
+                val u = undo
+                if (u != null) work("todo") { Player.restore(u); undo = null }
+                else work("todo") {
+                    val list = unwatchedAired(s.key, Library.episodesFor(s) { it > 0 }, watches().associateBy { it.key })
+                    if (list.isEmpty()) Player.notice = "Ya está al día: todo lo emitido está visto." else askAll = list
+                }
+            }
             if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
             SimklLink(s.tmdbId, show = true)
         }
+        // Orden de los capítulos (beta 26): del primero o del más nuevo arriba. Vale para todas las series.
+        val newest = ViewPrefs.episodesNewest
+        val groups = s.episodes.groupBy { it.season }.toSortedMap().entries.map { it.key to it.value }
+            .let { g -> if (newest) g.reversed().map { (n, l) -> n to l.reversed() } else g }
         // Cada temporada y capítulo por su número: si entra uno nuevo, el foco sigue en el mismo (beta 21).
-        val all = s.episodes.map { it.key }
-        s.episodes.groupBy { it.season }.toSortedMap().forEach { (season, eps) ->
+        val all = groups.flatMap { (_, l) -> l.map { it.key } }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Capítulos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("serie/orden", "serie/aldia", all.firstOrNull())) {
+                ViewPrefs.toggleEpisodeOrder()
+            }
+        }
+        groups.forEach { (season, eps) ->
             key("T$season") {
-                Text("Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
+                val seen = eps.all { it.watched }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Text(if (season == 0) "Especiales" else "Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+                    Pill(
+                        when { busy == "T$season" -> "Marcando…"; seen -> "Marcar temporada no vista"; else -> "Marcar temporada vista" },
+                        Modifier.keep("T$season/marcar", eps.firstOrNull()?.key, "serie/orden"),
+                    ) {
+                        work("T$season") {
+                            val w = watches()
+                            if (seen) Player.markMany(watchedInSeason(s.key, season, w), false)
+                            else Player.markMany(unwatchedInSeason(s.key, season, Library.episodesFor(s) { it == season }, w.associateBy { it.key }), true)
+                        }
+                    }
+                }
                 eps.forEach { e ->
                     key(e.key) {
                         val i = all.indexOf(e.key)
@@ -435,6 +490,27 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         }
         Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
+    askAll?.let { list ->
+        Ask(
+            if (list.size == 1) "¿Marcar como visto el capítulo emitido que falta?" else "¿Marcar como vistos los ${list.size} capítulos emitidos que faltan? Se puede deshacer.",
+            "Sí, al día", "Cancelar",
+            onYes = { askAll = null; work("todo") { undo = Player.markMany(list, true) } },
+            onNo = { askAll = null },
+        )
+    }
+}
+
+/** Pregunta con dos botones; el foco arranca en "sí" (beta 26). */
+@Composable
+private fun Ask(text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
+    val f = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onNo, containerColor = Fb.Superficie,
+        text = { Text(text, color = Fb.Texto) },
+        confirmButton = { TextButton(onClick = onYes, modifier = Modifier.focusRequester(f).focusRing()) { Text(yes) } },
+        dismissButton = { TextButton(onClick = onNo, modifier = Modifier.focusRing()) { Text(no) } },
+    )
+    LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; runCatching { f.requestFocus() } }
 }
 
 /** Un capítulo en la lista de la serie (nivel 2): abre el nivel 3. */
@@ -465,6 +541,8 @@ private fun EpisodeRow(e: Episode, keep: Modifier) {
 private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
     var fix by remember { mutableStateOf(false) }
+    // Beta 26: al marcar, ofrece los anteriores; al desmarcar, los siguientes.
+    var more by remember(e.key) { mutableStateOf<Pair<Boolean, List<String>>?>(null) }
     val label = "T${e.season} E${e.number}"
     var pick by remember(e.key) { mutableStateOf(bestOf(e.versions).fingerprint) }
     val sel = e.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(e.versions)
@@ -476,12 +554,37 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
             below = { VersionPicker(e.versions, sel) { pick = it.fingerprint } },
         ) {
             PlayButtons(sel, e.watch, e.key, "${s.title} · $label", first, scope)
-            Pill(if (e.watched) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(e.key, !e.watched) } }
+            Pill(if (e.watched) "Marcar no visto" else "Marcar visto") {
+                val to = !e.watched
+                scope.launch {
+                    Player.mark(e.key, to)
+                    val w = Library.dao.watchesStarting("${s.key}:")
+                    val list = if (to) unwatchedBefore(
+                        s.key, e.season, e.number,
+                        Library.episodesFor(s) { if (e.season == 0) it == 0 else it in 1..e.season }, w.associateBy { it.key },
+                    ) else watchedAfter(s.key, e.season, e.number, w)
+                    if (list.isNotEmpty()) more = to to list
+                }
+            }
             Pill("Corregir temporada y capítulo") { fix = true }
         }
         watchLine(e.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
         RemoveBox(sel, last = e.versions.size == 1) { Library.markOther(e.versions.map { it.fingerprint }) }
+    }
+    more?.let { (to, list) ->
+        val n = list.size
+        Ask(
+            when {
+                to && n == 1 -> "¿Marcar también el capítulo anterior como visto?"
+                to -> "¿Marcar también los $n anteriores como vistos?"
+                n == 1 -> "¿Desmarcar también el capítulo siguiente?"
+                else -> "¿Desmarcar también los $n siguientes?"
+            },
+            "Sí, todos", "Solo este",
+            onYes = { more = null; scope.launch { Player.markMany(list, to) } },
+            onNo = { more = null },
+        )
     }
     if (fix) EpisodeFix(e, e.versions.map { it.fingerprint }) {
         fix = false
