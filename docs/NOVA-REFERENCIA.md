@@ -32,3 +32,9 @@ Sacados de `aos-Video/res/values/strings.xml` y de los `*SortOrderEntries` / `*G
 4. **Renombrar o mover un archivo → aparece como nuevo** en "recién agregados".
 5. **No ordena pelis por fecha de estreno exacta.**
 6. Datos en carpetas protegidas de Android, **sin backup**.
+
+## Código adaptado
+
+- `scan/NameParser.kt` adapta el reconocimiento de nombres de NOVA (aos-MediaLib: `ParseUtils`, `ShowUtils`, `MovieDefaultMatcher`, `TvShowPathMatcher`), Copyright 2017 Archos SA, licencia Apache 2.0. El aviso de copyright está en el encabezado del archivo y el crédito en Ajustes → Acerca de (beta 11).
+- Agregados propios: "Temporada N" y "T1" como carpeta de temporada, nombres de cámara y WhatsApp como videos personales, y basura de nombres en castellano (latino, castellano, subtitulado).
+

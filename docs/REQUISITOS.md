@@ -37,7 +37,7 @@ Regla de oro: **"no está" no es lo mismo que "no lo puedo ver"**.
 
 ## 2b. Tres grupos: Pelis, Series y Otros videos
 
-Pedido de Ber (2026-12-06), para la etapa de TMDb:
+Pedido de Ber (2026-12-06). **Hecho en la beta 11.**
 
 - **Pelis:** lo que TMDb reconoce como película.
 - **Series:** lo que TMDb reconoce como capítulo de una serie.
