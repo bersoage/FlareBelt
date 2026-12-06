@@ -37,6 +37,12 @@ interface SourceFs : Closeable {
      */
     fun list(dir: String): Pair<List<String>, List<Listed>>
 
+    /** ¿Se puede borrar este archivo? (beta 23) Por defecto no: solo SMB lo sabe por sí mismo. */
+    fun canDelete(path: String): Boolean = false
+
+    /** Borra el archivo del disco (beta 23). */
+    fun delete(path: String): Unit = throw UnsupportedOperationException("No se puede borrar desde acá")
+
     /** Lee exactamente [len] bytes desde [offset]. */
     fun read(path: String, offset: Long, len: Int): ByteArray
 

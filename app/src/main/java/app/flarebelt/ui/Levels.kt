@@ -384,6 +384,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
+        RemoveBox(sel, last = m.versions.size == 1) { Library.markOther(fps) }
     }
 }
 
@@ -478,11 +479,100 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
         }
         watchLine(e.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
+        RemoveBox(sel, last = e.versions.size == 1) { Library.markOther(e.versions.map { it.fingerprint }) }
     }
     if (fix) EpisodeFix(e, e.versions.map { it.fingerprint }) {
         fix = false
         // Cambió de número: el capítulo ya no está acá; se vuelve a la serie.
         Nav.back()
+    }
+}
+
+/**
+ * Quitar o borrar la versión elegida (beta 23, docs/REQUISITOS.md §13). [notVideo]: "No es peli ni serie"
+ * (no aparece en Otros videos). [last]: era la única versión, así que al quitarla o borrarla se vuelve atrás.
+ */
+@Composable
+private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?) {
+    val scope = rememberCoroutineScope()
+    var quit by remember { mutableStateOf(false) }
+    var copies by remember { mutableStateOf<List<app.flarebelt.scan.Remover.Copy>?>(null) }
+    var sure by remember { mutableStateOf<app.flarebelt.scan.Remover.Copy?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    InfoBox("Quitar o borrar") {
+        Text("Para la versión elegida arriba: ${versionChip(v, listOf(v))} · ${v.fileName}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+            if (notVideo != null) Pill("No es peli ni serie") { scope.launch { notVideo(); Nav.back() } }
+            Pill("Quitar de la biblioteca") { quit = true }
+            Pill(if (checking) "Revisando…" else "Eliminar archivo") {
+                if (!checking) scope.launch { checking = true; copies = app.flarebelt.scan.Remover.copies(v.fingerprint); checking = false }
+            }
+        }
+    }
+    if (quit) AlertDialog(
+        onDismissRequest = { quit = false }, containerColor = Fb.Superficie,
+        title = { Text("¿Quitar de la biblioteca?", color = Fb.Texto) },
+        text = {
+            Text(
+                "${v.fileName}\n\nEl archivo queda en el disco y no se vuelve a agregar al escanear. Se deshace en Ajustes → Excluidos.",
+                color = Fb.Texto2,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                quit = false
+                scope.launch { app.flarebelt.scan.Remover.exclude(listOf(v.fingerprint), v.fileName); if (last) Nav.back() }
+            }, modifier = Modifier.focusRing()) { Text("Quitar") }
+        },
+        dismissButton = { TextButton(onClick = { quit = false }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+    )
+    copies?.let { list ->
+        AlertDialog(
+            onDismissRequest = { copies = null }, containerColor = Fb.Superficie,
+            title = { Text("Eliminar archivo", color = Fb.Texto) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${v.fileName} · ${humanSize(v.size)}", color = Fb.Texto)
+                    if (list.isEmpty()) Text("No está en ninguna fuente conectada.", color = Fb.Empezada)
+                    else if (list.size > 1) Text("Está en ${list.size} lugares: elegí de cuál borrarlo.", color = Fb.Texto2)
+                    list.forEach { c ->
+                        if (c.canDelete) TextButton(onClick = { copies = null; sure = c }, modifier = Modifier.focusRing()) { Text("Borrar de ${c.where}") }
+                        else Text("${c.where}\n${c.why}: no se puede borrar.", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        )
+    }
+    sure?.let { c ->
+        AlertDialog(
+            onDismissRequest = { sure = null }, containerColor = Fb.Superficie,
+            title = { Text("¿Seguro?", color = Fb.Texto) },
+            text = { Text("Se borra del disco:\n${c.where}\n\nNo se puede deshacer. Lo visto queda guardado.", color = Fb.Texto2) },
+            confirmButton = {
+                TextButton(onClick = {
+                    sure = null
+                    scope.launch {
+                        val err = app.flarebelt.scan.Remover.delete(c)
+                        result = err ?: "Listo, se borró."
+                    }
+                }, modifier = Modifier.focusRing()) { Text("Eliminar", color = Fb.Empezada) }
+            },
+            dismissButton = { TextButton(onClick = { sure = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        )
+    }
+    result?.let { r ->
+        AlertDialog(
+            onDismissRequest = { result = null }, containerColor = Fb.Superficie,
+            text = { Text(r, color = Fb.Texto) },
+            confirmButton = {
+                TextButton(onClick = {
+                    result = null
+                    if (r == "Listo, se borró." && last) Nav.back()
+                }, modifier = Modifier.focusRing()) { Text("Entendido") }
+            },
+        )
     }
 }
 
@@ -577,6 +667,7 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
         }
         watchLine(o.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(v)
+        RemoveBox(v, last = true, notVideo = null)
     }
 }
 

@@ -74,7 +74,8 @@ data class SourceRun(val name: String, val detail: String, val running: Boolean,
  * - "Reindexar y limpiar": backup del índice y después saca sin preguntar lo que falta, solo en fuentes conectadas.
  */
 object Library {
-    private lateinit var app: Context
+    lateinit var app: Context
+        private set
     val dao: LibDao get() = LibDb.get(app).dao()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

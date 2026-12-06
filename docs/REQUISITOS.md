@@ -212,6 +212,7 @@ Tomado de la ficha de NOVA (capturas de Ber, 5 dic 2026), corrigiendo lo que hac
   - Si la peli tiene varias versiones, se elige **cuál** borrar. Nunca se borran todas de una.
   - **Solo se ofrece si se puede escribir en esa fuente.** Si la carpeta está compartida como solo lectura (por ejemplo, un SMB de solo lectura), el botón aparece apagado con el motivo ("Carpeta de solo lectura") y no se intenta borrar nada. Esto se comprueba al conectar la fuente y otra vez justo antes de borrar.
   - **Lo visto en Simkl no se toca:** el historial queda aunque se borre el archivo.
+- **Hecho en la beta 23:** cuadro "Quitar o borrar" al final de la ficha de la peli, del capítulo y de Otros videos, para la versión elegida arriba: "No es peli ni serie" (a Otros videos), "Quitar de la biblioteca" (tabla `excluded`, Ajustes → Excluidos → "Volver a mostrar") y "Eliminar archivo". Eliminar: primero lista dónde está (nombre, tamaño, fuente y ruta) y se elige de cuál borrar; si no se puede, dice por qué ("Carpeta de solo lectura", "La PC no responde"); después "¿Seguro? No se puede deshacer". En la PC se pide permiso de borrar al revisar y otra vez justo antes; en la tele o un USB, Android muestra su propio cartel para confirmar.
 
 ## 14. Para el final
 

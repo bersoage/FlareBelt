@@ -106,6 +106,12 @@ class MainActivity : ComponentActivity() {
     /** Vuelve del reproductor con hasta dónde se vio (docs/REQUISITOS.md §10). */
     private val playLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { Player.onResult(it.data) }
 
+    /** Cartel de Android para borrar un archivo de la tele o un USB (beta 23). */
+    private var deleteDone: ((Boolean) -> Unit)? = null
+    private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        deleteDone?.invoke(it.resultCode == RESULT_OK); deleteDone = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Crash.install(this)
@@ -115,6 +121,10 @@ class MainActivity : ComponentActivity() {
         Library.init(this)
         Player.init(this)
         Player.launch = { playLauncher.launch(it) }
+        app.flarebelt.scan.Remover.systemAsk = { sender, done ->
+            deleteDone = done
+            deleteLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
+        }
         Background.schedule(this)
         askNotifications()
         SizePref.load(this)
@@ -185,10 +195,12 @@ private fun rememberLib(): LibView {
     val techs by techFlow.collectAsState(initial = emptyList())
     val epFlow = remember { Library.dao.episodeInfos() }
     val episodeInfos by epFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs, episodeInfos) {
+    val exFlow = remember { Library.dao.excluded() }
+    val excluded by exFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs, episodeInfos, excluded) {
         value = withContext(Dispatchers.Default) {
             val bases = sourceBases(ctx, sources, pcs)
-            LibView(sources, buildLib(sources, files, matches, titles, watches, techs, episodeInfos) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
+            LibView(sources, buildLib(sources, files, matches, titles, watches, techs, episodeInfos, excluded.mapTo(HashSet()) { it.fingerprint }) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs, excluded)
         }
     }
     return view

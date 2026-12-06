@@ -150,6 +150,8 @@ fun buildLib(
     watches: List<WatchRow> = emptyList(),
     techs: List<TechRow> = emptyList(),
     episodeInfos: List<EpisodeInfoRow> = emptyList(),
+    /** Huellas quitadas de la biblioteca (beta 23): no se muestran. */
+    excluded: Set<String> = emptySet(),
     base: (SourceRow) -> String = { "" },
 ): Lib {
     val epInfo = episodeInfos.associateBy { Triple(it.tmdbId, it.season, it.episode) }
@@ -159,7 +161,7 @@ fun buildLib(
     val match = matches.associateBy { it.fingerprint }
     val title = titles.associateBy { it.key }
 
-    val versions = files.filter { it.sourceId in src }.groupBy { it.fingerprint }.map { (fp, copies) ->
+    val versions = files.filter { it.sourceId in src && it.fingerprint !in excluded }.groupBy { it.fingerprint }.map { (fp, copies) ->
         val ok = copies.filter { !it.missing && src[it.sourceId]?.connected == true }
         // Si está en la memoria de la tele y en la PC, se usa la local.
         val main = ok.minByOrNull { if (src[it.sourceId]?.kind == "smb") 1 else 0 } ?: copies.first()

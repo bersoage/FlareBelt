@@ -148,6 +148,17 @@ class SmbFs(host: String, private val share: String, private val root: String, u
 
     override fun listDirs(path: String): List<String> = subDirs(disk, smb(path))
 
+    /** Pide permiso de borrar sin borrar nada: si la carpeta es de solo lectura, Windows lo niega. */
+    override fun canDelete(path: String): Boolean = runCatching {
+        disk.openFile(
+            smb(path), EnumSet.of(AccessMask.DELETE), null,
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null,
+        ).close()
+        true
+    }.getOrDefault(false)
+
+    override fun delete(path: String) = disk.rm(smb(path))
+
     override fun close() = c.close()
 }
 

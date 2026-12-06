@@ -196,6 +196,34 @@ fun OtherRow(o: OtherVideo) {
 
 /** Ajustes → Identificación con TMDb. */
 @Composable
+fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
+    val scope = rememberCoroutineScope()
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Excluidos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                if (list.isEmpty()) "Nada quitado. Lo que quites de la biblioteca (sin borrar el archivo) aparece acá para volver a mostrarlo."
+                else "Quitados de la biblioteca: el archivo sigue en el disco. «Volver a mostrar» lo devuelve.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+            // Si se vuelve a mostrar el que tenía el foco, el foco pasa al de al lado (beta 21).
+            list.forEachIndexed { i, e ->
+                androidx.compose.runtime.key(e.fingerprint) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(e.name.ifBlank { e.fingerprint.take(12) }, color = Fb.Texto, modifier = Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = { scope.launch { app.flarebelt.scan.Remover.include(e.fingerprint) } },
+                            modifier = Modifier.keep("ex/" + e.fingerprint, list.getOrNull(i + 1)?.let { "ex/" + it.fingerprint }, list.getOrNull(i - 1)?.let { "ex/" + it.fingerprint })
+                                .focusRing(RoundedCornerShape(50)),
+                        ) { Text("Volver a mostrar") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun TmdbCard(lib: app.flarebelt.scan.Lib) {
     val scope = rememberCoroutineScope()
     val busy = Library.tmdbBusy

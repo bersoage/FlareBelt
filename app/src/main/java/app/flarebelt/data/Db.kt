@@ -163,9 +163,19 @@ interface LibDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSeasonFetch(s: SeasonFetchRow)
+
+    // Quitados de la biblioteca (beta 23)
+    @Query("SELECT * FROM excluded ORDER BY excludedAt DESC")
+    fun excluded(): Flow<List<ExcludedRow>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putExcluded(e: List<ExcludedRow>)
+
+    @Query("DELETE FROM excluded WHERE fingerprint = :fp")
+    suspend fun deleteExcluded(fp: String)
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class, EpisodeInfoRow::class, SeasonFetchRow::class], version = 7, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class, EpisodeInfoRow::class, SeasonFetchRow::class, ExcludedRow::class], version = 8, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -251,9 +261,18 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 23: lo que se quitó de la biblioteca sin borrar el archivo. */
+        private val V7_V8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `excluded` (`fingerprint` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`excludedAt` INTEGER NOT NULL, PRIMARY KEY(`fingerprint`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6, V6_V7).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6, V6_V7, V7_V8).build().also { db = it }
         }
     }
 }

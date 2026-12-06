@@ -133,7 +133,10 @@ fun StatusChip(text: String, on: Boolean) {
 }
 
 /** Lo que la pantalla necesita de la biblioteca. */
-data class LibView(val sources: List<SourceRow>, val lib: Lib, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList())
+data class LibView(
+    val sources: List<SourceRow>, val lib: Lib, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList(),
+    val excluded: List<app.flarebelt.data.ExcludedRow> = emptyList(),
+)
 
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
 fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
@@ -146,6 +149,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }
+            item { ExcludedCard(lib.excluded) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
                 Card(Modifier.fillMaxWidth()) {
