@@ -16,6 +16,8 @@ val local = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val tmdbKey = System.getenv("TMDB_API_KEY") ?: local.getProperty("tmdb.apiKey") ?: ""
+// Simkl (AUTH V2, sin client_secret): el client_id es público según Simkl, pero igual entra al compilar.
+val simklId = System.getenv("SIMKL_CLIENT_ID")?.ifBlank { null } ?: local.getProperty("simkl.clientId") ?: ""
 
 // Firma: el keystore NUNCA va al repo. En el CI se arma con los secretos del repositorio.
 val keystoreFile = System.getenv("KEYSTORE_FILE")
@@ -32,6 +34,7 @@ android {
         versionName = if (beta > 0) "beta $beta" else "dev"
         buildConfigField("int", "BETA", "$beta")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
+        buildConfigField("String", "SIMKL_CLIENT_ID", "\"$simklId\"")
     }
 
     signingConfigs {

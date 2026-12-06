@@ -145,6 +145,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { PlayerCard() }
+            item { SimklCard() }
             item { TechCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }

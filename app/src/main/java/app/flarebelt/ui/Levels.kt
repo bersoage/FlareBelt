@@ -381,6 +381,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
                 Nav.open(Level.SearchL(fps, true, g?.title ?: m.title, g?.year ?: m.year.toIntOrNull(), m.key, m.versions.map { versionText(it) + " · " + it.fileName }))
             }
             if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
+            SimklLink(m.tmdbId, show = false)
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
@@ -417,6 +418,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 Nav.open(Level.SearchL(s.fingerprints, false, g?.show ?: s.title, g?.year, s.key))
             }
             if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
+            SimklLink(s.tmdbId, show = true)
         }
         // Cada temporada y capítulo por su número: si entra uno nuevo, el foco sigue en el mismo (beta 21).
         val all = s.episodes.map { it.key }
@@ -573,6 +575,18 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
                 }, modifier = Modifier.focusRing()) { Text("Entendido") }
             },
         )
+    }
+}
+
+/** "Ver en Simkl": la página de Simkl de esa peli o serie (lo piden las reglas de Simkl). */
+@Composable
+private fun SimklLink(tmdbId: Long, show: Boolean) {
+    if (!app.flarebelt.simkl.Simkl.hasId || tmdbId <= 0) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Pill("Ver en Simkl") {
+        val url = app.flarebelt.simkl.Simkl.pageUrl(tmdbId, show)
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            .onFailure { Player.notice = "No hay navegador en este equipo. La página es: simkl.com" }
     }
 }
 

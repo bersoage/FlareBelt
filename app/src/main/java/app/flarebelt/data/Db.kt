@@ -90,6 +90,9 @@ interface LibDao {
     @Query("SELECT * FROM titles")
     fun titles(): Flow<List<TitleRow>>
 
+    @Query("SELECT * FROM titles")
+    suspend fun titlesNow(): List<TitleRow>
+
     @Query("SELECT * FROM titles WHERE `key` = :key")
     suspend fun title(key: String): TitleRow?
 
@@ -124,6 +127,9 @@ interface LibDao {
     // Visto y posición (beta 16)
     @Query("SELECT * FROM watch")
     fun watches(): Flow<List<WatchRow>>
+
+    @Query("SELECT * FROM watch")
+    suspend fun watchesNow(): List<WatchRow>
 
     @Query("SELECT * FROM watch WHERE `key` = :key")
     suspend fun watch(key: String): WatchRow?

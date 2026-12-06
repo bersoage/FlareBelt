@@ -195,6 +195,57 @@ fun OtherRow(o: OtherVideo) {
 }
 
 /** Ajustes → Identificación con TMDb. */
+/** Simkl (beta 24): conectar con un código, estado de la sincronización y desconectar. */
+@Composable
+fun SimklCard() {
+    val sk = app.flarebelt.simkl.Simkl
+    val login = sk.login
+    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("es")) }
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Simkl", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                when {
+                    !sk.hasId -> "Esta compilación todavía no tiene el client_id de Simkl."
+                    login != null -> "En el teléfono, entrá a ${login.url.removePrefix("https://")} y poné este código:"
+                    sk.connected -> "Conectado. Lo visto se sincroniza en las dos direcciones" +
+                        (if (sk.lastSync > 0) " · última vez ${day.format(java.util.Date(sk.lastSync))}." else ".")
+                    else -> "Conectá tu cuenta para sincronizar lo visto en las dos direcciones y retomar desde otro lado."
+                },
+                color = Fb.Texto2,
+            )
+            if (login != null) {
+                Text(login.code, style = MaterialTheme.typography.displaySmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
+                if (login.urlComplete.isNotBlank()) Text("O abrí directo: ${login.urlComplete.removePrefix("https://")}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            }
+            sk.status?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
+            if (sk.hasId) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Siempre los mismos botones: solo cambia el texto (si no, el foco se escapa al menú).
+                OutlinedButton(
+                    onClick = {
+                        when {
+                            login != null -> sk.cancelLogin()
+                            sk.connected -> sk.syncNow()
+                            else -> sk.startLogin()
+                        }
+                    },
+                    modifier = Modifier.keep("simkl/1").focusRing(RoundedCornerShape(50)),
+                ) {
+                    Text(
+                        when {
+                            login != null -> "Cancelar"
+                            sk.connected -> if (sk.syncing) "Sincronizando…" else "Sincronizar ahora"
+                            else -> "Conectar con Simkl"
+                        },
+                    )
+                }
+                if (sk.connected) OutlinedButton(onClick = { sk.disconnect() }, modifier = Modifier.keep("simkl/2", "simkl/1").focusRing(RoundedCornerShape(50))) { Text("Desconectar") }
+            }
+            Text("Lo visto, con Simkl · simkl.com", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @Composable
 fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
     val scope = rememberCoroutineScope()

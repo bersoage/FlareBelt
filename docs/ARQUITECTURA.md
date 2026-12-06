@@ -58,7 +58,7 @@ para cada fuente:
 
 Documentación: https://api.simkl.org
 
-- **Login en TV:** flujo por **PIN o código de dispositivo**. Verificar en la documentación actual que no necesite `client_secret`, porque **el `client_secret` nunca va dentro del APK**.
+- **Login en TV (beta 24):** AUTH V2, `POST /oauth2/device` con `scope=media:read media:write` y se consulta `POST /oauth2/token` (grant device_code) cada `interval`. App registrada como "TV, devices & command line": no tiene `client_secret`. El `client_id` es público (Simkl dice que se puede publicar); entra al compilar por el secreto `SIMKL_CLIENT_ID` o `simkl.clientId` en `local.properties`. Token de acceso 7 días, de refresco 180 (se renueva con `grant_type=refresh_token`, un solo dueño: `simkl/Simkl.kt`). Todos los pedidos llevan `client_id`, `app-name=flarebelt`, `app-version` y `User-Agent`.
 - **Sincronización:**
   - consultar `sync/activities` para saber si algo cambió
   - traer solo lo nuevo (`sync/all-items` con fecha desde)

@@ -1,5 +1,6 @@
 package app.flarebelt.play
 
+import app.flarebelt.simkl.Simkl
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -131,6 +132,8 @@ object Player {
             "otro" -> null
             else -> choice.takeIf { installed(it) }
         }
+        // Simkl (beta 24): "estoy viendo esto", desde donde se retoma.
+        Library.dao.watch(key)?.takeIf { it.duration > 0 }.let { w -> Simkl.playing(key, if (w == null) 0.0 else at * 100.0 / w.duration) }
         if (fixed != null) { start(intent.setPackage(fixed), key); return }
         val options = players()
         when (options.size) {
@@ -150,7 +153,12 @@ object Player {
         val duration = data?.takeIf { it.hasExtra("duration") }?.getIntExtra("duration", 0)?.toLong()
         scope.launch {
             val old = Library.dao.watch(key)
-            Library.dao.putWatch(afterPlay(key, old, endBy, position, duration, threshold, System.currentTimeMillis()))
+            val now = System.currentTimeMillis()
+            val new = afterPlay(key, old, endBy, position, duration, threshold, now)
+            Library.dao.putWatch(new)
+            // Simkl (beta 24): vista según el umbral propio → al historial; si no, queda en pausa allá.
+            if (new.watched && old?.watched != true) Simkl.changed(key, true, now)
+            else if (!new.watched && new.duration > 0 && position != null) Simkl.paused(key, position * 100.0 / new.duration)
             if (!answered(endBy, position)) notice = "Este reproductor no avisa hasta dónde viste. Si la terminaste, marcala como vista a mano."
         }
     }
@@ -163,5 +171,6 @@ object Player {
             if (watched) old.copy(watched = true, position = 0, watchedAt = now)
             else old.copy(watched = false, position = 0, watchedAt = 0),
         )
+        Simkl.changed(key, watched, now)
     }
 }
