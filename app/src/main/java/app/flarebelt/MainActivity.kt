@@ -65,7 +65,9 @@ import app.flarebelt.ui.MissingDialog
 import app.flarebelt.ui.Section
 import app.flarebelt.ui.sectionItems
 import app.flarebelt.scan.Library
-import app.flarebelt.scan.buildItems
+import app.flarebelt.scan.Lib
+import app.flarebelt.scan.buildLib
+import app.flarebelt.ui.DetailDialog
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -99,6 +101,7 @@ class MainActivity : ComponentActivity() {
                     val lib = rememberLib()
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
+                    DetailDialog()
                     if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
                     CrashDialog()
                 }
@@ -129,9 +132,13 @@ private fun rememberLib(): LibView {
     val files by filesFlow.collectAsState(initial = emptyList())
     val pcsFlow = remember { Library.dao.pcs() }
     val pcs by pcsFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), emptyList(), emptyMap()), sources, files, pcs) {
+    val matchesFlow = remember { Library.dao.matches() }
+    val matches by matchesFlow.collectAsState(initial = emptyList())
+    val titlesFlow = remember { Library.dao.titles() }
+    val titles by titlesFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles) {
         value = withContext(Dispatchers.Default) {
-            LibView(sources, buildItems(sources, files), files.groupingBy { it.sourceId }.eachCount(), pcs)
+            LibView(sources, buildLib(sources, files, matches, titles), files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view
@@ -227,7 +234,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
 }
 
 /** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */
-private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.AJUSTES)
+private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.OTROS, Section.AJUSTES)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {

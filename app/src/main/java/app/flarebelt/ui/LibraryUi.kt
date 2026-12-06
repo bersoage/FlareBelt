@@ -1,0 +1,228 @@
+package app.flarebelt.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.flarebelt.scan.Library
+import app.flarebelt.scan.Movie
+import app.flarebelt.scan.OtherVideo
+import app.flarebelt.scan.Show
+import app.flarebelt.scan.Version
+import app.flarebelt.scan.cleanTitle
+import app.flarebelt.scan.humanSize
+import app.flarebelt.tmdb.Tmdb
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Lo que se abrió con OK sobre una carátula (por ahora un cartel; la ficha completa viene con las pantallas de TV). */
+object Detail {
+    var open by mutableStateOf<Any?>(null)
+}
+
+private val dia = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
+private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+/** "2026-01-16" → "16/01/2026". */
+fun fecha(isoDate: String): String = runCatching { dia.format(iso.parse(isoDate)!!) }.getOrDefault(isoDate)
+
+/** Carátula enfocable: póster, insignia arriba a la derecha y título abajo. */
+@Composable
+fun Poster(title: String, sub: String, poster: String, badge: String?, dim: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .focusRing(RoundedCornerShape(14.dp), grow = true)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Fb.Superficie)
+                .clickable(onClick = onClick),
+        ) {
+            if (poster.isNotBlank()) {
+                AsyncImage(
+                    model = Tmdb.poster(poster),
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(if (dim) 0.45f else 1f),
+                )
+            } else {
+                Text(
+                    title, color = Fb.Texto2, textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(10.dp),
+                )
+            }
+            badge?.let {
+                Text(
+                    it, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Text(title, color = Fb.Texto, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp, start = 3.dp, end = 3.dp))
+        Text(sub, color = if (dim) Fb.Empezada else Fb.Texto2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 3.dp))
+    }
+}
+
+@Composable
+fun MoviePoster(m: Movie, modifier: Modifier) {
+    val q = m.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
+    val badge = when {
+        m.versions.size > 1 -> q.firstOrNull()?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
+        else -> q.firstOrNull()
+    }
+    Poster(m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier) { Detail.open = m }
+}
+
+@Composable
+fun ShowPoster(s: Show, modifier: Modifier) {
+    val ok = s.episodes.any { e -> e.versions.any { it.available } }
+    val sub = if (!ok) "Fuente desconectada" else "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
+    Poster(s.title, sub, s.poster, null, !ok, modifier) { Detail.open = s }
+}
+
+/** Grilla de carátulas dentro de la lista (una fila por ítem: así aguanta bibliotecas grandes). */
+fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, cell: @Composable (T, Modifier) -> Unit) {
+    items(list.chunked(cols), key = { "g" + key(it.first()) }) { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            row.forEach { cell(it, Modifier.weight(1f)) }
+            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Un video de "Otros videos". */
+@Composable
+fun OtherRow(o: OtherVideo) {
+    val v = o.version
+    Card(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(21.dp), grow = true).clickable { Detail.open = o }, focusable = false) {
+        Column {
+            Text(cleanTitle(v.fileName), color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+            Text(
+                listOf(humanSize(v.size), v.sources.joinToString(" y "), "agregado " + dia.format(Date(v.addedAt))).joinToString(" · "),
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
+            )
+            if (o.pending) Text("Todavía sin buscar en TMDb", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+            if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun versionLine(v: Version): String = listOfNotNull(
+    v.quality.ifEmpty { null },
+    humanSize(v.size),
+    v.sources.joinToString(" y "),
+    if (v.available) null else "desconectada",
+).joinToString(" · ")
+
+/** Cartel con los datos de TMDb y las versiones (OK sobre una carátula). Volver lo cierra. */
+@Composable
+fun DetailDialog() {
+    val d = Detail.open ?: return
+    val close = { Detail.open = null }
+    val (title, body) = when (d) {
+        is Movie -> (d.title + if (d.year.isNotEmpty()) " (${d.year})" else "") to buildList {
+            if (d.original.isNotBlank() && d.original != d.title) add("Título original: ${d.original}")
+            if (d.releaseDate.isNotBlank()) add("Estreno: ${fecha(d.releaseDate)}")
+            if (d.rating > 0) add("Puntaje TMDb: %.1f".format(Locale("es"), d.rating))
+            if (d.overview.isNotBlank()) add(d.overview)
+            add(if (d.versions.size == 1) "Versión:" else "Versiones (${d.versions.size}), la mejor primero:")
+            d.versions.forEach { add("• " + versionLine(it) + "\n   " + it.fileName) }
+        }
+        is Show -> (d.title + if (d.year.isNotEmpty()) " (${d.year})" else "") to buildList {
+            if (d.original.isNotBlank() && d.original != d.title) add("Título original: ${d.original}")
+            if (d.firstAired.isNotBlank()) add("Estreno: ${fecha(d.firstAired)}")
+            if (d.overview.isNotBlank()) add(d.overview)
+            d.episodes.groupBy { it.season }.toSortedMap().forEach { (s, eps) ->
+                add("Temporada $s: ${eps.size} capítulos (${eps.joinToString(", ") { it.number.toString() }})")
+            }
+        }
+        is OtherVideo -> cleanTitle(d.version.fileName) to listOf(
+            versionLine(d.version),
+            "Carpeta: " + d.folder.ifEmpty { "(raíz de la fuente)" },
+            d.version.fileName,
+            if (d.pending) "Todavía no se buscó en TMDb." else "TMDb no lo reconoció: queda en Otros videos.",
+        )
+        else -> return
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        containerColor = Fb.Superficie,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                body.forEach { Text(it, color = if (it.startsWith("•")) Fb.Texto else Fb.Texto2) }
+                Text("Reproducir y la ficha completa llegan en las próximas betas.", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cerrar") } },
+    )
+}
+
+/** Ajustes → Identificación con TMDb. */
+@Composable
+fun TmdbCard(lib: app.flarebelt.scan.Lib) {
+    val scope = rememberCoroutineScope()
+    val busy = Library.status != null
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Identificación con TMDb", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                if (!Tmdb.hasKey) "Esta compilación no tiene clave de TMDb: no se puede identificar nada."
+                else "${lib.movies.size} pelis, ${lib.shows.size} series (${lib.episodeCount} capítulos) y ${lib.others.size} otros videos" +
+                    if (lib.pending > 0) ", ${lib.pending} todavía sin buscar." else ".",
+                color = Fb.Texto2,
+            )
+            Text("Lo que TMDb no reconoce queda en «Otros videos». La corrección a mano llega más adelante.", color = Fb.Texto2,
+                style = MaterialTheme.typography.bodySmall)
+            Button(
+                // Nunca se desactiva (docs/UI.md): si está ocupado, lo dice.
+                onClick = { if (!busy && Tmdb.hasKey) scope.launch { Library.reidentify() } },
+                colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
+                modifier = Modifier.focusRing(RoundedCornerShape(50)),
+            ) { Text(if (busy) "Ocupado…" else "Volver a buscar los no reconocidos") }
+            Library.status?.let { Text(it, color = Fb.AcentoSuave) }
+        }
+    }
+}

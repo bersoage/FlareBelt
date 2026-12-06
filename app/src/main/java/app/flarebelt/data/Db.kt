@@ -1,72 +1,17 @@
 package app.flarebelt.data
 
 import android.content.Context
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.Insert
-import androidx.room.PrimaryKey
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
-
-/**
- * Fuente de video (docs/ARQUITECTURA.md, "Modelo de datos").
- * - [kind] `local` (memoria de la tele), `usb` o `smb` (carpeta de Windows).
- * - [volume]: identificador estable del volumen (UUID del USB, "interna" para la memoria de la tele). Nunca la ruta de montaje.
- * - [root]: carpeta dentro del volumen o del recurso compartido.
- * - [host]: editable si cambia la IP de la PC, sin perder nada.
- */
-@Entity(tableName = "sources")
-data class SourceRow(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val kind: String,
-    val name: String,
-    val volume: String = "",
-    val root: String = "",
-    val host: String = "",
-    val share: String = "",
-    val user: String = "",
-    val password: String = "",
-    val connected: Boolean = false,
-    val lastScan: Long = 0,
-    val lastError: String = "",
-    /** PC a la que pertenece (solo carpetas de Windows). Host, usuario y contraseña se copian de la PC. */
-    @ColumnInfo(defaultValue = "0") val pcId: Long = 0,
-)
-
-/** PC con Windows ya agregada: sus datos valen para todas sus carpetas. */
-@Entity(tableName = "pcs")
-data class PcRow(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,
-    val host: String,
-    val user: String = "",
-    val password: String = "",
-)
-
-/**
- * Archivo indexado. [addedAt] se conserva aunque se renombre o mueva (huella).
- * [missing]: la fuente responde pero el archivo no está. [keepMissing]: el usuario eligió dejarlo igual.
- */
-@Entity(tableName = "files", indices = [Index("sourceId"), Index("fingerprint")])
-data class FileRow(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val sourceId: Long,
-    val path: String,
-    val size: Long,
-    val fingerprint: String,
-    val addedAt: Long,
-    val lastSeen: Long,
-    val missing: Boolean = false,
-    val keepMissing: Boolean = false,
-)
 
 @Dao
 interface LibDao {
@@ -123,9 +68,33 @@ interface LibDao {
 
     @Query("SELECT * FROM sources WHERE pcId = :pcId")
     suspend fun sourcesOfPc(pcId: Long): List<SourceRow>
+    @Query("SELECT * FROM matches")
+    fun matches(): Flow<List<MatchRow>>
+
+    @Query("SELECT * FROM matches")
+    suspend fun matchesNow(): List<MatchRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putMatches(m: List<MatchRow>)
+
+    /** "Volver a buscar": olvida lo no reconocido (nunca lo corregido a mano). */
+    @Query("DELETE FROM matches WHERE kind = 'other' AND manual = 0")
+    suspend fun forgetOthers()
+
+    @Query("SELECT * FROM titles")
+    fun titles(): Flow<List<TitleRow>>
+
+    @Query("SELECT * FROM titles WHERE `key` = :key")
+    suspend fun title(key: String): TitleRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putTitle(t: TitleRow)
+
+    @Query("SELECT * FROM files")
+    suspend fun filesNow(): List<FileRow>
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class], version = 2, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class], version = 3, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -150,9 +119,25 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 11: lo que reconoce TMDb (por huella) y las pelis y series. No toca lo que ya había. */
+        private val V2_V3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `matches` (`fingerprint` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                        "`tmdbId` INTEGER NOT NULL, `season` INTEGER NOT NULL, `episode` INTEGER NOT NULL, " +
+                        "`manual` INTEGER NOT NULL, `triedAt` INTEGER NOT NULL, PRIMARY KEY(`fingerprint`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `titles` (`key` TEXT NOT NULL, `tmdbId` INTEGER NOT NULL, `type` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `originalTitle` TEXT NOT NULL, `overview` TEXT NOT NULL, `releaseDate` TEXT NOT NULL, " +
+                        "`poster` TEXT NOT NULL, `backdrop` TEXT NOT NULL, `rating` REAL NOT NULL, `imdbId` TEXT NOT NULL, " +
+                        "`addedAt` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3).build().also { db = it }
         }
     }
 }

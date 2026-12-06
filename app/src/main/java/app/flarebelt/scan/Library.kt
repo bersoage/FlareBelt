@@ -8,6 +8,9 @@ import androidx.compose.runtime.setValue
 import app.flarebelt.data.FileRow
 import app.flarebelt.data.LibDao
 import app.flarebelt.data.LibDb
+import app.flarebelt.data.MatchRow
+import app.flarebelt.data.TitleRow
+import app.flarebelt.tmdb.Tmdb
 import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +109,7 @@ object Library {
                 if (backupIndex() == null) { summary = "No se pudo hacer el backup del índice: no se limpió nada."; return@withContext }
             }
             val lines = sources.map { scanOne(it, clean) }
-            summary = lines.joinToString("\n")
+            summary = (lines + listOfNotNull(identifyLocked())).joinToString("\n")
         } finally {
             status = null
             mutex.unlock()
@@ -143,7 +146,8 @@ object Library {
             val updates = ArrayList<FileRow>()
             p.seen.forEach { id -> byId[id]?.let { updates += it.copy(lastSeen = now, missing = false, keepMissing = false) } }
             p.moved.forEach { (id, l) -> byId[id]?.let { updates += it.copy(path = l.path, size = l.size, lastSeen = now, missing = false, keepMissing = false) } }
-            // Pendiente de decidir con Ber (docs/PENDIENTES.md #1): por ahora el archivo reemplazado conserva su fecha.
+            // Mismo archivo, contenido distinto: conserva su fecha. Si es otra versión de la misma peli, la peli
+            // tampoco vuelve a "recién agregadas" (la fecha de la peli está en su fila de TMDb, docs/REQUISITOS.md §13).
             p.changed.forEach { (id, l, f) -> byId[id]?.let { updates += it.copy(size = l.size, fingerprint = f, lastSeen = now, missing = false, keepMissing = false) } }
             val missing = p.missing.mapNotNull { byId[it] }
             if (!clean) missing.forEach { updates += it.copy(missing = true) }
@@ -165,6 +169,103 @@ object Library {
             }
             return "${s.name}: ${listed.size} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString(", ")})."
         }
+    }
+
+    /** "Volver a buscar en TMDb": olvida lo no reconocido (nunca lo corregido a mano) y lo busca de nuevo. */
+    suspend fun reidentify() = withContext(Dispatchers.IO) {
+        if (!mutex.tryLock()) return@withContext
+        try {
+            dao.forgetOthers()
+            summary = identifyLocked() ?: "No había nada para buscar."
+        } finally {
+            status = null
+            mutex.unlock()
+        }
+    }
+
+    /**
+     * Busca en TMDb lo que todavía no se identificó (docs/REQUISITOS.md §2b y §4).
+     * Peli → por título y año. Capítulo → la serie (una sola búsqueda por serie). Lo demás → "Otros videos".
+     * Si TMDb no responde se corta y queda pendiente para el próximo escaneo. Devuelve una línea para el resumen.
+     */
+    private suspend fun identifyLocked(): String? {
+        if (!Tmdb.hasKey) return "TMDb: esta compilación no tiene clave, los videos quedan sin identificar."
+        val done = dao.matchesNow().map { it.fingerprint }.toHashSet()
+        val todo = dao.filesNow().filter { it.fingerprint !in done }.groupBy { it.fingerprint }
+        if (todo.isEmpty()) return null
+        val showIds = HashMap<String, Long?>()
+        var movies = 0; var episodes = 0; var others = 0; var n = 0
+        val batch = ArrayList<MatchRow>()
+        try {
+            for ((fp, copies) in todo) {
+                n++
+                status = "Identificando con TMDb: $n de ${todo.size}"
+                val file = copies.first()
+                val now = System.currentTimeMillis()
+                val added = copies.minOf { it.addedAt }
+                val row = when (val g = NameParser.parse(file.path)) {
+                    is Guess.Movie -> findMovie(g, added)?.let { movies++; MatchRow(fp, "movie", it, triedAt = now) }
+                    is Guess.Episode -> {
+                        val key = NameParser.normalize(g.show) + "|" + (g.year ?: "")
+                        val id = if (key in showIds) showIds[key] else findShow(g, added).also { showIds[key] = it }
+                        id?.let {
+                            touchShow(it, added)
+                            episodes++; MatchRow(fp, "episode", it, g.season, g.episode, triedAt = now)
+                        }
+                    }
+                    Guess.Personal -> null
+                } ?: MatchRow(fp, "other", triedAt = now).also { others++ }
+                batch += row
+                if (batch.size >= 20) { dao.putMatches(batch); batch.clear() }
+            }
+        } catch (e: Tmdb.BadKey) {
+            return "TMDb no acepta la clave de esta compilación: no se identificó nada."
+        } catch (e: Exception) {
+            return "TMDb no responde (${friendly(e)}). Lo que falta se busca en el próximo escaneo."
+        } finally {
+            if (batch.isNotEmpty()) dao.putMatches(batch)
+        }
+        return "TMDb: $movies pelis, $episodes capítulos y $others otros videos identificados."
+    }
+
+    private suspend fun findMovie(g: Guess.Movie, added: Long): Long? {
+        var hits = Tmdb.searchMovie(g.title, g.year)
+        if (hits.isEmpty() && g.year != null) hits = Tmdb.searchMovie(g.title, null)
+        val i = pickCandidate(g.title, g.year, hits.map { Candidate(it.title, it.original, it.date) }) ?: return null
+        val id = hits[i].id
+        saveTitle("m$id", "movie", id, added)
+        return id
+    }
+
+    private suspend fun findShow(g: Guess.Episode, added: Long): Long? {
+        var hits = Tmdb.searchTv(g.show, g.year)
+        if (hits.isEmpty() && g.year != null) hits = Tmdb.searchTv(g.show, null)
+        val i = pickCandidate(g.show, g.year, hits.map { Candidate(it.title, it.original, it.date) }, show = true) ?: return null
+        val id = hits[i].id
+        saveTitle("t$id", "tv", id, added)
+        return id
+    }
+
+    /** Guarda los datos de la peli o serie (una vez). La fecha de agregada queda en la más vieja de sus versiones. */
+    private suspend fun saveTitle(key: String, type: String, id: Long, added: Long) {
+        val old = dao.title(key)
+        if (old != null) {
+            if (added < old.addedAt) dao.putTitle(old.copy(addedAt = added))
+            return
+        }
+        val d = if (type == "movie") Tmdb.movie(id) else Tmdb.tv(id)
+        dao.putTitle(
+            TitleRow(
+                key = key, tmdbId = id, type = type, title = d.title, originalTitle = d.original, overview = d.overview,
+                releaseDate = d.date, poster = d.poster, backdrop = d.backdrop, rating = d.rating, imdbId = d.imdbId,
+                addedAt = added, fetchedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    private suspend fun touchShow(id: Long, added: Long) {
+        val old = dao.title("t$id") ?: return
+        if (added < old.addedAt) dao.putTitle(old.copy(addedAt = added))
     }
 
     private fun ask(s: SourceRow, files: List<FileRow>, wholeFolder: Boolean) {

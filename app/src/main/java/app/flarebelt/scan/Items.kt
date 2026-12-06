@@ -1,52 +1,166 @@
 package app.flarebelt.scan
 
 import app.flarebelt.data.FileRow
+import app.flarebelt.data.MatchRow
 import app.flarebelt.data.SourceRow
+import app.flarebelt.data.TitleRow
 import java.text.Collator
 import java.util.Locale
 
-/**
- * Lo que se muestra: un video aunque esté en varias fuentes (misma huella = misma copia, aparece una sola vez).
- * Todavía sin TMDb: el título sale del nombre del archivo.
+/*
+ * Lo que se muestra, armado a partir del índice (sin nada de Android: se prueba en JVM).
+ * Tres grupos (docs/REQUISITOS.md §2b): Pelis, Series y Otros videos.
+ * Varias versiones de una misma peli (misma ID de TMDb) son una sola peli; el mismo archivo en dos
+ * fuentes (misma huella) es una sola versión (docs/REQUISITOS.md §13).
  */
-data class Item(
+
+/** Un archivo, aunque esté copiado en varias fuentes. */
+data class Version(
     val fingerprint: String,
-    val title: String,
     val fileName: String,
+    val path: String,
     val size: Long,
     val addedAt: Long,
-    val series: Boolean,
     val sources: List<String>,
     val available: Boolean,
+    /** Por ahora sale del nombre ("4K", "1080p"); el análisis técnico real viene más adelante. */
+    val quality: String,
 )
 
-private val SERIES = Regex("""(?i)(\bS\d{1,2}\s?E\d{1,3}\b|\b\d{1,2}x\d{2}\b)""")
+data class Movie(
+    val key: String,
+    val tmdbId: Long,
+    val title: String,
+    val original: String,
+    val overview: String,
+    val releaseDate: String,
+    val poster: String,
+    val rating: Double,
+    val addedAt: Long,
+    /** La mejor primero (4K antes que 1080p; disponibles antes que desconectadas). */
+    val versions: List<Version>,
+) {
+    val year get() = releaseDate.take(4)
+    val available get() = versions.any { it.available }
+}
+
+data class Episode(val season: Int, val number: Int, val versions: List<Version>)
+
+data class Show(
+    val key: String,
+    val tmdbId: Long,
+    val title: String,
+    val original: String,
+    val overview: String,
+    val firstAired: String,
+    val poster: String,
+    val rating: Double,
+    /** Cuándo llegó el último capítulo (para "Recién agregadas"). */
+    val addedAt: Long,
+    val episodes: List<Episode>,
+) {
+    val year get() = firstAired.take(4)
+    val seasons get() = episodes.map { it.season }.distinct().sorted()
+}
+
+/** Video personal o algo que TMDb no reconoció (o que todavía no se buscó: [pending]). */
+data class OtherVideo(val version: Version, val folder: String, val pending: Boolean)
+
+data class Lib(
+    val movies: List<Movie> = emptyList(),
+    val shows: List<Show> = emptyList(),
+    val others: List<OtherVideo> = emptyList(),
+) {
+    val pending get() = others.count { it.pending }
+    val episodeCount get() = shows.sumOf { it.episodes.size }
+}
+
 private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+
+private val Q4K = Regex("""(?i)(?<![a-z0-9])(2160p|4k|uhd)(?![a-z0-9])""")
+private val Q1080 = Regex("""(?i)(?<![0-9])1080[pi]?(?![0-9])""")
+private val Q720 = Regex("""(?i)(?<![0-9])720p?(?![0-9])""")
+private val Q480 = Regex("""(?i)(?<![0-9])(480|576)[pi]?(?![0-9])""")
+
+fun qualityOf(name: String): String = when {
+    Q4K.containsMatchIn(name) -> "4K"
+    Q1080.containsMatchIn(name) -> "1080p"
+    Q720.containsMatchIn(name) -> "720p"
+    Q480.containsMatchIn(name) -> "SD"
+    else -> ""
+}
+
+private fun qualityRank(q: String) = when (q) { "4K" -> 4; "1080p" -> 3; "720p" -> 2; "SD" -> 1; else -> 0 }
+
+/** Orden de versiones: disponibles primero, después la de más calidad, después la más pesada. */
+private val versionOrder = compareByDescending<Version> { it.available }.thenByDescending { qualityRank(it.quality) }.thenByDescending { it.size }
+
+fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<MatchRow>, titles: List<TitleRow>): Lib {
+    val src = sources.associateBy { it.id }
+    val match = matches.associateBy { it.fingerprint }
+    val title = titles.associateBy { it.key }
+
+    val versions = files.filter { it.sourceId in src }.groupBy { it.fingerprint }.map { (fp, copies) ->
+        val ok = copies.filter { !it.missing && src[it.sourceId]?.connected == true }
+        // Si está en la memoria de la tele y en la PC, se usa la local.
+        val main = ok.minByOrNull { if (src[it.sourceId]?.kind == "smb") 1 else 0 } ?: copies.first()
+        val name = main.path.substringAfterLast('/')
+        Version(
+            fingerprint = fp,
+            fileName = name,
+            path = main.path,
+            size = main.size,
+            addedAt = copies.minOf { it.addedAt },
+            sources = copies.sortedBy { if (src[it.sourceId]?.kind == "smb") 1 else 0 }.mapNotNull { src[it.sourceId]?.name }.distinct(),
+            available = ok.isNotEmpty(),
+            quality = qualityOf(main.path),
+        )
+    }
+
+    val movieFiles = HashMap<String, MutableList<Version>>()
+    val episodeFiles = HashMap<String, MutableList<Pair<MatchRow, Version>>>()
+    val others = ArrayList<OtherVideo>()
+    for (v in versions) {
+        val m = match[v.fingerprint]
+        when {
+            m?.kind == "movie" && title["m${m.tmdbId}"] != null -> movieFiles.getOrPut("m${m.tmdbId}") { ArrayList() } += v
+            m?.kind == "episode" && title["t${m.tmdbId}"] != null -> episodeFiles.getOrPut("t${m.tmdbId}") { ArrayList() } += m to v
+            else -> others += OtherVideo(v, v.path.substringBeforeLast('/', ""), pending = m == null)
+        }
+    }
+
+    val movies = movieFiles.map { (key, vs) ->
+        val t = title.getValue(key)
+        Movie(
+            key, t.tmdbId, t.title, t.originalTitle, t.overview, t.releaseDate, t.poster, t.rating,
+            addedAt = minOf(t.addedAt.takeIf { it > 0 } ?: Long.MAX_VALUE, vs.minOf { it.addedAt }),
+            versions = vs.sortedWith(versionOrder),
+        )
+    }
+        // Por fecha de estreno exacta, la más nueva primero (docs/REQUISITOS.md §4: siempre la mundial).
+        .sortedWith(compareByDescending<Movie> { it.releaseDate }.thenComparator { a, b -> collator.compare(a.title, b.title) })
+
+    val shows = episodeFiles.map { (key, eps) ->
+        val t = title.getValue(key)
+        val episodes = eps.groupBy { (m, _) -> m.season to m.episode }
+            .map { (se, list) -> Episode(se.first, se.second, list.map { it.second }.sortedWith(versionOrder)) }
+            .sortedWith(compareBy({ it.season }, { it.number }))
+        Show(
+            key, t.tmdbId, t.title, t.originalTitle, t.overview, t.releaseDate, t.poster, t.rating,
+            addedAt = eps.maxOf { it.second.addedAt },
+            episodes = episodes,
+        )
+    }.sortedWith { a, b -> collator.compare(a.title, b.title) }
+
+    // Otros videos: por carpeta y, adentro, el más nuevo primero.
+    val sortedOthers = others.sortedWith(
+        Comparator<OtherVideo> { a, b -> collator.compare(a.folder, b.folder) }.thenByDescending { it.version.addedAt },
+    )
+    return Lib(movies, shows, sortedOthers)
+}
 
 fun cleanTitle(fileName: String): String =
     fileName.substringBeforeLast('.').replace(Regex("[._]+"), " ").replace(Regex("\\s+"), " ").trim()
-
-fun buildItems(sources: List<SourceRow>, files: List<FileRow>): List<Item> {
-    val src = sources.associateBy { it.id }
-    return files.filter { it.sourceId in src }
-        .groupBy { it.fingerprint }
-        .map { (fp, copies) ->
-            val ok = copies.filter { !it.missing && src[it.sourceId]?.connected == true }
-            val main = ok.firstOrNull() ?: copies.first()
-            val name = main.path.substringAfterLast('/')
-            Item(
-                fingerprint = fp,
-                title = cleanTitle(name),
-                fileName = name,
-                size = main.size,
-                addedAt = copies.minOf { it.addedAt },
-                series = SERIES.containsMatchIn(main.path),
-                sources = copies.mapNotNull { src[it.sourceId]?.name }.distinct(),
-                available = ok.isNotEmpty(),
-            )
-        }
-        .sortedWith { a, b -> collator.compare(a.title, b.title) }
-}
 
 fun humanSize(b: Long): String = when {
     b >= 1L shl 30 -> "%.1f GB".format(Locale("es"), b / (1L shl 30).toDouble())

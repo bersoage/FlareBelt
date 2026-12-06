@@ -1,0 +1,127 @@
+package app.flarebelt.tmdb
+
+import app.flarebelt.BuildConfig
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * TMDb, API v3 (docs/ARQUITECTURA.md, "TMDb"). La clave entra al compilar (secreto TMDB_API_KEY del repo).
+ * Idioma: es-AR, si no hay traducción es-MX (latino), después es-ES y por último el original.
+ * Estreno: siempre la fecha mundial (`release_date`).
+ */
+object Tmdb {
+    private const val API = "https://api.themoviedb.org/3"
+    private const val IMG = "https://image.tmdb.org/t/p/"
+    private val LANGS = listOf("AR" to "es", "MX" to "es", "ES" to "es", "US" to "en")
+
+    val hasKey get() = BuildConfig.TMDB_API_KEY.isNotBlank()
+
+    /** La clave no sirve (TMDb contestó 401). */
+    class BadKey : IOException("TMDb no acepta la clave")
+
+    data class Hit(val id: Long, val title: String, val original: String, val date: String, val popularity: Double)
+
+    data class Details(
+        val id: Long,
+        val title: String,
+        val original: String,
+        val overview: String,
+        val date: String,
+        val poster: String,
+        val backdrop: String,
+        val rating: Double,
+        val imdbId: String,
+    )
+
+    fun poster(path: String, width: Int = 342) = if (path.isBlank()) "" else "${IMG}w$width$path"
+    fun backdrop(path: String) = if (path.isBlank()) "" else "${IMG}w1280$path"
+
+    fun searchMovie(query: String, year: Int?): List<Hit> {
+        val q = mutableMapOf("query" to query, "language" to "es-AR", "include_adult" to "false")
+        if (year != null) q["year"] = year.toString()
+        return get("/search/movie", q).optJSONArray("results").hits("title", "original_title", "release_date")
+    }
+
+    fun searchTv(query: String, year: Int?): List<Hit> {
+        val q = mutableMapOf("query" to query, "language" to "es-AR", "include_adult" to "false")
+        if (year != null) q["first_air_date_year"] = year.toString()
+        return get("/search/tv", q).optJSONArray("results").hits("name", "original_name", "first_air_date")
+    }
+
+    fun movie(id: Long): Details = details("/movie/$id", "title", "original_title", "release_date")
+    fun tv(id: Long): Details = details("/tv/$id", "name", "original_name", "first_air_date")
+
+    /** Un solo pedido con todas las traducciones: elige título y argumento según el orden de idiomas. */
+    private fun details(path: String, titleKey: String, originalKey: String, dateKey: String): Details {
+        val j = get(path, mapOf("language" to "es-AR", "append_to_response" to "translations,external_ids"))
+        val tr = j.optJSONObject("translations")?.optJSONArray("translations")
+        fun pick(field: String): String {
+            if (tr != null) for ((country, lang) in LANGS) {
+                for (i in 0 until tr.length()) {
+                    val t = tr.getJSONObject(i)
+                    if (t.optString("iso_3166_1") == country && t.optString("iso_639_1") == lang) {
+                        val v = t.optJSONObject("data")?.optString(field).orEmpty()
+                        if (v.isNotBlank()) return v
+                    }
+                }
+            }
+            return ""
+        }
+        val original = j.optString(originalKey)
+        return Details(
+            id = j.getLong("id"),
+            title = pick(titleKey).ifBlank { j.optString(titleKey) }.ifBlank { original },
+            original = original,
+            overview = pick("overview").ifBlank { j.optString("overview") },
+            date = j.optString(dateKey),
+            poster = j.optString("poster_path").takeIf { it != "null" }.orEmpty(),
+            backdrop = j.optString("backdrop_path").takeIf { it != "null" }.orEmpty(),
+            rating = j.optDouble("vote_average", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            imdbId = (j.optString("imdb_id").ifBlank { j.optJSONObject("external_ids")?.optString("imdb_id").orEmpty() })
+                .takeIf { it != "null" }.orEmpty(),
+        )
+    }
+
+    private fun org.json.JSONArray?.hits(t: String, o: String, d: String): List<Hit> {
+        if (this == null) return emptyList()
+        return (0 until length()).map { i ->
+            val r = getJSONObject(i)
+            Hit(r.getLong("id"), r.optString(t), r.optString(o), r.optString(d), r.optDouble("popularity", 0.0))
+        }
+    }
+
+    private fun get(path: String, query: Map<String, String>): JSONObject {
+        val params = (query + ("api_key" to BuildConfig.TMDB_API_KEY))
+            .entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
+        // Hasta 3 intentos si TMDb pide esperar (429) o se corta.
+        var last: IOException? = null
+        repeat(3) { attempt ->
+            val c = URL("$API$path?$params").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 10_000
+                c.readTimeout = 15_000
+                c.setRequestProperty("Accept", "application/json")
+                when (val code = c.responseCode) {
+                    200 -> return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    401 -> throw BadKey()
+                    404 -> return JSONObject()
+                    429, in 500..599 -> {
+                        last = IOException("TMDb contestó $code")
+                        Thread.sleep((c.getHeaderField("Retry-After")?.toLongOrNull() ?: (attempt + 1L)) * 1000)
+                    }
+                    else -> throw IOException("TMDb contestó $code")
+                }
+            } catch (e: BadKey) {
+                throw e
+            } catch (e: IOException) {
+                last = e
+            } finally {
+                c.disconnect()
+            }
+        }
+        throw last ?: IOException("TMDb no responde")
+    }
+}

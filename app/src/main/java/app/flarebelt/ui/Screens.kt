@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +50,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import app.flarebelt.R
 import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
-import app.flarebelt.scan.Item
-import app.flarebelt.scan.humanSize
+import app.flarebelt.scan.Lib
+import app.flarebelt.scan.Library
+import app.flarebelt.scan.Movie
+import app.flarebelt.scan.Show
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,8 +66,9 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     INICIO("Inicio", Icons.Outlined.Home, "«Seguir viendo» y «Recién agregadas» aparecen cuando FlareBelt tenga fuentes para leer."),
     PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
     SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
+    OTROS("Otros videos", Icons.Outlined.VideoLibrary, ""),
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
-    AGENDA("Agenda", Icons.Outlined.CalendarMonth, "Los próximos capítulos de las series que agendes: hoy, esta semana y más adelante."),
+    PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, "Los próximos capítulos de las series con «Próximamente» prendido: hoy, esta semana y más adelante."),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
     AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
 }
@@ -73,12 +77,12 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
 private val roadmap = listOf(
     "Esqueleto, firma, número de beta y actualizador desde GitHub",
     "Fuentes (TV, USB y carpeta de la PC por SMB) y escaneo con huella",
-    "Identificación con TMDb y corrección manual",
+    "Identificación con TMDb (la corrección a mano, más adelante)",
     "Pantallas de TV: Inicio, Pelis, Series, fichas, orden y filtros",
     "Reproducción con JustAnotherPlayer y umbral de visto",
     "Simkl: login con código, sincronización y scrobble",
     "Análisis técnico (HDR, Dolby Vision, audio, subtítulos) e insignias",
-    "Series: marcar en bloque y agenda de próximos",
+    "Series: marcar en bloque y «Próximamente»",
     "Backup y restauración (local y en red)",
     "Interfaz para teléfono",
 )
@@ -120,9 +124,7 @@ fun StatusChip(text: String, on: Boolean) {
 }
 
 /** Lo que la pantalla necesita de la biblioteca. */
-data class LibView(val sources: List<SourceRow>, val items: List<Item>, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList())
-
-private val agregado = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
+data class LibView(val sources: List<SourceRow>, val lib: Lib, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList())
 
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
 fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
@@ -131,6 +133,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
+            item { TmdbCard(lib.lib) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -145,37 +148,56 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             }
         }
         Section.INICIO -> {
+            val l = lib.lib
             item {
                 Card(first.fillMaxWidth()) {
                     Column {
                         Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                         Text(
                             if (lib.sources.isEmpty()) "Para empezar, agregá tus carpetas de videos en Ajustes → Fuentes de video."
-                            else "${lib.items.count { !it.series }} pelis y ${lib.items.count { it.series }} capítulos en ${lib.sources.size} fuentes. " +
-                                "Las carátulas y los datos llegan con TMDb en la próxima beta.",
+                            else "${l.movies.size} pelis, ${l.shows.size} series (${l.episodeCount} capítulos) y ${l.others.size} otros videos " +
+                                "en ${lib.sources.size} fuentes.",
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
+                        Library.status?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 6.dp)) }
                     }
                 }
             }
             if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
-            val recent = lib.items.sortedByDescending { it.addedAt }.take(12)
+            val cols = if (compact) 3 else 6
+            // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
+            val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
+                .sortedByDescending { it.first }.take(cols).map { it.second }
             if (recent.isNotEmpty()) {
                 item { Header("Recién agregadas") }
-                items(recent, key = { "r" + it.fingerprint }) { ItemRow(it) }
+                item(key = "recientes") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        recent.forEach {
+                            when (it) {
+                                is Movie -> MoviePoster(it, Modifier.weight(1f))
+                                is Show -> ShowPoster(it, Modifier.weight(1f))
+                            }
+                        }
+                        repeat(cols - recent.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
             item { Roadmap() }
         }
         Section.PELIS, Section.SERIES -> {
-            val list = lib.items.filter { it.series == (section == Section.SERIES) }
-            if (list.isEmpty()) item {
+            val series = section == Section.SERIES
+            val l = lib.lib
+            val count = if (series) l.shows.size else l.movies.size
+            if (count == 0) item {
                 Card(first.fillMaxWidth()) {
                     Column {
-                        Text(if (lib.sources.isEmpty()) "Sin fuentes todavía" else "No encontré nada acá", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(if (lib.sources.isEmpty()) "Sin fuentes todavía" else "No hay nada acá todavía", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                         Text(
-                            if (lib.sources.isEmpty()) "Agregá tus carpetas en Ajustes → Fuentes de video."
-                            else if (section == Section.SERIES) "Los capítulos se reconocen por el nombre (S01E02 o 1x02)."
-                            else "Las pelis aparecen cuando las fuentes tengan archivos .mkv o .mp4.",
+                            when {
+                                lib.sources.isEmpty() -> "Agregá tus carpetas en Ajustes → Fuentes de video."
+                                l.pending > 0 -> "Hay ${l.pending} videos esperando que los busque en TMDb."
+                                else -> "Lo que TMDb no reconoce aparece en «Otros videos»."
+                            },
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -183,11 +205,32 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             } else {
                 item {
                     Text(
-                        "${list.size} ${if (section == Section.SERIES) "capítulos" else "pelis"} · por ahora por nombre de archivo; el orden por estreno llega con TMDb",
+                        if (series) "$count series · ${l.episodeCount} capítulos · por nombre"
+                        else "$count pelis · por fecha de estreno, la más nueva primero",
                         color = Fb.Texto2,
                     )
                 }
-                itemsIndexed(list, key = { _, it -> it.fingerprint }) { i, it -> ItemRow(it, if (i == 0) first else Modifier) }
+                val cols = if (compact) 3 else 6
+                if (series) posterGrid(l.shows, cols, { it.key }) { s, m -> ShowPoster(s, m) }
+                else posterGrid(l.movies, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
+            }
+        }
+        Section.OTROS -> {
+            val others = lib.lib.others
+            if (others.isEmpty()) item {
+                Card(first.fillMaxWidth()) {
+                    Column {
+                        Text("Nada por acá", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text("Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.",
+                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            } else {
+                item { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
+                others.groupBy { it.folder }.forEach { (folder, list) ->
+                    item(key = "f/" + folder) { Header(folder.ifEmpty { "Raíz" }) }
+                    items(list, key = { "o" + it.version.fingerprint }) { OtherRow(it) }
+                }
             }
         }
         else -> item {
@@ -215,28 +258,13 @@ private fun SourceChips(sources: List<SourceRow>) {
     }
 }
 
-/** Un video de la biblioteca (sin carátula todavía). */
-@Composable
-private fun ItemRow(it: Item, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth()) {
-        Column {
-            Text(it.title, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
-            Text(
-                listOf(humanSize(it.size), it.sources.joinToString(" + "), "agregada " + agregado.format(Date(it.addedAt))).joinToString(" · "),
-                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
-            )
-            if (!it.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
 @Composable
 private fun Roadmap() {
     Card(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Lo que viene", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             roadmap.forEachIndexed { i, s ->
-                val done = i < 2
+                val done = i < 3
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(26.dp).background(if (done) Fb.Acento else Fb.AcentoSuaveFondo, CircleShape),
@@ -309,6 +337,12 @@ private fun AboutCard(logo: Dp) {
                     color = Fb.Texto2,
                 )
                 Text("@Sr.BernS - Bernardo Soage - Corrientes Argentina", color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
+                // Atribución que piden los términos de TMDb.
+                Text("Datos e imágenes de pelis y series: TMDB (themoviedb.org)", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                Text("This product uses the TMDB API but is not endorsed or certified by TMDB.", color = Fb.Texto2,
+                    style = MaterialTheme.typography.bodySmall)
+                Text("Reconocimiento de nombres adaptado de NOVA Video Player (Archos SA, licencia Apache 2.0).", color = Fb.Texto2,
+                    style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(16.dp))
             Image(painterResource(R.drawable.diafragma), contentDescription = "FlareBelt", modifier = Modifier.size(logo))

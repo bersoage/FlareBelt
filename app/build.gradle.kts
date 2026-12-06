@@ -93,6 +93,9 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
+    // Carátulas de TMDb con caché (docs/ARQUITECTURA.md: Coil)
+    implementation("io.coil-kt:coil-compose:2.7.0")
+
     // Carpetas compartidas de Windows (SMB2/3)
     implementation("com.hierynomus:smbj:0.13.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")

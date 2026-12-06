@@ -1,0 +1,100 @@
+package app.flarebelt.data
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+// Filas del índice. Solo anotaciones de Room (así se prueban en JVM, sin Android).
+
+/**
+ * Fuente de video (docs/ARQUITECTURA.md, "Modelo de datos").
+ * - [kind] `local` (memoria de la tele), `usb` o `smb` (carpeta de Windows).
+ * - [volume]: identificador estable del volumen (UUID del USB, "interna" para la memoria de la tele). Nunca la ruta de montaje.
+ * - [root]: carpeta dentro del volumen o del recurso compartido.
+ * - [host]: editable si cambia la IP de la PC, sin perder nada.
+ */
+@Entity(tableName = "sources")
+data class SourceRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val name: String,
+    val volume: String = "",
+    val root: String = "",
+    val host: String = "",
+    val share: String = "",
+    val user: String = "",
+    val password: String = "",
+    val connected: Boolean = false,
+    val lastScan: Long = 0,
+    val lastError: String = "",
+    /** PC a la que pertenece (solo carpetas de Windows). Host, usuario y contraseña se copian de la PC. */
+    @ColumnInfo(defaultValue = "0") val pcId: Long = 0,
+)
+
+/** PC con Windows ya agregada: sus datos valen para todas sus carpetas. */
+@Entity(tableName = "pcs")
+data class PcRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val host: String,
+    val user: String = "",
+    val password: String = "",
+)
+
+/**
+ * Archivo indexado. [addedAt] se conserva aunque se renombre o mueva (huella).
+ * [missing]: la fuente responde pero el archivo no está. [keepMissing]: el usuario eligió dejarlo igual.
+ */
+@Entity(tableName = "files", indices = [Index("sourceId"), Index("fingerprint")])
+data class FileRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sourceId: Long,
+    val path: String,
+    val size: Long,
+    val fingerprint: String,
+    val addedAt: Long,
+    val lastSeen: Long,
+    val missing: Boolean = false,
+    val keepMissing: Boolean = false,
+)
+
+/**
+ * Qué es cada archivo, por huella (así sobrevive a renombres y movimientos).
+ * - [kind]: `movie`, `episode` u `other` (video personal o algo que TMDb no reconoce).
+ * - [tmdbId]: la peli o la serie. [season] y [episode] solo para capítulos.
+ * - [manual]: lo corrigió el usuario (un escaneo nunca lo pisa).
+ */
+@Entity(tableName = "matches")
+data class MatchRow(
+    @PrimaryKey val fingerprint: String,
+    val kind: String,
+    val tmdbId: Long = 0,
+    val season: Int = 0,
+    val episode: Int = 0,
+    val manual: Boolean = false,
+    val triedAt: Long = 0,
+)
+
+/**
+ * Peli o serie de TMDb. [key] = "m<id>" (peli) o "t<id>" (serie).
+ * [addedAt]: cuándo entró a la biblioteca la primera versión. No cambia si se reemplaza por otra versión
+ * (de 1080p a 4K): la peli no vuelve a aparecer como "recién agregada" (docs/REQUISITOS.md §13).
+ * [releaseDate]: estreno mundial, `release_date` de TMDb ("aaaa-mm-dd"; en series, el primer capítulo).
+ */
+@Entity(tableName = "titles")
+data class TitleRow(
+    @PrimaryKey val key: String,
+    val tmdbId: Long,
+    val type: String,
+    val title: String,
+    val originalTitle: String = "",
+    val overview: String = "",
+    val releaseDate: String = "",
+    val poster: String = "",
+    val backdrop: String = "",
+    val rating: Double = 0.0,
+    val imdbId: String = "",
+    val addedAt: Long = 0,
+    val fetchedAt: Long = 0,
+)
