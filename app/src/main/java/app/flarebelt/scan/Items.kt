@@ -39,6 +39,8 @@ data class Movie(
     val addedAt: Long,
     /** La mejor primero (4K antes que 1080p; disponibles antes que desconectadas). */
     val versions: List<Version>,
+    /** Alguna versión la corrigió el usuario (docs/REQUISITOS.md: corrección manual). */
+    val manual: Boolean = false,
 ) {
     val year get() = releaseDate.take(4)
     val available get() = versions.any { it.available }
@@ -58,13 +60,15 @@ data class Show(
     /** Cuándo llegó el último capítulo (para "Recién agregadas"). */
     val addedAt: Long,
     val episodes: List<Episode>,
+    val manual: Boolean = false,
 ) {
     val year get() = firstAired.take(4)
+    val fingerprints get() = episodes.flatMap { e -> e.versions.map { it.fingerprint } }
     val seasons get() = episodes.map { it.season }.distinct().sorted()
 }
 
 /** Video personal o algo que TMDb no reconoció (o que todavía no se buscó: [pending]). */
-data class OtherVideo(val version: Version, val folder: String, val pending: Boolean)
+data class OtherVideo(val version: Version, val folder: String, val pending: Boolean, val manual: Boolean = false)
 
 data class Lib(
     val movies: List<Movie> = emptyList(),
@@ -125,7 +129,7 @@ fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<Match
         when {
             m?.kind == "movie" && title["m${m.tmdbId}"] != null -> movieFiles.getOrPut("m${m.tmdbId}") { ArrayList() } += v
             m?.kind == "episode" && title["t${m.tmdbId}"] != null -> episodeFiles.getOrPut("t${m.tmdbId}") { ArrayList() } += m to v
-            else -> others += OtherVideo(v, v.path.substringBeforeLast('/', ""), pending = m == null)
+            else -> others += OtherVideo(v, v.path.substringBeforeLast('/', ""), pending = m == null, manual = m?.manual == true)
         }
     }
 
@@ -135,6 +139,7 @@ fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<Match
             key, t.tmdbId, t.title, t.originalTitle, t.overview, t.releaseDate, t.poster, t.rating,
             addedAt = minOf(t.addedAt.takeIf { it > 0 } ?: Long.MAX_VALUE, vs.minOf { it.addedAt }),
             versions = vs.sortedWith(versionOrder),
+            manual = vs.any { match[it.fingerprint]?.manual == true },
         )
     }
         // Por fecha de estreno exacta, la más nueva primero (docs/REQUISITOS.md §4: siempre la mundial).
@@ -149,6 +154,7 @@ fun buildLib(sources: List<SourceRow>, files: List<FileRow>, matches: List<Match
             key, t.tmdbId, t.title, t.originalTitle, t.overview, t.releaseDate, t.poster, t.rating,
             addedAt = eps.maxOf { it.second.addedAt },
             episodes = episodes,
+            manual = eps.any { it.first.manual },
         )
     }.sortedWith { a, b -> collator.compare(a.title, b.title) }
 

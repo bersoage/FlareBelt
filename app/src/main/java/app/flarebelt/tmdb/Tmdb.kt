@@ -22,7 +22,7 @@ object Tmdb {
     /** La clave no sirve (TMDb contestó 401). */
     class BadKey : IOException("TMDb no acepta la clave")
 
-    data class Hit(val id: Long, val title: String, val original: String, val date: String, val popularity: Double)
+    data class Hit(val id: Long, val title: String, val original: String, val date: String, val popularity: Double, val poster: String = "", val overview: String = "")
 
     data class Details(
         val id: Long,
@@ -89,7 +89,8 @@ object Tmdb {
         if (this == null) return emptyList()
         return (0 until length()).map { i ->
             val r = getJSONObject(i)
-            Hit(r.getLong("id"), r.optString(t), r.optString(o), r.optString(d), r.optDouble("popularity", 0.0))
+            Hit(r.getLong("id"), r.optString(t), r.optString(o), r.optString(d), r.optDouble("popularity", 0.0),
+                r.optString("poster_path").takeIf { it != "null" }.orEmpty(), r.optString("overview"))
         }
     }
 

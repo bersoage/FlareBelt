@@ -67,13 +67,15 @@ import app.flarebelt.ui.sectionItems
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.Lib
 import app.flarebelt.scan.buildLib
-import app.flarebelt.ui.DetailDialog
+import app.flarebelt.ui.LevelScreen
+import app.flarebelt.ui.Nav
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +103,6 @@ class MainActivity : ComponentActivity() {
                     val lib = rememberLib()
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
-                    DetailDialog()
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
                     if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
                     CrashDialog()
@@ -183,13 +184,13 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         .focusProperties { right = content }
                         .onFocusChanged {
                             if (it.isFocused) {
-                                if (movingInMenu[0]) section = s
+                                if (movingInMenu[0] && section != s) { section = s; Nav.clear() }
                                 movingInMenu[0] = true
                             }
                         }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
-                        .clickable { section = s }
+                        .clickable { if (section != s) { section = s; Nav.clear() } }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -203,17 +204,18 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 }
             }
         }
-        LazyColumn(
-            state = list,
-            modifier = Modifier
+        Box(
+            Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .onFocusChanged { inContent = it.hasFocus; if (it.hasFocus) movingInMenu[0] = false }
-                // Volver (por ahora solo hay nivel 1): sube al menú, al ítem de esta sección.
+                // Volver: sube un nivel (ficha → lista → menú). En la lista (nivel 1) va al menú, al ítem de esta sección.
                 // Con un cartel abierto, Volver lo cierra el cartel.
                 .onPreviewKeyEvent { e ->
                     if (e.key != Key.Back || !inContent) return@onPreviewKeyEvent false
-                    if (e.type == KeyEventType.KeyUp) runCatching { menu.getValue(section).requestFocus() }
+                    if (e.type == KeyEventType.KeyUp) {
+                        if (!Nav.back()) runCatching { menu.getValue(section).requestFocus() }
+                    }
                     true
                 }
                 // ← sin nada más a la izquierda: al menú, al ítem de esta sección. ↑ ↓ → en el borde: se queda.
@@ -225,12 +227,34 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 // (apuntar a uno que todavía no se dibujó cerraba la app, beta 8).
                 .focusRestorer()
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-            sectionItems(section, update, lib, compact = false, first = Modifier)
+            if (Nav.stack.isEmpty()) {
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+                    sectionItems(section, update, lib, compact = false, first = Modifier)
+                }
+            } else {
+                LevelScreen(lib.lib, compact = false)
+            }
         }
+    }
+    // Al volver de una ficha, el foco cae en la carátula que se había abierto (docs/UI.md).
+    ReturnFocus(content)
+}
+
+/** Cuando se cierra el último nivel, deja el foco en lo que se había elegido (si ya no está, en la lista). */
+@Composable
+private fun ReturnFocus(content: FocusRequester) {
+    val empty = Nav.stack.isEmpty()
+    LaunchedEffect(empty) {
+        if (!empty || Nav.returnKey == null) return@LaunchedEffect
+        withFrameNanos { }; withFrameNanos { }
+        if (runCatching { Nav.returnFocus.requestFocus() }.isFailure) runCatching { content.requestFocus() }
     }
 }
 
@@ -248,7 +272,7 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                 phoneSections.forEach { s ->
                     NavigationBarItem(
                         selected = s == section,
-                        onClick = { section = s },
+                        onClick = { if (section != s) { section = s; Nav.clear() } },
                         icon = { Icon(s.icon, null) },
                         label = { Text(s.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -261,17 +285,24 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
             }
         },
     ) { pad ->
-        LazyColumn(
-            state = list,
-            modifier = Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                if (section == Section.INICIO) Logo(30)
-                else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.back() }
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            if (Nav.stack.isEmpty()) {
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item {
+                        if (section == Section.INICIO) Logo(30)
+                        else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                    }
+                    sectionItems(section, update, lib, compact = true, first = Modifier)
+                }
+            } else {
+                LevelScreen(lib.lib, compact = true)
             }
-            sectionItems(section, update, lib, compact = true, first = Modifier)
         }
     }
 }

@@ -522,11 +522,11 @@ private fun FolderBrowser(
 }
 
 /** Un dato a editar en su propio cartelito. */
-private class Input(val label: String, val value: String, val type: KeyboardType, val password: Boolean, val onOk: (String) -> Unit)
+class Input(val label: String, val value: String, val type: KeyboardType, val password: Boolean, val onOk: (String) -> Unit)
 
 /** Renglón que muestra un dato; con OK se edita. */
 @Composable
-private fun ValueRow(label: String, value: String, me: FocusRequester? = null, onClick: () -> Unit) {
+fun ValueRow(label: String, value: String, me: FocusRequester? = null, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -542,7 +542,7 @@ private fun ValueRow(label: String, value: String, me: FocusRequester? = null, o
 
 /** Un solo campo de texto: en la tele es lo único que anda bien con el teclado en pantalla. */
 @Composable
-private fun InputDialog(i: Input, onClose: () -> Unit) {
+fun InputDialog(i: Input, onClose: () -> Unit) {
     var v by remember { mutableStateOf(i.value) }
     val f = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } }

@@ -57,11 +57,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Lo que se abrió con OK sobre una carátula (por ahora un cartel; la ficha completa viene con las pantallas de TV). */
-object Detail {
-    var open by mutableStateOf<Any?>(null)
-}
-
 private val dia = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
 private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
@@ -70,10 +65,10 @@ fun fecha(isoDate: String): String = runCatching { dia.format(iso.parse(isoDate)
 
 /** Carátula enfocable: póster, insignia arriba a la derecha y título abajo. */
 @Composable
-fun Poster(title: String, sub: String, poster: String, badge: String?, dim: Boolean, modifier: Modifier, onClick: () -> Unit) {
+fun Poster(title: String, sub: String, poster: String, badge: String?, dim: Boolean, modifier: Modifier, focus: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier) {
         Box(
-            Modifier
+            focus
                 .fillMaxWidth()
                 .focusRing(RoundedCornerShape(14.dp), grow = true)
                 .aspectRatio(2f / 3f)
@@ -116,14 +111,16 @@ fun MoviePoster(m: Movie, modifier: Modifier) {
         m.versions.size > 1 -> q.firstOrNull()?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
         else -> q.firstOrNull()
     }
-    Poster(m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier) { Detail.open = m }
+    Poster(m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, Nav.mark(m.key)) {
+        Nav.open(Level.MovieL(m.key), m.key)
+    }
 }
 
 @Composable
 fun ShowPoster(s: Show, modifier: Modifier) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
     val sub = if (!ok) "Fuente desconectada" else "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
-    Poster(s.title, sub, s.poster, null, !ok, modifier) { Detail.open = s }
+    Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key)) { Nav.open(Level.ShowL(s.key), s.key) }
 }
 
 /** Grilla de carátulas dentro de la lista (una fila por ítem: así aguanta bibliotecas grandes). */
@@ -140,7 +137,11 @@ fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, c
 @Composable
 fun OtherRow(o: OtherVideo) {
     val v = o.version
-    Card(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(21.dp), grow = true).clickable { Detail.open = o }, focusable = false) {
+    Card(
+        Nav.mark("o" + v.fingerprint).fillMaxWidth().focusRing(RoundedCornerShape(21.dp), grow = true)
+            .clickable { Nav.open(Level.OtherL(v.fingerprint), "o" + v.fingerprint) },
+        focusable = false,
+    ) {
         Column {
             Text(cleanTitle(v.fileName), color = Fb.Texto, fontWeight = FontWeight.SemiBold)
             Text(
@@ -151,57 +152,6 @@ fun OtherRow(o: OtherVideo) {
             if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
         }
     }
-}
-
-private fun versionLine(v: Version): String = listOfNotNull(
-    v.quality.ifEmpty { null },
-    humanSize(v.size),
-    v.sources.joinToString(" y "),
-    if (v.available) null else "desconectada",
-).joinToString(" · ")
-
-/** Cartel con los datos de TMDb y las versiones (OK sobre una carátula). Volver lo cierra. */
-@Composable
-fun DetailDialog() {
-    val d = Detail.open ?: return
-    val close = { Detail.open = null }
-    val (title, body) = when (d) {
-        is Movie -> (d.title + if (d.year.isNotEmpty()) " (${d.year})" else "") to buildList {
-            if (d.original.isNotBlank() && d.original != d.title) add("Título original: ${d.original}")
-            if (d.releaseDate.isNotBlank()) add("Estreno: ${fecha(d.releaseDate)}")
-            if (d.rating > 0) add("Puntaje TMDb: %.1f".format(Locale("es"), d.rating))
-            if (d.overview.isNotBlank()) add(d.overview)
-            add(if (d.versions.size == 1) "Versión:" else "Versiones (${d.versions.size}), la mejor primero:")
-            d.versions.forEach { add("• " + versionLine(it) + "\n   " + it.fileName) }
-        }
-        is Show -> (d.title + if (d.year.isNotEmpty()) " (${d.year})" else "") to buildList {
-            if (d.original.isNotBlank() && d.original != d.title) add("Título original: ${d.original}")
-            if (d.firstAired.isNotBlank()) add("Estreno: ${fecha(d.firstAired)}")
-            if (d.overview.isNotBlank()) add(d.overview)
-            d.episodes.groupBy { it.season }.toSortedMap().forEach { (s, eps) ->
-                add("Temporada $s: ${eps.size} capítulos (${eps.joinToString(", ") { it.number.toString() }})")
-            }
-        }
-        is OtherVideo -> cleanTitle(d.version.fileName) to listOf(
-            versionLine(d.version),
-            "Carpeta: " + d.folder.ifEmpty { "(raíz de la fuente)" },
-            d.version.fileName,
-            if (d.pending) "Todavía no se buscó en TMDb." else "TMDb no lo reconoció: queda en Otros videos.",
-        )
-        else -> return
-    }
-    AlertDialog(
-        onDismissRequest = close,
-        containerColor = Fb.Superficie,
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                body.forEach { Text(it, color = if (it.startsWith("•")) Fb.Texto else Fb.Texto2) }
-                Text("Reproducir y la ficha completa llegan en las próximas betas.", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cerrar") } },
-    )
 }
 
 /** Ajustes → Identificación con TMDb. */

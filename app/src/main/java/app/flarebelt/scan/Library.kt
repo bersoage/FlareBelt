@@ -318,6 +318,56 @@ object Library {
         override fun close() { ex.shutdownNow() }
     }
 
+    // ---------------- Corrección a mano (como NOVA) ----------------
+
+    /**
+     * El usuario eligió en TMDb qué es: [fps] pasan a ser esa peli o esa serie y quedan marcados como corregidos
+     * (ningún escaneo los pisa; sobreviven a renombres porque van por huella). En series, [episodes] dice
+     * temporada y capítulo de cada huella (si falta, sale del nombre del archivo). Devuelve la clave ("m…" / "t…").
+     */
+    suspend fun correct(fps: List<String>, movie: Boolean, tmdbId: Long, episodes: Map<String, Pair<Int, Int>> = emptyMap()): String =
+        withContext(Dispatchers.IO) {
+            val files = fps.flatMap { dao.filesWith(it) }
+            val added = files.minOfOrNull { it.addedAt } ?: System.currentTimeMillis()
+            val key = (if (movie) "m" else "t") + tmdbId
+            saveTitle(key, if (movie) "movie" else "tv", tmdbId, added)
+            val now = System.currentTimeMillis()
+            dao.putMatches(fps.mapIndexed { i, fp ->
+                if (movie) MatchRow(fp, "movie", tmdbId, manual = true, triedAt = now)
+                else {
+                    val se = episodes[fp] ?: dao.match(fp)?.takeIf { it.kind == "episode" }?.let { it.season to it.episode }
+                        ?: (dao.filesWith(fp).firstOrNull()?.let { NameParser.parse(it.path) as? Guess.Episode }?.let { it.season to it.episode })
+                        ?: (1 to i + 1)
+                    MatchRow(fp, "episode", tmdbId, se.first, se.second, manual = true, triedAt = now)
+                }
+            })
+            key
+        }
+
+    /** "No es peli ni serie": a Otros videos, y que TMDb no lo vuelva a buscar. */
+    suspend fun markOther(fps: List<String>) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        dao.putMatches(fps.map { MatchRow(it, "other", manual = true, triedAt = now) })
+    }
+
+    /** Corregir temporada y capítulo de un archivo de serie. */
+    suspend fun setEpisode(fp: String, season: Int, episode: Int) = withContext(Dispatchers.IO) {
+        val m = dao.match(fp) ?: return@withContext
+        dao.putMatches(listOf(m.copy(season = season, episode = episode, manual = true)))
+    }
+
+    /** "Volver a lo automático": olvida la corrección y TMDb lo vuelve a buscar solo. */
+    suspend fun automatic(fps: List<String>) = withContext(Dispatchers.IO) {
+        dao.deleteMatches(fps)
+        showIds.clear()
+        kickIdentify()
+    }
+
+    /** Búsqueda para corregir (pantalla "Buscar en TMDb"). */
+    suspend fun search(query: String, year: Int?, movie: Boolean): Result<List<Tmdb.Hit>> = withContext(Dispatchers.IO) {
+        runCatching { if (movie) Tmdb.searchMovie(query, year) else Tmdb.searchTv(query, year) }
+    }
+
     // ---------------- TMDb, a la par del escaneo ----------------
 
     private val kick = Channel<Unit>(Channel.CONFLATED)

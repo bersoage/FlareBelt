@@ -81,6 +81,12 @@ interface LibDao {
     @Query("DELETE FROM matches WHERE kind = 'other' AND manual = 0")
     suspend fun forgetOthers()
 
+    @Query("DELETE FROM matches WHERE fingerprint IN (:fps)")
+    suspend fun deleteMatches(fps: List<String>)
+
+    @Query("SELECT * FROM matches WHERE fingerprint = :fp")
+    suspend fun match(fp: String): MatchRow?
+
     @Query("SELECT * FROM titles")
     fun titles(): Flow<List<TitleRow>>
 
