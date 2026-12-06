@@ -70,6 +70,12 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - **El menú solo cambia de sección cuando el usuario se mueve dentro del menú**, nunca porque la app mandó el foco ahí.
 - **Tamaño:** en la tele, "Normal" es un 25 % más chico que el tamaño estándar de Android; en Ajustes se elige Chico / Normal / Grande. El menú lateral tiene que entrar entero (si no entra, se desplaza).
 
+## Niveles y corrección (beta 13)
+
+- Nivel 2: ficha a pantalla completa (peli, serie u otro video), dibujada en lugar de la lista; la lista conserva su posición. Volver sube un nivel y el foco vuelve a la carátula abierta (`Nav.mark` / `Nav.returnFocus`, pedido solo después de dibujar).
+- Nivel 3: "Buscar en TMDb" (título y año editables, Peli/Serie, resultados con póster). Peli con varias versiones: "¿Todas o solo una?". "No es peli ni serie" → Otros videos.
+- Corrección manual por huella (`matches.manual`): ningún escaneo la pisa; "Volver a lo automático" la borra.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").
