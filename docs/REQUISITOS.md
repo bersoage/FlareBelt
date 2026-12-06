@@ -53,14 +53,14 @@ Solución:
 - Al escanear, una ruta nueva cuya huella coincide con la de una ruta indexada que desapareció es **el mismo archivo movido o renombrado**: se actualiza la ruta.
 - Se conserva todo: **fecha en que se agregó** (no aparece en "recién agregados"), estado de visto, posición para retomar, correcciones manuales y análisis técnico.
 - Ejemplo: `avenger.endgame.1080p.hdr.acc.dv.atmos.psa.mkv` → `Avenger Endgame.mkv`, o de una carpeta de sueltos a `Pelis/Avengers/`. Sigue siendo el mismo.
-- **Pendiente de decidir:** cuando se *reemplaza* un archivo por otra versión de la misma peli (de 1080p a 4K), la huella cambia. Hay que definir si conserva la fecha de agregada (se reconoce como la misma peli por su ID de TMDb) o si aparece como recién agregada. Ver [PENDIENTES.md](PENDIENTES.md).
+- **Reemplazo por otra versión** (de 1080p a 4K): la huella cambia, pero es la misma peli por su ID de TMDb, así que conserva todo y **no** aparece como recién agregada. Ver §13.
 
 ## 4. Metadatos (TMDb)
 
 - Fuente: **TMDb**. Pósters, fondos, fechas, duración, géneros, actores con foto, sinopsis **en español**, temporadas, episodios con título e imagen, puntaje y fecha del próximo episodio.
 - Identificación por nombre de archivo: `Serie S02E05.mkv` o `Película (2021).mkv`. Las palabras técnicas del nombre (1080p, hdr, dv, atmos, etc.) se ignoran para buscar.
 - Si no reconoce algo o lo reconoce mal, **corrección manual**, que queda guardada y sobrevive a renombres gracias a la huella.
-- **Pendiente:** qué fecha de estreno usar (mundial, la de Argentina o elegible en Ajustes).
+- **Fecha de estreno: siempre la mundial** (la `release_date` principal de TMDb, el primer estreno en cualquier país). No se usa la fecha de Argentina ni hay opción en Ajustes.
 
 ## 5. Análisis técnico de cada archivo
 
@@ -93,7 +93,7 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 ## 7. Qué se muestra: el disco manda
 
 - La biblioteca muestra **solo lo que está en el disco**. Simkl es el índice virtual y el historial: lo que se vio y no se tiene no aparece en FlareBelt.
-- **Única excepción:** los **próximos capítulos** de las series agendadas (sección 9).
+- **Única excepción:** los **próximos capítulos** de las series con "Próximamente" prendido (sección 9).
 
 ## 8. Simkl: sincronización bidireccional
 
@@ -105,7 +105,7 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 - Requisitos de la API de Simkl: mostrar la marca y enlazar a la página de Simkl de cada título, y respetar los límites de pedidos. Detalle en [ARQUITECTURA.md](ARQUITECTURA.md).
 - Trakt, como opción a futuro y no ahora: una cuenta gratis permite una sola app conectada. Bingers queda descartado porque su API es paga.
 
-## 9. Series: marcar en bloque y agenda
+## 9. Series: marcar en bloque y "Próximamente"
 
 **Marcar en bloque**, al agregar una serie nueva o desde su ficha:
 - **"Al día"**: todo lo emitido hasta hoy queda como visto. Pide confirmación y se puede deshacer.
@@ -114,14 +114,14 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 - Se marca en FlareBelt y en Simkl al mismo tiempo.
 - Si no falta ningún capítulo emitido, la ficha muestra la insignia **"Al día"** en lugar de "17 de 25 vistos".
 
-**Agenda (próximos capítulos):**
-- Cada serie tiene un interruptor, **apagado de entrada**. Nombre propuesto: **"Agendar serie"** (nombre final pendiente).
-- Prendido: en la ficha de la serie, debajo de los capítulos que se tienen, aparece la sección **"Próximos"** con los que todavía no salieron, **apagados y en gris**:
+**"Próximamente" (próximos capítulos):**
+- Cada serie tiene un interruptor **"Próximamente"**, **apagado de entrada**. En la versión en inglés de la interfaz se llama **"Soon"**.
+- Prendido: en la ficha de la serie, debajo de los capítulos que se tienen, aparece la sección **"Próximamente"** con los que todavía no salieron, **apagados y en gris**:
   - con nombre si TMDb lo tiene: `E10 · La tormenta · 11 dic 2026 · en 7 días`
   - sin nombre: `E11 · 18 dic 2026`
   - sin fecha: `E12 · Fecha a confirmar`
   - no se pueden reproducir ni marcar como vistos
-- La serie también entra en la pantalla **Agenda** del menú (Hoy, Esta semana, Más adelante).
+- La serie también entra en la pantalla **"Próximamente"** del menú (Hoy, Esta semana, Más adelante).
 - Cuando un capítulo se estrena y el archivo aparece en el disco, se "enciende" y pasa a la lista normal.
 - Si TMDb marca la serie como finalizada, el interruptor se apaga solo y avisa "Serie finalizada".
 
@@ -154,3 +154,43 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 - Pantallas y estilo: ver [UI.md](UI.md).
 - Idioma de la interfaz: **español (rioplatense)**.
 - En Ajustes, sección "Acerca de" con la firma: **«@Sr.BernS - Bernardo Soage - Corrientes Argentina»**.
+
+## 13. Ficha de película: versiones, imágenes y reparto
+
+Tomado de la ficha de NOVA (capturas de Ber, 5 dic 2026), corrigiendo lo que hace mal.
+
+**Versiones (NOVA las llama "Fuentes"):**
+- Varios archivos de la **misma peli** (misma ID de TMDb) aparecen en **una sola ficha**, con una fila **"Versiones"**: una tarjeta por versión con resolución, HDR o DV, códec, audio, tamaño y fuente (Local, PC-BER, USB).
+- **El mismo archivo en dos fuentes** (misma huella, por ejemplo una copia local y otra por SMB) es **una sola tarjeta** que muestra las dos fuentes ("Local y PC-BER"). Al reproducir se usa la local; si no está, la de red. NOVA las muestra como versiones distintas.
+- **"Reproducir"** usa la mejor versión disponible (4K antes que 1080, DV antes que HDR10 y que SDR), salvo que el usuario elija otra. Si la fuente de la mejor versión está desconectada, usa la siguiente disponible.
+- **Lo visto y la posición son de la peli, no del archivo:** vale para todas sus versiones.
+- **Reemplazo de versión** (por ejemplo, se baja la 4K y se borra la 1080): es la misma peli con otra versión. Conserva fecha de agregada, estado y correcciones, y **no** aparece en "recién agregadas". Esto resuelve el pendiente de la sección 3.
+- Tocar una tarjeta muestra la **información del archivo** de esa versión: nombre, ruta, tamaño, video y pistas de audio y subtítulos.
+- **Prueba obligatoria:** el análisis técnico tiene que dar **lo mismo por SMB que en local**. En NOVA, las versiones por SMB aparecen sin datos de audio.
+
+**Subtítulos en la ficha:**
+- Primero los **idiomas preferidos** (por defecto: Español latino, Español, Inglés y sus forzados). El resto, plegado en "+N idiomas más". Los idiomas preferidos se eligen en Ajustes. NOVA lista más de 50 seguidos.
+
+**Imágenes:**
+- **Elegir póster y fondo** entre los que ofrece TMDb (por ejemplo, el póster en castellano). La elección queda guardada y sobrevive a renombres y movimientos (huella o ID de TMDb).
+
+**Reparto:**
+- Fila de **fotos** con nombre y personaje, navegable con el control (no un bloque de texto que se corta). Al tocar un actor, se ven sus otras pelis y series **que están en el disco**.
+
+**Enlaces:** TMDb, IMDb y **Simkl**. El de Simkl es obligatorio por las reglas de su API.
+
+**Orden de la ficha:** primero lo que se usa (reproducir, versiones, audio y subtítulos preferidos) y después argumento, géneros, director, reparto, imágenes y enlaces.
+
+**Título:** en una línea (se achica si hace falta). Las insignias nunca tapan la fecha.
+
+**Quitar y eliminar** (las dos opciones, como en NOVA):
+- **"Quitar de la biblioteca":** el archivo queda en el disco pero desaparece de FlareBelt. Su huella queda en una lista de **excluidos**, así que el próximo escaneo no lo vuelve a agregar. Se puede deshacer desde Ajustes › Excluidos.
+- **"Eliminar archivo":** borra el archivo del disco, sea local, USB o por red.
+  - **Doble confirmación.** La primera muestra nombre, ruta, tamaño y fuente. La segunda dice "No se puede deshacer".
+  - Si la peli tiene varias versiones, se elige **cuál** borrar. Nunca se borran todas de una.
+  - **Solo se ofrece si se puede escribir en esa fuente.** Si la carpeta está compartida como solo lectura (por ejemplo, un SMB de solo lectura), el botón aparece apagado con el motivo ("Carpeta de solo lectura") y no se intenta borrar nada. Esto se comprueba al conectar la fuente y otra vez justo antes de borrar.
+  - **Lo visto en Simkl no se toca:** el historial queda aunque se borre el archivo.
+
+## 14. Para el final
+
+- **Subtítulos online** (por ejemplo, la API de OpenSubtitles): **se deja para el final**, después de todo lo demás. Es otra API, con su propia clave y sus límites.

@@ -44,7 +44,7 @@ FlareBelt es una biblioteca de videos locales (mkv y mp4) para **Android TV**, q
 - **Primero se guarda local, después se sincroniza.** Los cambios sin conexión van a una cola.
 - **Secretos fuera del repo y fuera del APK:** clave de TMDb en `local.properties` (en `.gitignore`), y el `client_secret` de Simkl nunca en el APK. Usar un flujo que no lo necesite.
 - Respetar los límites y la atribución de la API de Simkl.
-- La biblioteca muestra **solo lo que está en el disco**, salvo los "Próximos" de las series agendadas.
+- La biblioteca muestra **solo lo que está en el disco**, salvo "Próximamente" de las series que lo tengan prendido.
 
 ## Orden sugerido de trabajo (proponérselo a Ber)
 
@@ -55,7 +55,7 @@ FlareBelt es una biblioteca de videos locales (mkv y mp4) para **Android TV**, q
 5. Reproducción con resultado (JustAnotherPlayer) y umbral de visto.
 6. Simkl: login con código, sincronización bidireccional y scrobble.
 7. Análisis técnico (HDR, DV, audio, subtítulos) e insignias.
-8. Series: marcar en bloque ("Al día", "Temporada vista", "Hasta acá") y agenda de próximos.
+8. Series: marcar en bloque ("Al día", "Temporada vista", "Hasta acá") y "Próximamente".
 9. Backup y restauración (local y en red) y carpeta de datos accesible.
 10. Interfaz para teléfono.
 

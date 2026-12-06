@@ -24,7 +24,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 ![TV Inicio](../design/mockups/tv-inicio.png)
 
-- Menú lateral: Inicio, Pelis, Series, Empezadas, Buscar, Ajustes. A sumar: **Agenda**.
+- Menú lateral: Inicio, Pelis, Series, Empezadas, Buscar, Ajustes. A sumar: **Próximamente**.
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
@@ -43,9 +43,9 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 ![TV Serie y episodios](../design/mockups/tv-serie-episodios.png)
 
-- Izquierda: fondo, título, fechas (estreno, último emitido, próximo), insignias, interruptor **"Agendar serie"** y progreso ("17 de 25 vistos", o la insignia **"Al día"**), con aviso de los capítulos que faltan en el disco.
+- Izquierda: fondo, título, fechas (estreno, último emitido, próximo), insignias, interruptor **"Próximamente"** y progreso ("17 de 25 vistos", o la insignia **"Al día"**), con aviso de los capítulos que faltan en el disco.
 - Derecha: pestañas de temporada, filtro y orden, y lista de capítulos **que están en el disco** con su estado (Vista, Empezada %, Sin ver).
-- Sección **PRÓXIMOS** (solo con la serie agendada): capítulos no estrenados, apagados, con borde punteado, nombre si lo hay y fecha o "Fecha a confirmar".
+- Sección **PRÓXIMAMENTE** (solo con el interruptor prendido; la maqueta todavía dice "Agendar serie" y "Próximos"): capítulos no estrenados, apagados, con borde punteado, nombre si lo hay y fecha o "Fecha a confirmar".
 - Falta dibujar: el menú de **marcar en bloque** ("Al día", "Temporada vista", "Hasta acá").
 
 ## Teléfono · Películas
@@ -72,4 +72,4 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 
 ## Pantallas sin maqueta todavía
 
-Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Agenda, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.
+Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Próximamente, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.

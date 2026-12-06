@@ -23,7 +23,7 @@ Es una **propuesta** para arrancar. Las decisiones grandes se confirman con Ber 
 - **Archivo:** id, fuente, ruta relativa, tamaño, **huella**, fecha de agregado, análisis técnico (JSON o tablas), último visto en el disco.
 - **Título:** tipo (peli o episodio), IDs (TMDb, IMDb, Simkl), serie, temporada, episodio y si la coincidencia es manual.
 - **Estado:** visto (sí o no, fecha), posición, porcentaje y cambio pendiente de subir.
-- **Serie:** IDs, agendada (sí o no), estado en TMDb (en emisión o finalizada) y próximos episodios en caché.
+- **Serie:** IDs, "Próximamente" prendido (sí o no), estado en TMDb (en emisión o finalizada) y próximos episodios en caché.
 - **Ajustes:** reproductor, umbral, orden y filtro por pantalla, carpeta de datos, destino de backup y fecha de estreno a usar.
 
 ## Huella
@@ -51,7 +51,7 @@ para cada fuente:
 
 - API v3 con clave propia, guardada fuera del repo (`local.properties` o similar, nunca commiteada).
 - Idioma de los datos: `es-AR` con respaldo en `es` y después en `en`.
-- La fecha de estreno por país sale de `release_dates`: ver [PENDIENTES.md](PENDIENTES.md).
+- Fecha de estreno: **siempre la mundial**, el `release_date` del detalle de la película. No hace falta `release_dates` por país.
 - Uso gratuito para fines no comerciales. Si algún día se vende la app, hay que revisar las condiciones.
 
 ## Simkl
