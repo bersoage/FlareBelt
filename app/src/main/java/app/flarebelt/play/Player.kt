@@ -111,6 +111,10 @@ object Player {
         val copy = Library.dao.filesWith(v.fingerprint)
             .filter { !it.missing && sources[it.sourceId]?.connected == true }
             .minByOrNull { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }
+            ?: Library.dao.filesWith(v.fingerprint)
+                .filter { !it.missing }
+                .sortedBy { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }
+                .firstOrNull { c -> sources[c.sourceId]?.let { Library.probe(it) } == true }
         if (copy == null) { notice = "La fuente de este archivo está desconectada."; return }
         val url = runCatching { server.url(copy.id, copy.path.substringAfterLast('/')) }.getOrElse {
             notice = "No se pudo preparar el archivo: ${it.message}"; return

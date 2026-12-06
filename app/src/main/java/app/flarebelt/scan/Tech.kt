@@ -186,9 +186,9 @@ private class Mkv(read: ReadAt, size: Long) {
                     if ((addType == DVCC || addType == DVVC) && extra != null) dvRecord(extra).let { dv = it.first; dvCompat = it.second }
                 }
             }
-            // Sin idioma marcado, la norma dice "inglés", pero muchas pistas en castellano vienen sin marcar:
-            // se usa el nombre de la pista y, si tampoco lo dice, queda "sin idioma".
-            val language = trackLang(bcp.ifBlank { lang }, name)
+            // Sin idioma marcado, la norma de MKV dice "inglés" (mkvmerge ni lo anota), como lo lee NOVA.
+            // Si el nombre de la pista dice otro idioma ("Español Latino"), gana el nombre. "und" marcado = sin idioma.
+            val language = trackLang(bcp.ifBlank { lang }, name, untagged = if (lang.isEmpty() && bcp.isEmpty()) "eng" else "")
             when (type) {
                 1L -> if (video == null) video = VideoInfo(
                     codec = videoCodec(codec), width = w, height = h,
@@ -456,13 +456,30 @@ fun hdrLabel(v: VideoInfo) = when {
     else -> v.hdr
 }
 
-private val LANGS = mapOf(
-    "spa" to "Español", "es" to "Español", "esp" to "Español", "eng" to "Inglés", "en" to "Inglés", "por" to "Portugués", "pt" to "Portugués",
-    "fre" to "Francés", "fra" to "Francés", "fr" to "Francés", "ita" to "Italiano", "it" to "Italiano", "ger" to "Alemán", "deu" to "Alemán",
-    "de" to "Alemán", "jpn" to "Japonés", "ja" to "Japonés", "kor" to "Coreano", "ko" to "Coreano", "chi" to "Chino", "zho" to "Chino",
-    "zh" to "Chino", "rus" to "Ruso", "ru" to "Ruso", "cat" to "Catalán", "ca" to "Catalán", "hin" to "Hindi", "ara" to "Árabe",
-    "pol" to "Polaco", "tur" to "Turco", "dut" to "Neerlandés", "nld" to "Neerlandés", "swe" to "Sueco", "dan" to "Danés", "nor" to "Noruego",
+/** Códigos ISO 639-2/B ("fre", "ger") y otros de uso común que Android no reconoce solos. */
+private val B_CODES = mapOf(
+    "fre" to "fr", "ger" to "de", "chi" to "zh", "cze" to "cs", "gre" to "el", "dut" to "nl", "rum" to "ro", "per" to "fa",
+    "alb" to "sq", "arm" to "hy", "baq" to "eu", "bur" to "my", "geo" to "ka", "ice" to "is", "mac" to "mk", "mao" to "mi",
+    "may" to "ms", "slo" to "sk", "tib" to "bo", "wel" to "cy", "scc" to "sr", "scr" to "hr", "esp" to "es", "pob" to "pt-BR",
+    "fil" to "fil", "nob" to "nb", "nno" to "nn",
 )
+
+/** "spa" → "es", "hun" → "hu" (con la lista de Android). */
+private val ISO3 by lazy {
+    java.util.Locale.getISOLanguages().associateBy { runCatching { java.util.Locale(it).isO3Language }.getOrDefault("") }
+}
+
+private val SPANISH = java.util.Locale.forLanguageTag("es")
+
+/** Pasa cualquier código ("spa", "es-419", "fre", "pob") a etiqueta BCP 47 ("es", "es-419", "fr", "pt-BR"). */
+private fun bcp(code: String): String {
+    val parts = code.trim().replace('_', '-').split('-')
+    val base = parts[0].lowercase()
+    val rest = parts.drop(1).joinToString("-").let { if (it.isEmpty()) "" else "-$it" }
+    B_CODES[base]?.let { return it + rest }
+    if (base.length == 3) ISO3[base]?.let { return it + rest }
+    return base + rest
+}
 
 private val NAME_LANGS = listOf(
     Regex("(?i)espa[ñn]ol|castellano|latino|spanish|\\bspa\\b|\\besp\\b|\\blat\\b") to "spa",
@@ -477,34 +494,43 @@ private val NAME_LANGS = listOf(
 )
 
 /** Idioma de la pista: el marcado si sirve; si no ("", "und"), el que diga el nombre ("Español Latino", "English SDH"). */
-fun trackLang(code: String, name: String): String {
+fun trackLang(code: String, name: String, untagged: String = ""): String {
     if (langName(code).isNotEmpty()) return code
-    return NAME_LANGS.firstOrNull { it.first.containsMatchIn(name) }?.second ?: ""
+    return NAME_LANGS.firstOrNull { it.first.containsMatchIn(name) }?.second ?: untagged
 }
 
 private fun forcedByName(name: String) = Regex("(?i)forced|forzad").containsMatchIn(name)
 
-/** "Español", "Inglés"… ("" si no se sabe). Acepta "es-419", "spa", "es". */
+/** "Español", "Español (Latinoamérica)", "Húngaro"… con la lista de idiomas de Android ("" si no se sabe). */
 fun langName(code: String): String {
-    val c = code.lowercase().substringBefore('-').substringBefore('_')
-    if (c.isBlank() || c == "und" || c == "zxx" || c == "mis") return ""
-    return LANGS[c] ?: code
+    val c = code.trim()
+    val base = c.lowercase().substringBefore('-').substringBefore('_')
+    if (base.isBlank() || base == "und" || base == "zxx" || base == "mis" || base == "mul") return ""
+    val loc = java.util.Locale.forLanguageTag(bcp(c))
+    val lang = loc.getDisplayLanguage(SPANISH)
+    if (lang.isBlank() || lang.equals(loc.language, true)) return c
+    val region = loc.getDisplayCountry(SPANISH).let { if (it == "Latinoamérica" || loc.country == "419") "Latinoamérica" else it }
+    val name = lang.replaceFirstChar { it.titlecase(SPANISH) }
+    return if (region.isBlank()) name else "$name ($region)"
 }
 
+/** Solo el idioma, sin la variante: "Español" para "es-419". */
+fun langBase(code: String): String = langName(code).substringBefore(" (")
+
 /** Abreviatura para insignias: "ESP", "ING", "POR"… */
-fun langShort(code: String): String = when (val n = langName(code)) {
+fun langShort(code: String): String = when (val n = langBase(code)) {
     "" -> ""
     "Inglés" -> "ING"
-    else -> n.take(3).uppercase().replace("Á", "A").replace("É", "E")
+    else -> n.take(3).uppercase().replace("Á", "A").replace("É", "E").replace("Í", "I").replace("Ó", "O").replace("Ú", "U")
 }
 
 /** ¿Hay audio en español? (para el filtro). */
-fun Tech.hasSpanishAudio() = audio.any { langName(it.lang) == "Español" }
+fun Tech.hasSpanishAudio() = audio.any { langBase(it.lang) == "Español" }
 
 // ------------------------------------------------------------------------------------- Guardar y leer
 
 /** Versión del lector: si cambia, se vuelve a analizar lo que falló. */
-const val TECH_PARSER = 2 // 2 (beta 19): idioma por el nombre de la pista, sin suponer inglés
+const val TECH_PARSER = 3 // 2 (beta 19): idioma por el nombre de la pista. 3 (beta 20): MKV sin marca = inglés, todos los idiomas
 
 private fun clean(s: String) = s.replace('|', '/').replace('\n', ' ')
 

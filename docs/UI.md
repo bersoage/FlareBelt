@@ -92,6 +92,11 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - Abajo, todo el espacio es para los datos de esa versión: cuadro **Video** (resolución, HDR/DV, códec, cuadros, duración), tabla **Audio** (idioma, códec, canales, Atmos/por defecto, nombre), cuadro **Subtítulos** aparte en columnas, uno por renglón (idioma, formato, forzados/por defecto, nombre) y cuadro **Archivo** (nombre, tamaño, fuente, dónde está).
 - "Preguntar cada vez" abre la lista propia de reproductores instalados ("¿Con cuál lo abro?", Just primero). En Ajustes se puede fijar cualquiera de ellos.
 
+## Fuentes conectadas (beta 20)
+
+- Una fuente queda **conectada apenas se abre**, no al terminar el primer escaneo: pausarla ya no deja lo indexado como "desconectada".
+- Al darle **Reproducir** a algo de una fuente "desconectada", primero se la prueba en el momento: si responde, se marca conectada y reproduce.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").

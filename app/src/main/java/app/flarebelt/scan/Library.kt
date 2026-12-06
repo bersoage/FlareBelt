@@ -162,6 +162,16 @@ object Library {
         Background.schedule(app)
     }
 
+    /**
+     * Antes de decir "desconectada" al reproducir: prueba la fuente en el momento y, si responde, la marca conectada.
+     * (La PC pudo prenderse después del último escaneo.)
+     */
+    suspend fun probe(s: SourceRow): Boolean = withContext(Dispatchers.IO) {
+        val ok = runCatching { open(s).use { it.rootExists() } }.getOrDefault(false)
+        if (ok) dao.update(s.copy(connected = true, lastError = ""))
+        ok
+    }
+
     /** Abre la fuente. Tira IOException con un mensaje entendible si no se puede ver. */
     fun open(s: SourceRow): SourceFs = try {
         when (s.kind) {
@@ -275,6 +285,8 @@ object Library {
             return "${s.name}: desconectada (${e.message}). No se tocó nada" +
                 (if (saved != null) "; sigue donde quedó cuando vuelva." else if (clean) ", tampoco se limpió." else ".")
         }
+        // Se pudo abrir: está conectada desde ya (si no, una fuente nueva pausada quedaba "desconectada").
+        if (!s.connected) dao.update(s.copy(connected = true, lastError = ""))
         fs.use {
             val now = System.currentTimeMillis()
             if (saved == null && !fs.rootExists()) {
