@@ -19,7 +19,22 @@ interface SourceFs : Closeable {
     fun rootExists(): Boolean
 
     /** Todos los videos debajo de la raíz, sin carpetas ocultas. */
-    fun walk(): List<Listed>
+    fun walk(): List<Listed> {
+        val out = ArrayList<Listed>()
+        val queue = ArrayDeque(listOf(""))
+        while (queue.isNotEmpty()) {
+            val (dirs, files) = list(queue.removeFirst())
+            out += files
+            queue.addAll(dirs)
+        }
+        return out
+    }
+
+    /**
+     * Una sola carpeta ([dir] relativo a la raíz, "" = la raíz): sus subcarpetas (rutas relativas, sin ocultas)
+     * y sus videos. Así el escaneo avanza de a una carpeta y se puede pausar y seguir donde quedó.
+     */
+    fun list(dir: String): Pair<List<String>, List<Listed>>
 
     /** Lee exactamente [len] bytes desde [offset]. */
     fun read(path: String, offset: Long, len: Int): ByteArray

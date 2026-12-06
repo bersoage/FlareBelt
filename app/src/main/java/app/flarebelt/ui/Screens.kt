@@ -133,6 +133,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
+            item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
@@ -160,6 +161,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
                         Library.status?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 6.dp)) }
+                        Library.tmdb?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 4.dp)) }
                     }
                 }
             }

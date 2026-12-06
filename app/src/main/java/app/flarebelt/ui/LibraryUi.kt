@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -204,7 +208,7 @@ fun DetailDialog() {
 @Composable
 fun TmdbCard(lib: app.flarebelt.scan.Lib) {
     val scope = rememberCoroutineScope()
-    val busy = Library.status != null
+    val busy = Library.tmdbBusy
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Identificación con TMDb", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
@@ -221,8 +225,95 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
                 onClick = { if (!busy && Tmdb.hasKey) scope.launch { Library.reidentify() } },
                 colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
                 modifier = Modifier.focusRing(RoundedCornerShape(50)),
-            ) { Text(if (busy) "Ocupado…" else "Volver a buscar los no reconocidos") }
-            Library.status?.let { Text(it, color = Fb.AcentoSuave) }
+            ) { Text(if (busy) "Identificando…" else "Volver a buscar los no reconocidos") }
+            Library.tmdb?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }
+}
+
+/** Ajustes → Indexación: automática o manual, y cada fuente con Pausar / Seguir / Cancelar (docs/REQUISITOS.md §2). */
+@Composable
+fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
+    val scope = rememberCoroutineScope()
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Indexación", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text("Buscar videos nuevos y borrados:", color = Fb.Texto2)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(true to "Automática", false to "Manual").forEach { (v, label) ->
+                    val on = Library.auto == v
+                    Button(
+                        onClick = { Library.setAuto(v) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
+                            contentColor = if (on) Color.White else Fb.AcentoSuave,
+                        ),
+                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                    ) { Text(if (on) "✓ $label" else label) }
+                }
+            }
+            Text(
+                if (Library.auto) "Automática: cada vez que abrís FlareBelt (como mucho cada 10 minutos)."
+                else "Manual: solo cuando tocás «Escanear ahora». Lo que quedó a medias sigue solo igual.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+            val runs = Library.runs
+            if (runs.isNotEmpty()) {
+                // Un solo botón que cambia de texto (docs/UI.md: un botón con foco no se desactiva).
+                val anyRunning = runs.values.any { it.running }
+                OutlinedButton(
+                    onClick = { if (anyRunning) Library.pauseAll() else Library.resumeAll() },
+                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                ) { Text(if (anyRunning) "Pausar todo" else "Seguir todo") }
+            }
+            sources.forEach { s ->
+                val r = runs[s.id]
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(s.name, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        r?.detail ?: (if (s.lastScan > 0) "Al día · último escaneo " + dia.format(Date(s.lastScan)) else "Sin escanear todavía"),
+                        color = if (r?.paused == true) Fb.Empezada else Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (r != null) {
+                        val main = remember { FocusRequester() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+                            OutlinedButton(
+                                onClick = { if (r.running) Library.pause(s.id) else Library.resume(s.id) },
+                                modifier = Modifier.focusRequester(main).focusRing(RoundedCornerShape(50)),
+                            ) { Text(if (r.running) "Pausar" else "Seguir") }
+                            OutlinedButton(
+                                onClick = { Library.cancel(s.id); runCatching { main.requestFocus() } },
+                                modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                            ) { Text("Cancelar") }
+                        }
+                    }
+                }
+            }
+            if (sources.isEmpty()) Text("Agregá fuentes en «Fuentes de video».", color = Fb.Texto2)
+        }
+    }
+}
+
+/** Al abrir: "Hay una indexación pausada. ¿Seguir?" (pedido de Ber, beta 12). */
+@Composable
+fun PausedDialog() {
+    val list = Library.pausedAsk
+    if (list.isEmpty()) return
+    val names = Library.runs
+    val later = { Library.pausedAsk = emptyList() }
+    AlertDialog(
+        onDismissRequest = later,
+        containerColor = Fb.Superficie,
+        title = { Text(if (list.size == 1) "Hay una indexación pausada" else "Hay ${list.size} indexaciones pausadas", style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                list.forEach { st -> Text((names[st.sourceId]?.let { it.name + ": " + it.detail.removePrefix("Pausada: ") }) ?: "Fuente ${st.sourceId}", color = Fb.Texto2) }
+                Text("¿Seguir ahora desde donde quedó?", color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { list.forEach { Library.resume(it.sourceId) }; later() }, modifier = Modifier.focusRing()) { Text("Seguir") }
+        },
+        dismissButton = { TextButton(onClick = later, modifier = Modifier.focusRing()) { Text("Más tarde") } },
+    )
 }

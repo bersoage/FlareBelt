@@ -98,3 +98,24 @@ data class TitleRow(
     val addedAt: Long = 0,
     val fetchedAt: Long = 0,
 )
+
+/**
+ * Escaneo a medias de una fuente (beta 12): para pausar, seguir donde quedó o sobrevivir a un corte.
+ * - [passStart]: cuándo empezó esta pasada. Lo visto en esta pasada tiene `lastSeen >= passStart`.
+ * - [queue]: carpetas que faltan recorrer, una por renglón ("" = la raíz).
+ * - [paused]: la pausó el usuario (queda pausada hasta que toque "Seguir").
+ * - [clean]: es un "Reindexar y limpiar".
+ * - [skipped]: archivos que tardaron demasiado en leerse, uno por renglón (se reintentan en la próxima pasada).
+ */
+@Entity(tableName = "scan_state")
+data class ScanStateRow(
+    @PrimaryKey val sourceId: Long,
+    val passStart: Long,
+    val queue: String,
+    val dirsDone: Int = 0,
+    val videos: Int = 0,
+    val paused: Boolean = false,
+    val clean: Boolean = false,
+    val skipped: String = "",
+    val updatedAt: Long = 0,
+)

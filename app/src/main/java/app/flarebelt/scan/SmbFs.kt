@@ -98,18 +98,15 @@ class SmbFs(host: String, private val share: String, private val root: String, u
 
     override fun rootExists() = root.isBlank() || disk.folderExists(smb(""))
 
-    override fun walk(): List<Listed> {
-        if (!rootExists()) throw IOException("No está la carpeta $root")
-        val out = ArrayList<Listed>()
-        fun go(rel: String) {
-            for (f in disk.list(smb(rel))) {
-                if (f.skip()) continue
-                val p = joinPath(rel, f.fileName)
-                if (f.isDir()) go(p) else if (isVideo(f.fileName)) out += Listed(p, f.endOfFile)
-            }
+    override fun list(dir: String): Pair<List<String>, List<Listed>> {
+        val dirs = ArrayList<String>()
+        val files = ArrayList<Listed>()
+        for (f in disk.list(smb(dir))) {
+            if (f.skip()) continue
+            val p = joinPath(dir, f.fileName)
+            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else if (isVideo(f.fileName)) files += Listed(p, f.endOfFile)
         }
-        go("")
-        return out
+        return dirs.sortedWith(collator) to files
     }
 
     override fun read(path: String, offset: Long, len: Int): ByteArray {
@@ -150,7 +147,7 @@ class SmbBrowser(host: String, user: String, password: String) : SourceFs {
     }
 
     override fun rootExists() = true
-    override fun walk(): List<Listed> = emptyList()
+    override fun list(dir: String): Pair<List<String>, List<Listed>> = emptyList<String>() to emptyList()
     override fun read(path: String, offset: Long, len: Int): ByteArray = throw UnsupportedOperationException()
     override fun close() = c.close()
 }

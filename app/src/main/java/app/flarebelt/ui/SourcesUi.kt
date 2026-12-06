@@ -100,7 +100,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         dlg = if (ok || Volumes.canRead(ctx)) Dlg.PickVolume else Dlg.NoPermission
     }
-    val busy = Library.status != null
+    val busy = Library.scanning
     val local = sources.filter { it.kind != "smb" }
     val smb = sources.filter { it.kind == "smb" }
     val orphans = smb.filter { s -> pcs.none { it.id == s.pcId } }

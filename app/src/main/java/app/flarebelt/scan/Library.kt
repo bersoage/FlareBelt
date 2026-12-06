@@ -3,27 +3,49 @@ package app.flarebelt.scan
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.data.FileRow
 import app.flarebelt.data.LibDao
 import app.flarebelt.data.LibDb
 import app.flarebelt.data.MatchRow
+import app.flarebelt.data.PcRow
+import app.flarebelt.data.ScanStateRow
+import app.flarebelt.data.SourceRow
 import app.flarebelt.data.TitleRow
 import app.flarebelt.tmdb.Tmdb
-import app.flarebelt.data.PcRow
-import app.flarebelt.data.SourceRow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** "Falta algo": se le pregunta al usuario antes de sacarlo del índice (docs/REQUISITOS.md §2). */
 data class MissingAsk(
@@ -34,28 +56,62 @@ data class MissingAsk(
     val wholeFolder: Boolean,
 )
 
+/** Cómo va el escaneo de una fuente (Ajustes → Indexación). */
+data class SourceRun(val name: String, val detail: String, val running: Boolean, val paused: Boolean)
+
 /**
  * Fuentes, escaneo y limpieza. Regla de oro: "no está" no es lo mismo que "no lo puedo ver".
  * - Fuente que no responde: no se toca nada, queda "desconectada".
- * - Escaneo automático: agrega lo nuevo, reconoce movidos y renombrados, y PREGUNTA por lo que falta.
+ * - Cada fuente se escanea por su lado y en paralelo; TMDb identifica a la par lo que va apareciendo (beta 12).
+ * - Se puede pausar, seguir donde quedó y cancelar. Solo una pasada completa dice que algo falta.
+ * - Escaneo automático (si está en "Automática"): agrega lo nuevo, reconoce movidos y PREGUNTA por lo que falta.
  * - "Reindexar y limpiar": backup del índice y después saca sin preguntar lo que falta, solo en fuentes conectadas.
  */
 object Library {
     private lateinit var app: Context
     val dao: LibDao get() = LibDb.get(app).dao()
 
-    private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jobs = HashMap<Long, Job>()
+    private val controls = HashMap<Long, ScanControl>()
     private var lastAuto = 0L
+    private var askedPaused = false
 
-    /** Lo que está haciendo ahora (null = nada). */
-    var status by mutableStateOf<String?>(null)
+    /** Cómo va cada fuente (las que se están escaneando o quedaron pausadas). */
+    val runs = mutableStateMapOf<Long, SourceRun>()
+    /** Resultado del último escaneo de cada fuente. */
+    private val lines = mutableStateMapOf<Long, String>()
+    /** Lo que está haciendo TMDb (null = nada). */
+    var tmdb by mutableStateOf<String?>(null)
         private set
-    /** Resultado del último escaneo. */
-    var summary by mutableStateOf<String?>(null)
-        private set
+    private var tmdbLine by mutableStateOf<String?>(null)
     val asks = mutableStateListOf<MissingAsk>()
+    /** Indexaciones pausadas al abrir la app: se pregunta si seguir (cartel). */
+    var pausedAsk by mutableStateOf<List<ScanStateRow>>(emptyList())
 
-    fun init(ctx: Context) { app = ctx.applicationContext }
+    /** Reindexación automática (al abrir la app) o manual (solo con "Escanear ahora"). Ajustes → Indexación. */
+    var auto by mutableStateOf(true)
+        private set
+
+    val scanning: Boolean get() = runs.values.any { it.running }
+
+    /** Lo que se está escaneando ahora (null = nada). */
+    val status: String?
+        get() = runs.values.filter { it.running }.takeIf { it.isNotEmpty() }?.joinToString("\n") { "${it.name}: ${it.detail}" }
+
+    /** Resultado de los últimos escaneos y de TMDb. */
+    val summary: String?
+        get() = (lines.values.toList() + listOfNotNull(tmdbLine)).takeIf { it.isNotEmpty() }?.joinToString("\n")
+
+    fun init(ctx: Context) {
+        app = ctx.applicationContext
+        auto = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexAuto", true)
+    }
+
+    fun setAuto(v: Boolean) {
+        auto = v
+        app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putBoolean("reindexAuto", v).apply()
+    }
 
     /** Abre la fuente. Tira IOException con un mensaje entendible si no se puede ver. */
     fun open(s: SourceRow): SourceFs = try {
@@ -90,142 +146,255 @@ object Library {
         }
     }
 
-    /** Al abrir la app (como mucho cada 10 minutos). */
-    suspend fun autoScan() {
-        val now = System.currentTimeMillis()
-        if (now - lastAuto < 10 * 60_000) return
-        lastAuto = now
-        scanAll(clean = false)
-    }
+    private val num = NumberFormat.getIntegerInstance(Locale("es"))
+    private fun n(x: Int) = num.format(x)
 
-    /** Escanea todas las fuentes (o solo [only]). [clean] = "Reindexar y limpiar". */
-    suspend fun scanAll(clean: Boolean, only: Long? = null) = withContext(Dispatchers.IO) {
-        if (!mutex.tryLock()) return@withContext
-        try {
-            val sources = dao.sourcesNow().filter { only == null || it.id == only }
-            if (sources.isEmpty()) { summary = "No hay fuentes para escanear."; return@withContext }
-            if (clean) {
-                status = "Haciendo backup del índice…"
-                if (backupIndex() == null) { summary = "No se pudo hacer el backup del índice: no se limpió nada."; return@withContext }
-            }
-            val lines = sources.map { scanOne(it, clean) }
-            summary = (lines + listOfNotNull(identifyLocked())).joinToString("\n")
-        } finally {
-            status = null
-            mutex.unlock()
+    private fun describe(s: ScanStateRow): String =
+        "${n(s.dirsDone)} carpetas recorridas, ${n(s.videos)} videos" + (s.queue.split('\n').count { it.isNotEmpty() }.takeIf { it > 0 }?.let { ", faltan $it carpetas o más" } ?: "")
+
+    /**
+     * Al abrir la app: sigue sola las indexaciones que se cortaron (sin pausar), pregunta por las pausadas y,
+     * en modo automático, busca cambios en todas las fuentes (como mucho cada 10 minutos). TMDb arranca enseguida.
+     */
+    suspend fun autoScan() = withContext(Dispatchers.IO) {
+        kickIdentify()
+        val sources = dao.sourcesNow().associateBy { it.id }
+        val states = dao.scanStates().filter { it.sourceId in sources }
+        states.filter { it.paused }.forEach { st ->
+            runs[st.sourceId] = SourceRun(sources.getValue(st.sourceId).name, "Pausada: " + describe(st), running = false, paused = true)
         }
+        if (!askedPaused) { askedPaused = true; pausedAsk = states.filter { it.paused } }
+        val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
+        val now = System.currentTimeMillis()
+        if (auto && now - lastAuto >= 10 * 60_000) {
+            lastAuto = now
+            val busy = states.map { it.sourceId }.toSet()
+            started += sources.values.filter { it.id !in busy }.mapNotNull { start(it, clean = false) }
+        }
+        started.joinAll()
     }
 
-    private suspend fun scanOne(s: SourceRow, clean: Boolean): String {
-        status = "Conectando con ${s.name}…"
+    /** "Escanear ahora" (o una fuente recién agregada). Las pausadas siguen donde quedaron. [clean] = "Reindexar y limpiar". */
+    suspend fun scanAll(clean: Boolean, only: Long? = null) = withContext(Dispatchers.IO) {
+        val sources = dao.sourcesNow().filter { only == null || it.id == only }
+        if (sources.isEmpty()) { tmdbLine = "No hay fuentes para escanear."; return@withContext }
+        if (clean) {
+            if (backupIndex() == null) { tmdbLine = "No se pudo hacer el backup del índice: no se limpió nada."; return@withContext }
+            sources.forEach { if (!isRunning(it.id)) dao.deleteScanState(it.id) }
+        } else {
+            sources.forEach { s -> dao.scanState(s.id)?.takeIf { it.paused }?.let { dao.saveScanState(it.copy(paused = false)) } }
+        }
+        sources.mapNotNull { start(it, clean) }.joinAll()
+    }
+
+    private fun isRunning(id: Long) = synchronized(jobs) { jobs[id]?.isActive == true }
+
+    /** Arranca (o sigue) el escaneo de una fuente en paralelo con las demás. Null si ya estaba corriendo. */
+    private fun start(s: SourceRow, clean: Boolean): Job? = synchronized(jobs) {
+        if (jobs[s.id]?.isActive == true) return null
+        val ctl = ScanControl()
+        controls[s.id] = ctl
+        runs[s.id] = SourceRun(s.name, "Conectando…", running = true, paused = false)
+        scope.launch {
+            try {
+                lines[s.id] = scanSource(s, clean, ctl)
+            } catch (e: Exception) {
+                lines[s.id] = "${s.name}: ${friendly(e)}"
+            } finally {
+                synchronized(jobs) { jobs.remove(s.id); controls.remove(s.id) }
+                val st = runCatching { dao.scanState(s.id) }.getOrNull()
+                if (st?.paused == true) runs[s.id] = SourceRun(s.name, "Pausada: " + describe(st), running = false, paused = true)
+                else runs.remove(s.id)
+                kickIdentify()
+            }
+        }.also { jobs[s.id] = it }
+    }
+
+    private val store = object : ScanStore {
+        override suspend fun filesOf(sourceId: Long) = dao.filesOf(sourceId)
+        override suspend fun firstAdded(fingerprint: String) = dao.firstAdded(fingerprint)
+        override suspend fun insertFiles(f: List<FileRow>) { dao.insertFiles(f); kickIdentify() }
+        override suspend fun updateFiles(f: List<FileRow>) = dao.updateFiles(f)
+        override suspend fun saveState(s: ScanStateRow) = dao.saveScanState(s)
+    }
+
+    private suspend fun scanSource(s: SourceRow, clean: Boolean, ctl: ScanControl): String {
+        val saved = dao.scanState(s.id)?.takeIf { !clean || it.clean }
         val fs = try { open(s) } catch (e: Exception) {
             dao.update(s.copy(connected = false, lastError = e.message ?: "No responde"))
-            return "${s.name}: desconectada (${e.message}). No se tocó nada" + if (clean) ", tampoco se limpió." else "."
+            return "${s.name}: desconectada (${e.message}). No se tocó nada" +
+                (if (saved != null) "; sigue donde quedó cuando vuelva." else if (clean) ", tampoco se limpió." else ".")
         }
         fs.use {
             val now = System.currentTimeMillis()
-            val known = dao.filesOf(s.id)
-            if (!fs.rootExists()) {
+            if (saved == null && !fs.rootExists()) {
                 dao.update(s.copy(connected = true, lastScan = now, lastError = "No está la carpeta"))
+                val known = dao.filesOf(s.id)
                 if (known.isNotEmpty()) ask(s, known, wholeFolder = true)
                 return "${s.name}: la carpeta no está. Te pregunto antes de sacar algo."
             }
-            status = "Buscando videos en ${s.name}…"
-            val listed = try { fs.walk() } catch (e: Exception) {
-                dao.update(s.copy(connected = false, lastError = friendly(e)))
-                return "${s.name}: se cortó mientras la recorría (${friendly(e)}). No se tocó nada."
+            val st = (saved?.copy(paused = false) ?: newPass(s.id, now, clean)).also { dao.saveScanState(it) }
+            TimedHasher(fs).use { hasher ->
+                val out = runPass(fs, st, store, ctl, hasher) { p ->
+                    runs[s.id] = SourceRun(
+                        s.name,
+                        (if (p.reading != null) "leyendo ${p.reading.substringAfterLast('/')}" else "recorriendo carpetas") +
+                            " · ${n(p.dirsDone)} carpetas, ${n(p.videos)} videos" + if (p.skipped > 0) ", ${p.skipped} salteados" else "",
+                        running = true, paused = false,
+                    )
+                }
+                return when (out) {
+                    is ScanOutcome.Done -> finish(s, clean, out)
+                    is ScanOutcome.Paused -> "${s.name}: pausada (${describe(out.state)})."
+                    ScanOutcome.Cancelled -> { dao.deleteScanState(s.id); "${s.name}: cancelada. Lo encontrado quedó en la biblioteca." }
+                    is ScanOutcome.Failed -> {
+                        dao.update(s.copy(connected = false, lastError = friendly(out.error)))
+                        "${s.name}: se cortó (${friendly(out.error)}). Sigue donde quedó en el próximo escaneo."
+                    }
+                }
             }
-            val toHash = listed.count { l -> known.none { it.path == l.path && it.size == l.size } }
-            var done = 0
-            val p = plan(known.map { Known(it.id, it.path, it.size, it.fingerprint) }, listed) { l ->
-                done++
-                status = "Leyendo huellas en ${s.name}: $done de $toHash"
-                runCatching { Fingerprint.of(l.size) { o, n -> fs.read(l.path, o, n) } }.getOrNull()
-            }
-            val byId = known.associateBy { it.id }
-            val updates = ArrayList<FileRow>()
-            p.seen.forEach { id -> byId[id]?.let { updates += it.copy(lastSeen = now, missing = false, keepMissing = false) } }
-            p.moved.forEach { (id, l) -> byId[id]?.let { updates += it.copy(path = l.path, size = l.size, lastSeen = now, missing = false, keepMissing = false) } }
-            // Mismo archivo, contenido distinto: conserva su fecha. Si es otra versión de la misma peli, la peli
-            // tampoco vuelve a "recién agregadas" (la fecha de la peli está en su fila de TMDb, docs/REQUISITOS.md §13).
-            p.changed.forEach { (id, l, f) -> byId[id]?.let { updates += it.copy(size = l.size, fingerprint = f, lastSeen = now, missing = false, keepMissing = false) } }
-            val missing = p.missing.mapNotNull { byId[it] }
-            if (!clean) missing.forEach { updates += it.copy(missing = true) }
-            if (updates.isNotEmpty()) dao.updateFiles(updates)
-            // Una copia de algo que ya está en otra fuente no aparece como "recién agregada".
-            val inserts = p.added.map { (l, f) ->
-                FileRow(sourceId = s.id, path = l.path, size = l.size, fingerprint = f, addedAt = dao.firstAdded(f) ?: now, lastSeen = now)
-            }
-            if (inserts.isNotEmpty()) dao.insertFiles(inserts)
-            if (clean && missing.isNotEmpty()) dao.deleteFiles(missing.map { it.id })
-            if (!clean) missing.filter { !it.keepMissing }.takeIf { it.isNotEmpty() }?.let { ask(s, it, wholeFolder = false) }
-            dao.update(s.copy(connected = true, lastScan = now, lastError = ""))
-
-            val parts = buildList {
-                if (inserts.isNotEmpty()) add("${inserts.size} nuevos")
-                if (p.moved.isNotEmpty()) add("${p.moved.size} movidos o renombrados")
-                if (p.changed.isNotEmpty()) add("${p.changed.size} reemplazados")
-                if (missing.isNotEmpty()) add(if (clean) "${missing.size} sacados del índice" else "${missing.size} faltan")
-            }
-            return "${s.name}: ${listed.size} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString(", ")})."
         }
+    }
+
+    /** Pasada completa: recién ahora se puede decir que algo falta. */
+    private suspend fun finish(s: SourceRow, clean: Boolean, d: ScanOutcome.Done): String {
+        if (d.moved.isNotEmpty()) dao.deleteFiles(d.moved.map { it.id })
+        if (clean) {
+            if (d.missing.isNotEmpty()) dao.deleteFiles(d.missing.map { it.id })
+        } else {
+            if (d.missing.isNotEmpty()) dao.updateFiles(d.missing.map { it.copy(missing = true) })
+            d.missing.filter { !it.keepMissing }.takeIf { it.isNotEmpty() }?.let { ask(s, it, wholeFolder = false) }
+        }
+        dao.update(s.copy(connected = true, lastScan = System.currentTimeMillis(), lastError = ""))
+        dao.deleteScanState(s.id)
+        val parts = buildList {
+            if (d.added > 0) add("${n(d.added)} nuevos")
+            if (d.moved.isNotEmpty()) add("${d.moved.size} movidos o renombrados")
+            if (d.changed > 0) add("${d.changed} reemplazados")
+            if (d.missing.isNotEmpty()) add(if (clean) "${d.missing.size} sacados del índice" else "${d.missing.size} faltan")
+            if (d.skipped.isNotEmpty()) add("${d.skipped.size} salteados por lentos (se reintentan): " + d.skipped.take(3).joinToString(", ") { it.substringAfterLast('/') })
+        }
+        return "${s.name}: ${n(d.videos)} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString("; ")})."
+    }
+
+    /** Pausar: frena después del archivo que está leyendo y guarda qué falta. Queda pausada hasta "Seguir". */
+    fun pause(id: Long) { synchronized(jobs) { controls[id]?.pause = true } }
+
+    /** Seguir donde quedó. */
+    fun resume(id: Long) = scope.launch {
+        pausedAsk = pausedAsk.filter { it.sourceId != id }
+        val st = dao.scanState(id) ?: return@launch
+        val s = dao.source(id) ?: return@launch
+        dao.saveScanState(st.copy(paused = false))
+        start(s, st.clean)
+    }
+
+    /** Cancelar esta pasada: lo encontrado queda; la próxima empieza de cero (sin volver a leer huellas conocidas). */
+    fun cancel(id: Long) = scope.launch {
+        pausedAsk = pausedAsk.filter { it.sourceId != id }
+        val running = synchronized(jobs) { controls[id]?.let { it.cancel = true; true } ?: false }
+        if (!running) { dao.deleteScanState(id); runs.remove(id) }
+    }
+
+    fun pauseAll() { synchronized(jobs) { controls.values.forEach { it.pause = true } } }
+    fun resumeAll() { runs.filterValues { it.paused }.keys.toList().forEach { resume(it) } }
+
+    /**
+     * Lee la huella con un límite de tiempo: un archivo que tarda (por ejemplo, uno de OneDrive que Windows tiene
+     * que bajar de internet) se saltea y se reintenta en la próxima pasada. Así nada traba el escaneo.
+     */
+    private class TimedHasher(private val fs: SourceFs, private val seconds: Long = 30) : (Listed) -> String?, Closeable {
+        private var ex: ExecutorService = Executors.newSingleThreadExecutor()
+        override fun invoke(l: Listed): String? {
+            val f = ex.submit(Callable { Fingerprint.of(l.size) { o, len -> fs.read(l.path, o, len) } })
+            return try {
+                f.get(seconds, TimeUnit.SECONDS)
+            } catch (e: TimeoutException) {
+                f.cancel(true); ex.shutdownNow(); ex = Executors.newSingleThreadExecutor(); null
+            } catch (e: Exception) {
+                null
+            }
+        }
+        override fun close() { ex.shutdownNow() }
+    }
+
+    // ---------------- TMDb, a la par del escaneo ----------------
+
+    private val kick = Channel<Unit>(Channel.CONFLATED)
+    private var identifier: Job? = null
+    private val showLock = Mutex()
+    private val titleLock = Mutex()
+    private val showIds = HashMap<String, Long?>()
+
+    /** Avisa que puede haber videos nuevos para identificar (arranca el identificador si hace falta). */
+    fun kickIdentify() {
+        synchronized(kick) {
+            if (identifier == null) identifier = scope.launch { for (k in kick) identifyPending() }
+        }
+        kick.trySend(Unit)
     }
 
     /** "Volver a buscar en TMDb": olvida lo no reconocido (nunca lo corregido a mano) y lo busca de nuevo. */
     suspend fun reidentify() = withContext(Dispatchers.IO) {
-        if (!mutex.tryLock()) return@withContext
+        dao.forgetOthers()
+        showIds.clear()
+        kickIdentify()
+    }
+
+    val tmdbBusy: Boolean get() = tmdb != null
+
+    /**
+     * Busca en TMDb lo que todavía no se identificó (docs/REQUISITOS.md §2b y §4), varios a la vez.
+     * Peli → por título y año. Capítulo → la serie (una sola búsqueda por serie). Lo demás → "Otros videos".
+     * Si TMDb no responde se corta y queda pendiente para la próxima.
+     */
+    private suspend fun identifyPending() {
+        if (!Tmdb.hasKey) { tmdbLine = "TMDb: esta compilación no tiene clave, los videos quedan sin identificar."; return }
+        val movies = AtomicInteger(); val episodes = AtomicInteger(); val others = AtomicInteger(); val done = AtomicInteger()
+        val sem = Semaphore(4)
         try {
-            dao.forgetOthers()
-            summary = identifyLocked() ?: "No había nada para buscar."
+            while (true) {
+                val fps = dao.unmatched()
+                if (fps.isEmpty()) break
+                val total = done.get() + fps.size
+                coroutineScope {
+                    fps.take(40).map { fp ->
+                        async {
+                            sem.withPermit {
+                                when (identifyOne(fp)) { "movie" -> movies.incrementAndGet(); "episode" -> episodes.incrementAndGet(); else -> others.incrementAndGet() }
+                                tmdb = "Identificando con TMDb: ${n(done.incrementAndGet())} de ${n(total)}"
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
+            if (done.get() > 0) tmdbLine = "TMDb: ${movies.get()} pelis, ${episodes.get()} capítulos y ${others.get()} otros videos identificados."
+        } catch (e: Tmdb.BadKey) {
+            tmdbLine = "TMDb no acepta la clave de esta compilación: no se identificó nada."
+        } catch (e: Exception) {
+            tmdbLine = "TMDb no responde (${friendly(e)}). Lo que falta se busca en la próxima."
         } finally {
-            status = null
-            mutex.unlock()
+            tmdb = null
         }
     }
 
-    /**
-     * Busca en TMDb lo que todavía no se identificó (docs/REQUISITOS.md §2b y §4).
-     * Peli → por título y año. Capítulo → la serie (una sola búsqueda por serie). Lo demás → "Otros videos".
-     * Si TMDb no responde se corta y queda pendiente para el próximo escaneo. Devuelve una línea para el resumen.
-     */
-    private suspend fun identifyLocked(): String? {
-        if (!Tmdb.hasKey) return "TMDb: esta compilación no tiene clave, los videos quedan sin identificar."
-        val done = dao.matchesNow().map { it.fingerprint }.toHashSet()
-        val todo = dao.filesNow().filter { it.fingerprint !in done }.groupBy { it.fingerprint }
-        if (todo.isEmpty()) return null
-        val showIds = HashMap<String, Long?>()
-        var movies = 0; var episodes = 0; var others = 0; var n = 0
-        val batch = ArrayList<MatchRow>()
-        try {
-            for ((fp, copies) in todo) {
-                n++
-                status = "Identificando con TMDb: $n de ${todo.size}"
-                val file = copies.first()
-                val now = System.currentTimeMillis()
-                val added = copies.minOf { it.addedAt }
-                val row = when (val g = NameParser.parse(file.path)) {
-                    is Guess.Movie -> findMovie(g, added)?.let { movies++; MatchRow(fp, "movie", it, triedAt = now) }
-                    is Guess.Episode -> {
-                        val key = NameParser.normalize(g.show) + "|" + (g.year ?: "")
-                        val id = if (key in showIds) showIds[key] else findShow(g, added).also { showIds[key] = it }
-                        id?.let {
-                            touchShow(it, added)
-                            episodes++; MatchRow(fp, "episode", it, g.season, g.episode, triedAt = now)
-                        }
-                    }
-                    Guess.Personal -> null
-                } ?: MatchRow(fp, "other", triedAt = now).also { others++ }
-                batch += row
-                if (batch.size >= 20) { dao.putMatches(batch); batch.clear() }
+    /** Identifica una huella y lo guarda. Devuelve el tipo ("movie", "episode" u "other"). */
+    private suspend fun identifyOne(fp: String): String {
+        val copies = dao.filesWith(fp)
+        val file = copies.firstOrNull() ?: return "other"
+        val now = System.currentTimeMillis()
+        val added = copies.minOf { it.addedAt }
+        val row = when (val g = NameParser.parse(file.path)) {
+            is Guess.Movie -> findMovie(g, added)?.let { MatchRow(fp, "movie", it, triedAt = now) }
+            is Guess.Episode -> {
+                val key = NameParser.normalize(g.show) + "|" + (g.year ?: "")
+                val id = showLock.withLock { if (key in showIds) showIds[key] else findShow(g, added).also { showIds[key] = it } }
+                id?.let { touchTitle("t$it", added); MatchRow(fp, "episode", it, g.season, g.episode, triedAt = now) }
             }
-        } catch (e: Tmdb.BadKey) {
-            return "TMDb no acepta la clave de esta compilación: no se identificó nada."
-        } catch (e: Exception) {
-            return "TMDb no responde (${friendly(e)}). Lo que falta se busca en el próximo escaneo."
-        } finally {
-            if (batch.isNotEmpty()) dao.putMatches(batch)
-        }
-        return "TMDb: $movies pelis, $episodes capítulos y $others otros videos identificados."
+            Guess.Personal -> null
+        } ?: MatchRow(fp, "other", triedAt = now)
+        dao.putMatches(listOf(row))
+        return row.kind
     }
 
     private suspend fun findMovie(g: Guess.Movie, added: Long): Long? {
@@ -247,11 +416,11 @@ object Library {
     }
 
     /** Guarda los datos de la peli o serie (una vez). La fecha de agregada queda en la más vieja de sus versiones. */
-    private suspend fun saveTitle(key: String, type: String, id: Long, added: Long) {
+    private suspend fun saveTitle(key: String, type: String, id: Long, added: Long) = titleLock.withLock {
         val old = dao.title(key)
         if (old != null) {
             if (added < old.addedAt) dao.putTitle(old.copy(addedAt = added))
-            return
+            return@withLock
         }
         val d = if (type == "movie") Tmdb.movie(id) else Tmdb.tv(id)
         dao.putTitle(
@@ -263,8 +432,8 @@ object Library {
         )
     }
 
-    private suspend fun touchShow(id: Long, added: Long) {
-        val old = dao.title("t$id") ?: return
+    private suspend fun touchTitle(key: String, added: Long) = titleLock.withLock {
+        val old = dao.title(key) ?: return@withLock
         if (added < old.addedAt) dao.putTitle(old.copy(addedAt = added))
     }
 
@@ -298,6 +467,11 @@ object Library {
     suspend fun addSource(s: SourceRow): Long = withContext(Dispatchers.IO) { dao.insert(s) }
     suspend fun updateSource(s: SourceRow) = withContext(Dispatchers.IO) { dao.update(s) }
     suspend fun removeSource(s: SourceRow) = withContext(Dispatchers.IO) {
+        synchronized(jobs) { controls[s.id]?.cancel = true }
+        synchronized(jobs) { jobs[s.id] }?.join()
+        dao.deleteScanState(s.id)
+        runs.remove(s.id); lines.remove(s.id)
+        pausedAsk = pausedAsk.filter { it.sourceId != s.id }
         asks.removeAll { it.sourceId == s.id }
         dao.deleteFilesOf(s.id)
         dao.deleteSource(s.id)

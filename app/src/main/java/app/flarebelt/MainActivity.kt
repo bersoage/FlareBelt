@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
                     DetailDialog()
+                    if (!update.showDialog) app.flarebelt.ui.PausedDialog()
                     if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
                     CrashDialog()
                 }

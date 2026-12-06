@@ -25,30 +25,66 @@ object Updater {
 
     val installed: Int get() = BuildConfig.BETA
 
-    /** La última beta publicada, o null si no se pudo consultar. */
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
-        runCatching {
-            val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 10_000
-                c.readTimeout = 10_000
-                c.setRequestProperty("Accept", "application/vnd.github+json")
-                c.setRequestProperty("User-Agent", "FlareBelt")
-                if (c.responseCode != 200) return@runCatching null
-                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val beta = o.optString("tag_name").removePrefix("beta-").toIntOrNull() ?: return@runCatching null
-                val assets = o.optJSONArray("assets")
-                var url = ""
-                if (assets != null) for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    if (a.optString("name") == "FlareBelt-beta-$beta.apk") url = a.optString("browser_download_url")
-                }
-                if (url.isEmpty()) url = "https://github.com/$REPO/releases/download/beta-$beta/FlareBelt-beta-$beta.apk"
-                Release(beta, o.optString("body").trim(), url)
-            } finally {
-                c.disconnect()
+    /**
+     * La última beta publicada. Primero la API de GitHub (trae la lista de cambios); si falla (por ejemplo 403 por el
+     * límite de 60 consultas por hora por IP, que con CGNAT se gasta entre muchos clientes), plan B: la página
+     * github.com/…/releases/latest, que redirige a la última beta y no tiene ese límite. Si fallan las dos, el error
+     * dice la causa real.
+     */
+    suspend fun latest(): Result<Release> = withContext(Dispatchers.IO) {
+        val api = runCatching { fromApi() }
+        if (api.isSuccess) return@withContext api
+        val web = runCatching { fromWeb() }
+        if (web.isSuccess) return@withContext web
+        Result.failure(java.io.IOException(
+            "GitHub: " + (api.exceptionOrNull()?.message ?: "?") + " / página: " + (web.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: "?"),
+        ))
+    }
+
+    private fun apkUrl(beta: Int) = "https://github.com/$REPO/releases/download/beta-$beta/FlareBelt-beta-$beta.apk"
+
+    private fun fromApi(): Release {
+        val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 10_000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "FlareBelt")
+            val code = c.responseCode
+            if (code != 200) {
+                val limit = c.getHeaderField("X-RateLimit-Remaining") == "0"
+                throw java.io.IOException("contestó $code" + if (limit) " (límite de consultas)" else "")
             }
-        }.getOrNull()
+            val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val beta = o.optString("tag_name").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException("etiqueta rara: ${o.optString("tag_name")}")
+            val assets = o.optJSONArray("assets")
+            var url = ""
+            if (assets != null) for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.optString("name") == "FlareBelt-beta-$beta.apk") url = a.optString("browser_download_url")
+            }
+            return Release(beta, o.optString("body").trim(), url.ifEmpty { apkUrl(beta) })
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** github.com/…/releases/latest redirige a …/releases/tag/beta-N: de ahí sale el número. */
+    private fun fromWeb(): Release {
+        val c = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.requestMethod = "HEAD"
+            c.connectTimeout = 10_000
+            c.readTimeout = 10_000
+            c.setRequestProperty("User-Agent", "FlareBelt")
+            val code = c.responseCode
+            val loc = c.getHeaderField("Location") ?: throw java.io.IOException("contestó $code sin redirección")
+            val beta = loc.substringAfterLast("/").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException("redirección rara")
+            return Release(beta, "", apkUrl(beta))
+        } finally {
+            c.disconnect()
+        }
     }
 
     private fun dir(ctx: Context) = File(ctx.cacheDir, "updates").apply { mkdirs() }

@@ -43,7 +43,7 @@ class UpdateState {
         val now = System.currentTimeMillis()
         if (now - lastCheck < 15 * 60_000) return
         lastCheck = now
-        val r = Updater.latest() ?: return
+        val r = Updater.latest().getOrNull() ?: return
         latest = r
         if (r.beta > Updater.installed) showDialog = true
     }
@@ -51,10 +51,11 @@ class UpdateState {
     /** Botón "Buscar actualizaciones". */
     suspend fun checkNow() {
         checking = true; message = "Buscando…"
-        val r = Updater.latest()
+        val res = Updater.latest()
         checking = false
+        val r = res.getOrNull()
         when {
-            r == null -> message = "No pude consultar GitHub. Fijate la conexión."
+            r == null -> message = "No pude consultar GitHub (${res.exceptionOrNull()?.message}). Fijate la conexión."
             Updater.installed == 0 -> { latest = r; message = "Versión de desarrollo. La última publicada es la beta ${r.beta}."; showDialog = true }
             r.beta > Updater.installed -> { latest = r; message = "Hay una beta nueva: ${r.beta}."; showDialog = true }
             else -> message = "Estás al día (beta ${Updater.installed})."
@@ -99,7 +100,7 @@ fun UpdateDialog(state: UpdateState) {
                     color = Fb.Texto2,
                 )
                 Text(
-                    r.notes.ifBlank { "Sin detalle de cambios." },
+                    r.notes.ifBlank { "La lista de cambios está en github.com/bersoage/FlareBelt/releases." },
                     modifier = Modifier.padding(top = 8.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
                 )
                 if (state.downloading) {

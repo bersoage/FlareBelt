@@ -92,9 +92,28 @@ interface LibDao {
 
     @Query("SELECT * FROM files")
     suspend fun filesNow(): List<FileRow>
+
+    @Query("SELECT * FROM scan_state")
+    suspend fun scanStates(): List<ScanStateRow>
+
+    @Query("SELECT * FROM scan_state WHERE sourceId = :id")
+    suspend fun scanState(id: Long): ScanStateRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveScanState(s: ScanStateRow)
+
+    @Query("DELETE FROM scan_state WHERE sourceId = :id")
+    suspend fun deleteScanState(id: Long)
+
+    /** Huellas sin identificar todavía (para TMDb). */
+    @Query("SELECT DISTINCT fingerprint FROM files WHERE fingerprint NOT IN (SELECT fingerprint FROM matches)")
+    suspend fun unmatched(): List<String>
+
+    @Query("SELECT * FROM files WHERE fingerprint = :fp")
+    suspend fun filesWith(fp: String): List<FileRow>
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class], version = 3, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class], version = 4, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -135,9 +154,19 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 12: escaneo pausable (se guarda qué carpetas faltan). */
+        private val V3_V4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `scan_state` (`sourceId` INTEGER NOT NULL, `passStart` INTEGER NOT NULL, " +
+                        "`queue` TEXT NOT NULL, `dirsDone` INTEGER NOT NULL, `videos` INTEGER NOT NULL, `paused` INTEGER NOT NULL, " +
+                        "`clean` INTEGER NOT NULL, `skipped` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`sourceId`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4).build().also { db = it }
         }
     }
 }

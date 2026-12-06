@@ -12,14 +12,12 @@ class LocalFs(private val root: File) : SourceFs {
 
     override fun rootExists() = root.isDirectory
 
-    override fun walk(): List<Listed> {
-        if (!root.isDirectory) throw IOException("No está la carpeta ${root.path}")
-        val base = root.absoluteFile.toPath()
-        return root.walkTopDown()
-            .onEnter { it == root || !it.name.startsWith(".") }
-            .filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }
-            .map { Listed(base.relativize(it.absoluteFile.toPath()).toString().replace(File.separatorChar, '/'), it.length()) }
-            .toList()
+    override fun list(dir: String): Pair<List<String>, List<Listed>> {
+        val d = if (dir.isEmpty()) root else File(root, dir)
+        val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
+        val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") }.map { joinPath(dir, it.name) }.sortedWith(collator)
+        val files = all.filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }.map { Listed(joinPath(dir, it.name), it.length()) }
+        return dirs to files
     }
 
     override fun read(path: String, offset: Long, len: Int): ByteArray =
