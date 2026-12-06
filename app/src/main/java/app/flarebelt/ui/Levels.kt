@@ -638,12 +638,12 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
         "${v.fileName}\n\nEl archivo queda en el disco y no se vuelve a agregar al escanear.",
         "Sí", "No",
         title = "¿Seguro que querés quitarla de la biblioteca?",
-        note = "Para volver a mostrarla: Ajustes → Excluidos.",
+        note = "Para volver a mostrarla: Index → Excluidos.",
         onYes = {
             quit = false
             scope.launch {
                 app.flarebelt.scan.Remover.exclude(listOf(v.fingerprint), v.fileName)
-                Aviso.show("Quitada · Volvé a mostrarla en Ajustes → Excluidos")
+                Aviso.show("Quitada · Volvé a mostrarla en Index → Excluidos")
                 if (last) Nav.back()
             }
         },

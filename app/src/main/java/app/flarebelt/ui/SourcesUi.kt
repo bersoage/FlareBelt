@@ -90,7 +90,7 @@ private sealed interface Dlg {
 private val fecha = SimpleDateFormat("dd/MM HH:mm", Locale("es"))
 private val btnRound = RoundedCornerShape(50)
 
-/** Ajustes → Fuentes de video: memoria de la tele y USB, y PCs en red con sus carpetas. */
+/** Index → Fuentes de video: memoria de la tele y USB, y PCs en red con sus carpetas. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, Int>) {

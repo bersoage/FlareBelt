@@ -194,7 +194,7 @@ fun OtherRow(o: OtherVideo) {
     }
 }
 
-/** Ajustes → Identificación con TMDb. */
+/** Index → Identificación con TMDb. */
 /** Simkl (beta 24): conectar con un código, estado de la sincronización y desconectar. */
 @Composable
 fun SimklCard() {
@@ -300,7 +300,7 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
     }
 }
 
-/** Ajustes → Análisis técnico (video, audio y subtítulos de cada archivo). */
+/** Index → Análisis técnico (video, audio y subtítulos de cada archivo). */
 @Composable
 fun TechCard() {
     val scope = rememberCoroutineScope()
@@ -333,7 +333,7 @@ fun TechCard() {
     }
 }
 
-/** Ajustes → Indexación: automática o manual, y cada fuente con Pausar / Seguir / Cancelar (docs/REQUISITOS.md §2). */
+/** Index → Indexación: automática o manual, y cada fuente con Pausar / Seguir / Cancelar (docs/REQUISITOS.md §2). */
 @Composable
 fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
     val scope = rememberCoroutineScope()

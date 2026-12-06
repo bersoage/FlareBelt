@@ -190,7 +190,7 @@ data class SeasonFetchRow(
 
 /**
  * "Quitar de la biblioteca" (beta 23): el archivo queda en el disco pero FlareBelt no lo muestra, ni aunque
- * se vuelva a escanear. Se deshace en Ajustes → Excluidos. [name] es el nombre del archivo, para esa lista.
+ * se vuelva a escanear. Se deshace en Index → Excluidos. [name] es el nombre del archivo, para esa lista.
  */
 @Entity(tableName = "excluded")
 data class ExcludedRow(

@@ -62,7 +62,7 @@ data class MissingAsk(
     val wholeFolder: Boolean,
 )
 
-/** Cómo va el escaneo de una fuente (Ajustes → Indexación). */
+/** Cómo va el escaneo de una fuente (Index → Indexación). */
 data class SourceRun(val name: String, val detail: String, val running: Boolean, val paused: Boolean)
 
 /**
@@ -96,7 +96,7 @@ object Library {
     /** Indexaciones pausadas al abrir la app: se pregunta si seguir (cartel). */
     var pausedAsk by mutableStateOf<List<ScanStateRow>>(emptyList())
 
-    /** Reindexación automática (al abrir la app) o manual (solo con "Escanear ahora"). Ajustes → Indexación. */
+    /** Reindexación automática (al abrir la app) o manual (solo con "Escanear ahora"). Index → Indexación. */
     var auto by mutableStateOf(true)
         private set
 

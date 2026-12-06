@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
@@ -79,6 +80,7 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
     PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, "Los próximos capítulos de las series con «Próximamente» prendido: hoy, esta semana y más adelante."),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
+    INDEX("Index", Icons.Outlined.Storage, ""),
     AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
 }
 
@@ -141,16 +143,19 @@ data class LibView(
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
 fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
     when (section) {
+        // Todo lo del índice, aparte de Ajustes (beta 28).
+        Section.INDEX -> {
+            item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
+            item { IndexCard(lib.sources) }
+            item { TmdbCard(lib.lib) }
+            item { TechCard() }
+            item { ExcludedCard(lib.excluded) }
+        }
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { PlayerCard() }
             item { SimklCard() }
-            item { TechCard() }
-            item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
-            item { IndexCard(lib.sources) }
-            item { TmdbCard(lib.lib) }
-            item { ExcludedCard(lib.excluded) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -171,7 +176,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     Column {
                         Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                         Text(
-                            if (lib.sources.isEmpty()) "Para empezar, agregá tus carpetas de videos en Ajustes → Fuentes de video."
+                            if (lib.sources.isEmpty()) "Para empezar, agregá tus carpetas de videos en Index → Fuentes de video."
                             else "${l.movies.size} pelis, ${l.shows.size} series (${l.episodeCount} capítulos) y ${l.others.size} otros videos " +
                                 "en ${lib.sources.size} fuentes.",
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
@@ -207,7 +212,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                         Text(if (lib.sources.isEmpty()) "Sin fuentes todavía" else "No hay nada acá todavía", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                         Text(
                             when {
-                                lib.sources.isEmpty() -> "Agregá tus carpetas en Ajustes → Fuentes de video."
+                                lib.sources.isEmpty() -> "Agregá tus carpetas en Index → Fuentes de video."
                                 l.pending > 0 -> "Hay ${l.pending} videos esperando que los busque en TMDb."
                                 else -> "Lo que TMDb no reconoce aparece en «Otros videos»."
                             },

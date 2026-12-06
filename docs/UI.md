@@ -24,7 +24,8 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 ![TV Inicio](../design/mockups/tv-inicio.png)
 
-- Menú lateral: Inicio, Pelis, Series, Empezadas, Buscar, Ajustes. A sumar: **Próximamente**.
+- Menú lateral: Inicio, Pelis, Series, Otros videos, Empezadas, Próximamente, Buscar, **Index**, Ajustes.
+- **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos. **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor, Simkl y Acerca de.
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
@@ -55,7 +56,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 - Filtros en chips (Todas, No vistas, Empezadas) y selector de orden.
 - Grilla de 3 columnas con insignia, barra de progreso en las empezadas y fecha de estreno.
-- Barra inferior: Inicio, Pelis, Series, Ajustes.
+- Barra inferior: Inicio, Pelis, Series, Otros, Index, Ajustes.
 
 ## Navegación con el control
 
@@ -120,7 +121,7 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 
 ## Indexación (beta 12)
 
-- Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").
+- Index → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").
 - Cada fuente con su avance y **Pausar / Seguir / Cancelar**; arriba "Pausar todo" / "Seguir todo".
 - Una pausa queda pausada hasta "Seguir". Al abrir con una pausada aparece el cartel **"Hay una indexación pausada" → Seguir / Más tarde**. Si se cortó sin pausar, sigue sola.
 
