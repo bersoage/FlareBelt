@@ -75,18 +75,27 @@ sealed interface Level {
     data class MovieL(val key: String) : Level
     data class ShowL(val key: String) : Level
     data class OtherL(val fingerprint: String) : Level
+    /** Nivel 3: un capítulo de la serie [showKey]. */
+    data class EpisodeL(val showKey: String, val season: Int, val number: Int) : Level
     /** Buscar en TMDb para [fps]. [query]/[year] arrancan con lo que dice el nombre del archivo. */
     data class SearchL(val fps: List<String>, val movie: Boolean, val query: String, val year: Int?, val from: String, val labels: List<String> = emptyList()) : Level
 }
 
 object Nav {
     val stack = mutableStateListOf<Level>()
-    /** Clave de la carátula o el video que se abrió desde el nivel 1, para volver a dejarle el foco. */
+    /** Desde qué se abrió cada nivel (carátula, capítulo…), para devolverle el foco al volver. */
+    private val froms = ArrayList<String?>()
+    /** Lo que tiene que recibir el foco al volver un nivel (null = lo primero de la pantalla). */
     var returnKey by mutableStateOf<String?>(null)
     val returnFocus = FocusRequester()
+    /** Se acaba de volver (Volver), no de abrir: el foco va a [returnKey]. */
+    var cameBack by mutableStateOf(false); private set
 
     fun open(l: Level, fromKey: String? = null) {
-        if (stack.isEmpty() && fromKey != null) returnKey = fromKey
+        froms += fromKey
+        // En el nivel 1 se guarda ya, así la carátula elegida sigue marcada.
+        if (stack.isEmpty()) returnKey = fromKey
+        cameBack = false
         stack += l
     }
 
@@ -94,10 +103,13 @@ object Nav {
     fun back(): Boolean {
         if (stack.isEmpty()) return false
         stack.removeAt(stack.lastIndex)
+        returnKey = froms.removeLastOrNull()
+        cameBack = true
         return true
     }
 
-    fun clear() { stack.clear(); returnKey = null }
+    /** Tocar una sección del menú: siempre al nivel 1 (aunque sea la misma sección). */
+    fun clear() { stack.clear(); froms.clear(); returnKey = null; cameBack = false }
 
     /** La carátula que se abrió lleva este modificador (para volver a ella con Volver). */
     fun mark(key: String): Modifier = if (key == returnKey) Modifier.focusRequester(returnFocus) else Modifier
@@ -108,7 +120,17 @@ object Nav {
 fun LevelScreen(lib: Lib, compact: Boolean) {
     val top = Nav.stack.lastOrNull() ?: return
     val first = remember(top) { FocusRequester() }
-    LaunchedEffect(top) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    // Al abrir: lo primero (Reproducir). Al volver de un nivel de abajo: lo que se había elegido.
+    LaunchedEffect(top) {
+        withFrameNanos { }; withFrameNanos { }
+        if (!(Nav.cameBack && Nav.returnKey != null && runCatching { Nav.returnFocus.requestFocus() }.isSuccess)) runCatching { first.requestFocus() }
+    }
+    // Al volver del reproductor, el foco va al botón de reproducir (si no, Android lo tira al menú).
+    LaunchedEffect(Player.returned) {
+        if (Player.returned == 0) return@LaunchedEffect
+        withFrameNanos { }; withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -123,6 +145,9 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
                 ?: lib.movies.firstOrNull { m -> m.versions.any { it.fingerprint == top.fingerprint } }?.let { MovieScreen(it, first, compact) }
                 ?: lib.shows.firstOrNull { s -> top.fingerprint in s.fingerprints }?.let { ShowScreen(it, first, compact) }
                 ?: Gone(first)
+            is Level.EpisodeL -> lib.shows.firstOrNull { it.key == top.showKey }?.let { s ->
+                s.episodes.firstOrNull { it.season == top.season && it.number == top.number }?.let { EpisodeScreen(s, it, first, compact) }
+            } ?: Gone(first)
             is Level.SearchL -> SearchScreen(top, first)
         }
     }
@@ -243,15 +268,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             ),
             m.overview, compact,
         ) {
-            // Reproducir usa la mejor versión disponible (docs/REQUISITOS.md §13).
-            val best = m.versions.firstOrNull { it.available } ?: m.versions.first()
-            val w = m.watch
-            if (w?.started == true) {
-                Pill("Retomar desde ${clock(w.position)}", Modifier.focusRequester(first), strong = true) { scope.launch { Player.play(best, m.key, m.title) } }
-                Pill("Desde el principio") { scope.launch { Player.play(best, m.key, m.title, fromStart = true) } }
-            } else {
-                Pill("Reproducir", Modifier.focusRequester(first), strong = true) { scope.launch { Player.play(best, m.key, m.title) } }
-            }
+            PlayButtons(bestOf(m.versions), m.watch, m.key, m.title, first, scope)
             Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
             Pill("Buscar en TMDb") {
                 val g = guessOf(m.versions.first().path) as? Guess.Movie
@@ -260,15 +277,13 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
-        Text(if (m.versions.size == 1) "Versión" else "Versiones (${m.versions.size}), la mejor primero · OK sobre una para reproducirla", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-        m.versions.forEach { v -> VersionCard(v) { scope.launch { Player.play(v, m.key, m.title) } } }
+        Versions(m.versions, m.key, m.title, scope)
     }
 }
 
 @Composable
 private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
-    var fix by remember { mutableStateOf<Pair<Episode, Version>?>(null) }
     Screen(s.backdrop) {
         Head(
             s.poster, s.title,
@@ -284,8 +299,10 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             val next = s.episodes.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 } ?: s.episodes.firstOrNull { !it.watched }
             if (next != null) {
                 val label = "T${next.season} E${next.number}"
-                Pill(if (next.started) "Retomar $label desde ${clock(next.watch!!.position)}" else "Reproducir $label", Modifier.focusRequester(first), strong = true) {
-                    scope.launch { Player.play(next.versions.first(), next.key, "${s.title} · $label") }
+                val v = bestOf(next.versions)
+                val q = qualityLabel(v)?.let { " · $it" } ?: ""
+                Pill(if (next.started) "Retomar $label$q desde ${clock(next.watch!!.position)}" else "Reproducir $label$q", Modifier.focusRequester(first), strong = true) {
+                    scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
                 }
             }
             Pill("Buscar en TMDb", if (next == null) Modifier.focusRequester(first) else Modifier, strong = next == null) {
@@ -296,29 +313,94 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         }
         s.episodes.groupBy { it.season }.toSortedMap().forEach { (season, eps) ->
             Text("Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
-            eps.forEach { e ->
-                e.versions.forEach { v ->
-                    val label = "T${e.season} E${e.number}"
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            VersionCard(v, listOfNotNull("Capítulo ${e.number}", watchBadge(e.watch)).joinToString(" · ")) {
-                                scope.launch { Player.play(v, e.key, "${s.title} · $label") }
-                            }
-                        }
-                        Pill(if (e.watched) "No vista" else "Vista") { scope.launch { Player.mark(e.key, !e.watched) } }
-                        Pill("Corregir") { fix = e to v }
-                    }
-                }
-            }
+            eps.forEach { e -> EpisodeRow(e) }
         }
-        Text("OK sobre un capítulo: reproducir (retoma donde quedó).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
-    fix?.let { (e, v) -> EpisodeFix(e, v) { fix = null } }
+}
+
+/** Un capítulo en la lista de la serie (nivel 2): abre el nivel 3. */
+@Composable
+private fun EpisodeRow(e: Episode) {
+    val qs = e.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
+    Row(
+        Nav.mark(e.key).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
+            .background(Fb.Superficie).clickable { Nav.open(Level.EpisodeL(e.key.substringBefore(':'), e.season, e.number), e.key) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Capítulo ${e.number}", color = if (e.versions.any { it.available }) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (qs.isNotEmpty()) Text(qs.joinToString(" · ") + if (e.versions.size > 1) " (${e.versions.size} versiones)" else "", color = Fb.Texto2)
+        watchBadge(e.watch)?.let { Text(it, color = if (e.watched) Fb.AcentoSuave else Fb.Empezada) }
+    }
+}
+
+/** Nivel 3: un capítulo, con reproducir, sus versiones y corregir. */
+@Composable
+private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: Boolean) {
+    val scope = rememberCoroutineScope()
+    var fix by remember { mutableStateOf(false) }
+    val label = "T${e.season} E${e.number}"
+    Screen(s.backdrop) {
+        Head(
+            s.poster, "$label · Capítulo ${e.number}",
+            listOfNotNull(s.title, "Temporada ${e.season}"),
+            "", compact,
+        ) {
+            PlayButtons(bestOf(e.versions), e.watch, e.key, "${s.title} · $label", first, scope)
+            Pill(if (e.watched) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(e.key, !e.watched) } }
+            Pill("Corregir temporada y capítulo") { fix = true }
+        }
+        watchLine(e.watch)?.let { Text(it, color = Fb.AcentoSuave) }
+        Versions(e.versions, e.key, "${s.title} · $label", scope)
+    }
+    if (fix) EpisodeFix(e, e.versions.map { it.fingerprint }) {
+        fix = false
+        // Cambió de número: el capítulo ya no está acá; se vuelve a la serie.
+        Nav.back()
+    }
+}
+
+/** La versión que usa "Reproducir": la mejor disponible (docs/REQUISITOS.md §13). */
+private fun bestOf(vs: List<Version>) = vs.firstOrNull { it.available } ?: vs.first()
+
+/** Calidad para mostrar en el botón y mandar al reproductor ("4K", "1080p"). */
+private fun qualityLabel(v: Version) = v.quality.ifEmpty { null }
+
+/**
+ * Reproducir / Retomar desde… con la versión que usa. Es UN solo botón que cambia el texto: si se reemplazara por otro,
+ * el foco se escaparía al menú al volver del reproductor.
+ */
+@Composable
+private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String, first: FocusRequester, scope: kotlinx.coroutines.CoroutineScope) {
+    val q = qualityLabel(best)
+    val started = w?.started == true
+    val playTitle = listOfNotNull(title, q).joinToString(" · ")
+    Pill(
+        listOfNotNull(if (started) "Retomar" else "Reproducir", q).joinToString(" ") + if (started) " desde ${clock(w!!.position)}" else "",
+        Modifier.focusRequester(first), strong = true,
+    ) { scope.launch { Player.play(best, key, playTitle) } }
+    if (started) Pill("Desde el principio") { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }
+}
+
+/** Las versiones: OK sobre una la reproduce. Se marca cuál usa "Reproducir". */
+@Composable
+private fun Versions(vs: List<Version>, key: String, title: String, scope: kotlinx.coroutines.CoroutineScope) {
+    val best = bestOf(vs)
+    Text(
+        if (vs.size == 1) "Versión" else "Versiones (${vs.size}), la mejor primero · OK sobre una para reproducirla",
+        style = MaterialTheme.typography.titleLarge, color = Fb.Texto,
+    )
+    vs.forEach { v ->
+        VersionCard(v, if (vs.size > 1 && v == best) "▶ La que usa Reproducir" else null) {
+            scope.launch { Player.play(v, key, listOfNotNull(title, qualityLabel(v)).joinToString(" · ")) }
+        }
+    }
 }
 
 /** Corregir temporada y capítulo de un archivo. */
 @Composable
-private fun EpisodeFix(e: Episode, v: Version, close: () -> Unit) {
+private fun EpisodeFix(e: Episode, fps: List<String>, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var season by remember { mutableStateOf(e.season.toString()) }
     var number by remember { mutableStateOf(e.number.toString()) }
@@ -330,7 +412,7 @@ private fun EpisodeFix(e: Episode, v: Version, close: () -> Unit) {
         title = { Text("Corregir capítulo") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                Text(if (fps.size > 1) "Se corrigen sus ${fps.size} versiones." else "", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
                 ValueRow("Temporada", season, f) { edit = Input("Temporada", season, KeyboardType.Number, false) { season = it } }
                 ValueRow("Capítulo", number) { edit = Input("Capítulo", number, KeyboardType.Number, false) { number = it } }
             }
@@ -338,7 +420,7 @@ private fun EpisodeFix(e: Episode, v: Version, close: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 val sn = season.toIntOrNull(); val ep = number.toIntOrNull()
-                if (sn != null && ep != null) scope.launch { Library.setEpisode(v.fingerprint, sn, ep); close() }
+                if (sn != null && ep != null) scope.launch { fps.forEach { Library.setEpisode(it, sn, ep) }; close() }
             }, modifier = Modifier.focusRing()) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cancelar") } },
@@ -362,7 +444,8 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
             color = Fb.Texto2,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Pill("Buscar en TMDb", Modifier.focusRequester(first), strong = true) {
+            PlayButtons(v, o.watch, otherKey(v.fingerprint), cleanTitle(v.fileName), first, scope)
+            Pill("Buscar en TMDb") {
                 val g = guessOf(v.path)
                 Nav.open(
                     when (g) {

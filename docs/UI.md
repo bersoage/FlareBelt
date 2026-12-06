@@ -77,6 +77,15 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - Nivel 3: "Buscar en TMDb" (título y año editables, Peli/Serie, resultados con póster). Peli con varias versiones: "¿Todas o solo una?". "No es peli ni serie" → Otros videos.
 - Corrección manual por huella (`matches.manual`): ningún escaneo la pisa; "Volver a lo automático" la borra.
 
+## Navegación (beta 17)
+
+- **Serie → capítulo es un nivel más:** nivel 2 la serie (temporadas y un renglón por capítulo con calidad y Vista/Empezado), nivel 3 el capítulo (Reproducir/Retomar, Desde el principio, Marcar visto, versiones y Corregir temporada y capítulo).
+- **Volver** sube un nivel y deja el foco en lo que se había elegido, en cualquier nivel (carátula, capítulo).
+- **Tocar una sección del menú** lleva siempre a su nivel 1, aunque sea la misma sección en la que estabas.
+- **Al volver del reproductor** el foco queda en el botón de reproducir de la ficha.
+- **Los botones que cambian de estado** (Reproducir → Retomar, órdenes, filtros, opciones) son siempre el mismo botón y solo cambian texto o color: si se reemplazaran por otro, el foco se escaparía al menú.
+- **Qué versión se reproduce:** el botón lo dice ("Reproducir 4K"), en la lista se marca "▶ La que usa Reproducir" y el reproductor recibe el título con la calidad. Lo visto y la posición son de la peli o el capítulo: valen para todas sus versiones.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").

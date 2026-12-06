@@ -250,7 +250,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
-                        .clickable { if (section != s) { section = s; Nav.clear() } }
+                        .clickable { section = s; Nav.clear() }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -332,7 +332,7 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                 phoneSections.forEach { s ->
                     NavigationBarItem(
                         selected = s == section,
-                        onClick = { if (section != s) { section = s; Nav.clear() } },
+                        onClick = { section = s; Nav.clear() },
                         icon = { Icon(s.icon, null) },
                         label = { Text(s.label) },
                         colors = NavigationBarItemDefaults.colors(

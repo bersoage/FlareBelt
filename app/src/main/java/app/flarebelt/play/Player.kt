@@ -42,6 +42,9 @@ object Player {
 
     private var pending: String? = null
 
+    /** Cuántas veces se volvió del reproductor: la ficha lo mira para devolver el foco al botón. */
+    var returned by mutableStateOf(0); private set
+
     private val server = StreamServer { id ->
         runBlocking {
             val f = Library.dao.file(id) ?: return@runBlocking null
@@ -96,6 +99,7 @@ object Player {
     fun onResult(data: Intent?) {
         val key = pending ?: return
         pending = null
+        returned++
         val endBy = data?.getStringExtra("end_by")
         val position = data?.takeIf { it.hasExtra("position") }?.getIntExtra("position", 0)?.toLong()
         val duration = data?.takeIf { it.hasExtra("duration") }?.getIntExtra("duration", 0)?.toLong()
