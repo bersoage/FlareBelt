@@ -179,10 +179,12 @@ private fun rememberLib(): LibView {
     val titles by titlesFlow.collectAsState(initial = emptyList())
     val watchFlow = remember { Library.dao.watches() }
     val watches by watchFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches) {
+    val techFlow = remember { Library.dao.techs() }
+    val techs by techFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches, techs) {
         value = withContext(Dispatchers.Default) {
             val bases = sourceBases(ctx, sources, pcs)
-            LibView(sources, buildLib(sources, files, matches, titles, watches) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
+            LibView(sources, buildLib(sources, files, matches, titles, watches, techs) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view

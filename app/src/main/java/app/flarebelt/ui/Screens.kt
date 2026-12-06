@@ -58,6 +58,8 @@ import app.flarebelt.scan.MovieSort
 import app.flarebelt.scan.ShowSort
 import app.flarebelt.scan.WatchFilter
 import app.flarebelt.scan.is4K
+import app.flarebelt.scan.isDV
+import app.flarebelt.scan.spanishAudio
 import app.flarebelt.scan.sortMovies
 import app.flarebelt.scan.sortShows
 import androidx.compose.material3.OutlinedButton
@@ -140,6 +142,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { PlayerCard() }
+            item { TechCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }
@@ -170,6 +173,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                         )
                         Library.status?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 6.dp)) }
                         Library.tmdb?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 4.dp)) }
+                        Library.analyzing?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 4.dp)) }
                     }
                 }
             }
@@ -208,15 +212,24 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
             } else {
                 val cols = if (compact) 3 else 6
-                val shown = if (series) sortShows(l.shows, ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K, ViewPrefs.showFilter)
-                else sortMovies(l.movies, ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter)
+                val shown = if (series) sortShows(
+                    l.shows.filter { (!ViewPrefs.showDV || it.isDV) && (!ViewPrefs.showEsp || it.spanishAudio) },
+                    ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K, ViewPrefs.showFilter,
+                )
+                else sortMovies(
+                    l.movies.filter { (!ViewPrefs.movieDV || it.isDV) && (!ViewPrefs.movieEsp || it.spanishAudio) },
+                    ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter,
+                )
                 item(key = "orden") { SortBar(series, first) }
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
                     val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
+                    val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
+                    val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
                     Text(
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
-                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else ""),
+                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else "") +
+                            (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else ""),
                         color = Fb.Texto2,
                     )
                 }
@@ -311,6 +324,10 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         WatchFilter.entries.forEach { o -> SortButton(o.label, o == f, Modifier) { ViewPrefs.pickFilter(series, o) } }
         val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
         SortButton(if (only) "Solo 4K  ✓" else "Solo 4K", only, Modifier) { ViewPrefs.toggle4K(series) }
+        val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
+        SortButton(if (dv) "Dolby Vision  ✓" else "Dolby Vision", dv, Modifier) { ViewPrefs.toggleDV(series) }
+        val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
+        SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
     }
 }
 

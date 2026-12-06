@@ -18,6 +18,10 @@ private val names = Collator.getInstance(Locale("es")).apply { strength = Collat
 
 val Movie.is4K get() = versions.any { it.quality == "4K" }
 val Show.is4K get() = episodes.any { e -> e.versions.any { it.quality == "4K" } }
+val Movie.isDV get() = versions.any { (it.tech?.video?.dvProfile ?: 0) > 0 }
+val Show.isDV get() = episodes.any { e -> e.versions.any { (it.tech?.video?.dvProfile ?: 0) > 0 } }
+val Movie.spanishAudio get() = versions.any { it.tech?.hasSpanishAudio() == true }
+val Show.spanishAudio get() = episodes.any { e -> e.versions.any { it.tech?.hasSpanishAudio() == true } }
 
 /** Sin fecha o sin puntaje van siempre al final, en cualquier dirección. */
 fun sortMovies(list: List<Movie>, by: MovieSort, asc: Boolean, only4K: Boolean = false, filter: WatchFilter = WatchFilter.TODAS): List<Movie> {

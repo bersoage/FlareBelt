@@ -83,6 +83,8 @@ Se hace una sola vez al indexar, leyendo solo los encabezados del contenedor.
 - **Audio, por pista:** códec (AC3, E-AC3, DTS, TrueHD, AAC…), canales (2.0, 5.1, 7.1), Atmos si se puede detectar, idioma, nombre de la pista y pista por defecto.
 - **Subtítulos:** internos (formato SRT, ASS o PGS, idioma, forzados) y externos (archivos `.srt` al lado del video).
 - **Uso en la interfaz:** insignias en tarjetas y fichas (`4K` `DV` `HDR10` `5.1` `ESP·ING` `SUB ESP`) y filtros ("con audio en español", "Dolby Vision").
+- **Hecho en la beta 18** (`scan/Tech.kt`, lector propio de MKV y MP4, probado con archivos hechos con ffmpeg): códec, resolución, bits, fps, HDR10, HLG y Dolby Vision con perfil y compatibilidad (8.1, 7.6, 5); audio por pista con idioma, canales, por defecto y Atmos (MP4: bandera JOC de E-AC3; MKV: por ahora si el nombre de la pista lo dice); subtítulos internos con idioma y forzados. Se analiza en segundo plano una vez por archivo; "Volver a analizar todo" en Ajustes. Insignias en las carátulas, tres líneas en cada versión, "Reproducir 4K DV" y filtros "Dolby Vision" y "Audio en español". "Reproducir" prefiere DV > HDR10 > SDR a igual resolución.
+- **Falta:** HDR10+ (va dentro de los cuadros), Atmos en MKV leyendo el audio, DTS-HD MA/DTS:X, 3D y subtítulos externos `.srt`.
 
 ## 6. Orden y filtros
 

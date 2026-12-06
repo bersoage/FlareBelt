@@ -12,7 +12,7 @@ Es una **propuesta** para arrancar. Las decisiones grandes se confirman con Ber 
 | Módulos | `core` (índice, huella, Simkl, TMDb), `app-tv`, `app-phone` o un solo APK con dos interfaces | **A decidir con Ber**: un APK es más simple para las actualizaciones |
 | Base de datos | Room (SQLite) | Ubicada o copiada en la carpeta accesible: ver Datos |
 | SMB | smbj o jcifs-ng | Leer listados y rangos de bytes (huella, encabezados) |
-| Análisis técnico | Extractores de Media3 o `MediaExtractor`, más lectura propia de encabezados MKV/MP4 para Dolby Vision (perfil) y HDR10+ | Validar con archivos reales que detecte DV y HDR10+ |
+| Análisis técnico | **Lector propio** de encabezados MKV (EBML) y MP4 (cajas), sin dependencias (`scan/Tech.kt`, beta 18). DV por `dvcC`/`dvvC` | Validar con archivos reales DV y Atmos; HDR10+ pendiente |
 | Tareas de fondo | WorkManager | Escaneo periódico, cola de sincronización y backups |
 | Red | OkHttp + Retrofit o Ktor | TMDb, Simkl y GitHub |
 | Imágenes | Coil | Pósters y fondos con caché |

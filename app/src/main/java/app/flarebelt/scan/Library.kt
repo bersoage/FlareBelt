@@ -16,6 +16,7 @@ import app.flarebelt.data.SourceRow
 import app.flarebelt.data.TitleRow
 import app.flarebelt.tmdb.Tmdb
 import app.flarebelt.bg.Background
+import app.flarebelt.data.TechRow
 import app.flarebelt.bg.IndexService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
@@ -98,8 +99,12 @@ object Library {
 
     val scanning: Boolean get() = runs.values.any { it.running }
 
-    /** Hay algo trabajando (escaneo o TMDb): lo usa el aviso de Android para saber cuándo irse. */
-    val busy: Boolean get() = scanning || tmdb != null
+    /** Hay algo trabajando (escaneo, TMDb o análisis): lo usa el aviso de Android para saber cuándo irse. */
+    val busy: Boolean get() = scanning || tmdb != null || analyzing != null
+
+    /** Cómo va el análisis técnico (null = nada). */
+    var analyzing by mutableStateOf<String?>(null)
+        private set
 
     /** Lo que se está escaneando ahora (null = nada). */
     val status: String?
@@ -421,6 +426,78 @@ object Library {
             if (identifier == null) identifier = scope.launch { for (k in kick) identifyPending() }
         }
         kick.trySend(Unit)
+        kickAnalyze()
+    }
+
+    // ---------------- Análisis técnico (beta 18, docs/REQUISITOS.md §5) ----------------
+
+    private val analyzeKick = Channel<Unit>(Channel.CONFLATED)
+    private var analyzer: Job? = null
+
+    /** Avisa que puede haber archivos sin analizar. */
+    fun kickAnalyze() {
+        synchronized(analyzeKick) {
+            if (analyzer == null) analyzer = scope.launch { for (k in analyzeKick) analyzePending() }
+        }
+        analyzeKick.trySend(Unit)
+    }
+
+    /** "Volver a analizar todo" (Ajustes). */
+    suspend fun reanalyze() = withContext(Dispatchers.IO) { dao.forgetTech(); kickAnalyze() }
+
+    /**
+     * Lee los encabezados de lo que falta analizar, de a una fuente por vez en paralelo con las otras
+     * (dentro de una fuente, de a un archivo: así la PC no se satura). Cada archivo tiene 60 s;
+     * si la fuente está desconectada queda para la próxima.
+     */
+    private suspend fun analyzePending() {
+        val fps = dao.unanalyzed(TECH_PARSER)
+        if (fps.isEmpty()) return
+        val sources = dao.sourcesNow().filter { it.connected }.associateBy { it.id }
+        // Para cada huella, la copia a leer: la local primero.
+        val plan = fps.mapNotNull { fp ->
+            dao.filesWith(fp).filter { !it.missing && it.sourceId in sources }
+                .minByOrNull { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }
+        }.groupBy { it.sourceId }
+        if (plan.isEmpty()) return
+        val total = plan.values.sumOf { it.size }
+        val done = AtomicInteger()
+        analyzing = "Analizando video y audio: 0 de ${n(total)}"
+        keepAlive()
+        try {
+            coroutineScope {
+                plan.forEach { (sid, files) ->
+                    launch {
+                        val fs = runCatching { open(sources.getValue(sid)) }.getOrNull() ?: return@launch
+                        var ex = Executors.newSingleThreadExecutor()
+                        try {
+                            for (f in files) {
+                                val job = ex.submit(Callable {
+                                    analyze({ off, len -> fs.read(f.path, off, len) }, f.size, f.path)
+                                })
+                                val row = try {
+                                    job.get(60, TimeUnit.SECONDS).toRow(f.fingerprint, System.currentTimeMillis())
+                                } catch (e: TimeoutException) {
+                                    // Tardó demasiado (archivo de OneDrive, PC lenta): se reintenta la próxima.
+                                    job.cancel(true); ex.shutdownNow(); ex = Executors.newSingleThreadExecutor()
+                                    null
+                                } catch (e: Exception) {
+                                    TechRow(f.fingerprint, ok = false, error = (e.cause ?: e).message ?: e.javaClass.simpleName,
+                                        analyzedAt = System.currentTimeMillis(), parser = TECH_PARSER)
+                                }
+                                if (row != null) dao.putTech(row)
+                                analyzing = "Analizando video y audio: ${n(done.incrementAndGet())} de ${n(total)}"
+                            }
+                        } finally {
+                            ex.shutdownNow()
+                            runCatching { fs.close() }
+                        }
+                    }
+                }
+            }
+        } finally {
+            analyzing = null
+        }
     }
 
     /** "Volver a buscar en TMDb": olvida lo no reconocido (nunca lo corregido a mano) y lo busca de nuevo. */

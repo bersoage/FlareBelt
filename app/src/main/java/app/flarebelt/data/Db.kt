@@ -133,9 +133,23 @@ interface LibDao {
 
     @Query("DELETE FROM watch WHERE `key` = :key")
     suspend fun deleteWatch(key: String)
+
+    // Análisis técnico (beta 18)
+    @Query("SELECT * FROM tech")
+    fun techs(): Flow<List<TechRow>>
+
+    /** Huellas sin analizar (o que fallaron con un lector viejo). */
+    @Query("SELECT DISTINCT fingerprint FROM files WHERE missing = 0 AND fingerprint NOT IN (SELECT fingerprint FROM tech WHERE ok = 1 OR parser >= :parser)")
+    suspend fun unanalyzed(parser: Int): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putTech(t: TechRow)
+
+    @Query("DELETE FROM tech")
+    suspend fun forgetTech()
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class], version = 5, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class], version = 6, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -195,9 +209,21 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 18: análisis técnico de cada archivo. */
+        private val V5_V6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tech` (`fingerprint` TEXT NOT NULL, `ok` INTEGER NOT NULL, `error` TEXT NOT NULL, " +
+                        "`videoCodec` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `bits` INTEGER NOT NULL, " +
+                        "`fps` REAL NOT NULL, `hdr` TEXT NOT NULL, `dvProfile` INTEGER NOT NULL, `dvCompat` INTEGER NOT NULL, " +
+                        "`audio` TEXT NOT NULL, `subs` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `analyzedAt` INTEGER NOT NULL, " +
+                        "`parser` INTEGER NOT NULL, PRIMARY KEY(`fingerprint`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6).build().also { db = it }
         }
     }
 }

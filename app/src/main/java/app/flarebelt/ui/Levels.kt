@@ -60,6 +60,10 @@ import app.flarebelt.tmdb.Tmdb
 import app.flarebelt.play.Player
 import app.flarebelt.data.WatchRow
 import app.flarebelt.scan.clock
+import app.flarebelt.scan.videoLine
+import app.flarebelt.scan.audioLine
+import app.flarebelt.scan.subsLine
+import app.flarebelt.scan.badges
 import app.flarebelt.scan.otherKey
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -228,6 +232,12 @@ private fun VersionCard(v: Version, extra: String? = null, onClick: () -> Unit =
             .background(Fb.Superficie).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Text(listOfNotNull(extra, versionText(v)).joinToString(" · "), color = if (v.available) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold)
+        // Análisis técnico: video, audio y subtítulos (docs/REQUISITOS.md §5).
+        v.tech?.let { t ->
+            t.videoLine()?.let { Text(it, color = Fb.Texto, style = MaterialTheme.typography.bodySmall) }
+            t.audioLine()?.let { Text("Audio: $it", color = Fb.Texto, style = MaterialTheme.typography.bodySmall) }
+            t.subsLine()?.let { Text("Subtítulos: $it", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall) }
+        } ?: Text("Video y audio: todavía sin analizar.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Tercera línea: dónde está cada copia, con la carpeta completa (una línea por fuente).
         v.locations.forEach {
@@ -364,8 +374,8 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
 /** La versión que usa "Reproducir": la mejor disponible (docs/REQUISITOS.md §13). */
 private fun bestOf(vs: List<Version>) = vs.firstOrNull { it.available } ?: vs.first()
 
-/** Calidad para mostrar en el botón y mandar al reproductor ("4K", "1080p"). */
-private fun qualityLabel(v: Version) = v.quality.ifEmpty { null }
+/** Calidad para mostrar en el botón y mandar al reproductor ("4K DV", "1080p HDR10"). */
+private fun qualityLabel(v: Version) = (v.tech?.badges()?.take(2)?.joinToString(" ")?.ifEmpty { null }) ?: v.quality.ifEmpty { null }
 
 /**
  * Reproducir / Retomar desde… con la versión que usa. Es UN solo botón que cambia el texto: si se reemplazara por otro,

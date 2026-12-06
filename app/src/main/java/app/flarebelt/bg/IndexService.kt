@@ -84,7 +84,7 @@ class IndexService : Service() {
 
         fun notification(ctx: Context): Notification {
             channel(ctx)
-            val text = listOfNotNull(Library.status, Library.tmdb).joinToString("\n").ifBlank { "Buscando videos nuevos…" }
+            val text = listOfNotNull(Library.status, Library.tmdb, Library.analyzing).joinToString("\n").ifBlank { "Buscando videos nuevos…" }
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

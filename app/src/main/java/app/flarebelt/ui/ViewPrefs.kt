@@ -21,6 +21,10 @@ object ViewPrefs {
     var show4K by mutableStateOf(false); private set
     var movieFilter by mutableStateOf(WatchFilter.TODAS); private set
     var showFilter by mutableStateOf(WatchFilter.TODAS); private set
+    var movieDV by mutableStateOf(false); private set
+    var showDV by mutableStateOf(false); private set
+    var movieEsp by mutableStateOf(false); private set
+    var showEsp by mutableStateOf(false); private set
 
     fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -33,6 +37,8 @@ object ViewPrefs {
         show4K = p.getBoolean("4k.series", false)
         movieFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.pelis", null) } ?: WatchFilter.TODAS
         showFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.series", null) } ?: WatchFilter.TODAS
+        movieDV = p.getBoolean("dv.pelis", false); showDV = p.getBoolean("dv.series", false)
+        movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
     }
 
     /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */
@@ -52,6 +58,17 @@ object ViewPrefs {
     fun pickFilter(series: Boolean, f: WatchFilter) {
         if (series) { showFilter = f; prefs.edit().putString("filtro.series", f.name).apply() }
         else { movieFilter = f; prefs.edit().putString("filtro.pelis", f.name).apply() }
+    }
+
+    /** "Dolby Vision" y "Audio en español" (beta 18, con el análisis técnico). */
+    fun toggleDV(series: Boolean) {
+        if (series) { showDV = !showDV; prefs.edit().putBoolean("dv.series", showDV).apply() }
+        else { movieDV = !movieDV; prefs.edit().putBoolean("dv.pelis", movieDV).apply() }
+    }
+
+    fun toggleEsp(series: Boolean) {
+        if (series) { showEsp = !showEsp; prefs.edit().putBoolean("esp.series", showEsp).apply() }
+        else { movieEsp = !movieEsp; prefs.edit().putBoolean("esp.pelis", movieEsp).apply() }
     }
 
     fun toggle4K(series: Boolean) {

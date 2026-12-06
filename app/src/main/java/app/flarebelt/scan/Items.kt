@@ -5,6 +5,7 @@ import app.flarebelt.data.MatchRow
 import app.flarebelt.data.SourceRow
 import app.flarebelt.data.TitleRow
 import app.flarebelt.data.WatchRow
+import app.flarebelt.data.TechRow
 import java.text.Collator
 import java.util.Locale
 
@@ -24,10 +25,12 @@ data class Version(
     val addedAt: Long,
     val sources: List<String>,
     val available: Boolean,
-    /** Por ahora sale del nombre ("4K", "1080p"); el análisis técnico real viene más adelante. */
+    /** "4K", "1080p"…: del análisis técnico si ya está; si no, del nombre del archivo. */
     val quality: String,
     /** Ruta completa de cada copia (`//PC/compartida/…/archivo` o `/storage/…/archivo`), la local primero. */
     val locations: List<String> = emptyList(),
+    /** Análisis técnico (null = todavía no se analizó o no se pudo). */
+    val tech: Tech? = null,
 )
 
 data class Movie(
@@ -119,8 +122,12 @@ fun qualityOf(name: String): String = when {
 
 private fun qualityRank(q: String) = when (q) { "4K" -> 4; "1080p" -> 3; "720p" -> 2; "SD" -> 1; else -> 0 }
 
-/** Orden de versiones: disponibles primero, después la de más calidad, después la más pesada. */
-private val versionOrder = compareByDescending<Version> { it.available }.thenByDescending { qualityRank(it.quality) }.thenByDescending { it.size }
+/** Dolby Vision antes que HDR10 y que SDR (docs/REQUISITOS.md §13). */
+private fun hdrRank(v: Version) = v.tech?.video?.let { when { it.dvProfile > 0 -> 3; it.hdr == "HDR10" -> 2; it.hdr == "HLG" -> 1; else -> 0 } } ?: 0
+
+/** Orden de versiones: disponibles primero, después la de más calidad (y DV > HDR10 > SDR), después la más pesada. */
+private val versionOrder = compareByDescending<Version> { it.available }.thenByDescending { qualityRank(it.quality) }
+    .thenByDescending { hdrRank(it) }.thenByDescending { it.size }
 
 /**
  * [base] da la carpeta raíz completa de cada fuente (la arma la app: nombre de la PC o ruta real del volumen).
@@ -132,8 +139,10 @@ fun buildLib(
     matches: List<MatchRow>,
     titles: List<TitleRow>,
     watches: List<WatchRow> = emptyList(),
+    techs: List<TechRow> = emptyList(),
     base: (SourceRow) -> String = { "" },
 ): Lib {
+    val techOf = techs.associateBy { it.fingerprint }
     val seen = watches.associateBy { it.key }
     val src = sources.associateBy { it.id }
     val match = matches.associateBy { it.fingerprint }
@@ -144,6 +153,7 @@ fun buildLib(
         // Si está en la memoria de la tele y en la PC, se usa la local.
         val main = ok.minByOrNull { if (src[it.sourceId]?.kind == "smb") 1 else 0 } ?: copies.first()
         val name = main.path.substringAfterLast('/')
+        val tech = techOf[fp]?.toTech()
         Version(
             fingerprint = fp,
             fileName = name,
@@ -152,7 +162,8 @@ fun buildLib(
             addedAt = copies.minOf { it.addedAt },
             sources = copies.sortedBy { if (src[it.sourceId]?.kind == "smb") 1 else 0 }.mapNotNull { src[it.sourceId]?.name }.distinct(),
             available = ok.isNotEmpty(),
-            quality = qualityOf(main.path),
+            quality = tech?.video?.let { resolutionLabel(it.width, it.height) }?.ifEmpty { null } ?: qualityOf(main.path),
+            tech = tech,
             locations = copies.sortedBy { if (src[it.sourceId]?.kind == "smb") 1 else 0 }.mapNotNull { c ->
                 val s = src[c.sourceId] ?: return@mapNotNull null
                 val b = base(s).ifBlank { s.name }.trimEnd('/', '\\')

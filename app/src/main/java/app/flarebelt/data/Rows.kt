@@ -139,3 +139,28 @@ data class WatchRow(
     val started get() = !watched && position > 0
     val percent get() = if (duration > 0) (position * 100 / duration).toInt().coerceIn(0, 100) else 0
 }
+
+/**
+ * Análisis técnico de un archivo, por huella (docs/REQUISITOS.md §5). Se hace una vez.
+ * [audio] y [subs]: una pista por renglón, campos separados por "|" (ver scan/Tech.kt).
+ * [ok] = false: no se pudo leer ([error]); se reintenta si cambia [parser].
+ */
+@Entity(tableName = "tech")
+data class TechRow(
+    @PrimaryKey val fingerprint: String,
+    val ok: Boolean,
+    val error: String = "",
+    val videoCodec: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val bits: Int = 0,
+    val fps: Double = 0.0,
+    val hdr: String = "",
+    val dvProfile: Int = 0,
+    val dvCompat: Int = 0,
+    val audio: String = "",
+    val subs: String = "",
+    val durationMs: Long = 0,
+    val analyzedAt: Long = 0,
+    val parser: Int = 1,
+)

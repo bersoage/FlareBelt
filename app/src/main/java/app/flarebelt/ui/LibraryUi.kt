@@ -51,6 +51,7 @@ import app.flarebelt.scan.Show
 import app.flarebelt.scan.Version
 import app.flarebelt.scan.cleanTitle
 import app.flarebelt.scan.humanSize
+import app.flarebelt.scan.badges
 import app.flarebelt.tmdb.Tmdb
 import app.flarebelt.play.Player
 import coil.compose.AsyncImage
@@ -121,10 +122,12 @@ fun Poster(
 
 @Composable
 fun MoviePoster(m: Movie, modifier: Modifier) {
-    val q = m.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
+    // Insignias de la mejor versión ("4K DV 5.1"); si no se analizó todavía, la calidad del nombre.
+    val best = m.versions.first()
+    val main = (best.tech?.badges()?.filter { it != "Atmos" }?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
     val badge = when {
-        m.versions.size > 1 -> q.firstOrNull()?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
-        else -> q.firstOrNull()
+        m.versions.size > 1 -> main?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
+        else -> main
     }
     Poster(
         m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, Nav.mark(m.key),
@@ -187,7 +190,7 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
                     if (lib.pending > 0) ", ${lib.pending} todavía sin buscar." else ".",
                 color = Fb.Texto2,
             )
-            Text("Lo que TMDb no reconoce queda en «Otros videos». La corrección a mano llega más adelante.", color = Fb.Texto2,
+            Text("Lo que TMDb no reconoce queda en «Otros videos». Para corregir: abrí la peli o el video y «Buscar en TMDb».", color = Fb.Texto2,
                 style = MaterialTheme.typography.bodySmall)
             Button(
                 // Nunca se desactiva (docs/UI.md): si está ocupado, lo dice.
@@ -196,6 +199,29 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
                 modifier = Modifier.focusRing(RoundedCornerShape(50)),
             ) { Text(if (busy) "Identificando…" else "Volver a buscar los no reconocidos") }
             Library.tmdb?.let { Text(it, color = Fb.AcentoSuave) }
+        }
+    }
+}
+
+/** Ajustes → Análisis técnico (video, audio y subtítulos de cada archivo). */
+@Composable
+fun TechCard() {
+    val scope = rememberCoroutineScope()
+    val busy = Library.analyzing != null
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Análisis técnico", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                "FlareBelt lee el encabezado de cada archivo (no el video entero): resolución, HDR10, HLG, Dolby Vision con su perfil, " +
+                    "códec y bits, audio por pista (idioma, canales, Atmos) y subtítulos internos. Se hace una sola vez por archivo.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+            Button(
+                onClick = { if (!busy) scope.launch { Library.reanalyze() } },
+                colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
+                modifier = Modifier.focusRing(RoundedCornerShape(50)),
+            ) { Text(if (busy) "Analizando…" else "Volver a analizar todo") }
+            Library.analyzing?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }
 }
