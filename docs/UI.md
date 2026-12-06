@@ -89,7 +89,7 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 ## Ficha: versión y datos técnicos (beta 19)
 
 - En el encabezado, al lado de la carátula, un botón por versión ("4K DV", "1080p", "720p"; si dos dicen lo mismo, con el tamaño). **Siempre hay una elegida**: la única o la mejor. "Reproducir" usa la elegida.
-- Abajo, todo el espacio es para los datos de esa versión: cuadro **Video** (resolución, HDR/DV, códec, cuadros, duración), tabla **Audio** (idioma, códec, canales, Atmos/por defecto, nombre), cuadro **Subtítulos** aparte en columnas, uno por renglón (idioma, formato, forzados/por defecto, nombre) y cuadro **Archivo** (nombre, tamaño, fuente, dónde está).
+- Abajo, todo el espacio es para los datos de esa versión: cuadro **Video** (resolución, HDR/DV, códec, cuadros, duración), tabla **Audio** (idioma, códec, canales, Atmos/por defecto, nombre), cuadro **Subtítulos** aparte: solo el idioma (con "forzados" o "por defecto" si corresponde), en 3 columnas llenadas de arriba abajo (beta 22) y cuadro **Archivo** (nombre, tamaño, fuente, dónde está).
 - "Preguntar cada vez" abre la lista propia de reproductores instalados ("¿Con cuál lo abro?", Just primero). En Ajustes se puede fijar cualquiera de ellos.
 
 ## Fuentes conectadas (beta 20)

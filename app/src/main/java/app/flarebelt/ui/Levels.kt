@@ -316,15 +316,19 @@ private fun TechPanel(v: Version) {
     }
     if (t != null) InfoBox("Subtítulos (${t.subs.size})") {
         if (t.subs.isEmpty()) InfoLine("Internos", "No tiene")
-        else Table(
-            listOf("Idioma", "Formato", "", "Nombre"), listOf(1.2f, 0.9f, 1.4f, 2f),
-            t.subs.map { x ->
-                listOf(
-                    langName(x.lang).ifEmpty { "Sin idioma" }, x.format,
-                    listOfNotNull(if (x.forced) "Forzados" else null, if (x.default) "Por defecto" else null).joinToString(" · "), x.name,
-                )
-            },
-        )
+        else {
+            // Solo el idioma, en 3 columnas llenadas de arriba abajo (beta 22): la lista queda tres veces más corta.
+            val cells = t.subs.map { x ->
+                langName(x.lang).ifEmpty { "Sin idioma" } +
+                    listOfNotNull(if (x.forced) "forzados" else null, if (x.default) "por defecto" else null).joinToString("") { " · $it" }
+            }
+            val rows = (cells.size + 2) / 3
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
+                    for (c in 0 until 3) Text(cells.getOrNull(c * rows + r).orEmpty(), color = Fb.Texto, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
     InfoBox("Archivo") {
         InfoLine("Nombre", v.fileName)
