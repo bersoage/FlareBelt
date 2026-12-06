@@ -17,7 +17,9 @@ val local = Properties().apply {
 }
 val tmdbKey = System.getenv("TMDB_API_KEY") ?: local.getProperty("tmdb.apiKey") ?: ""
 // Simkl (AUTH V2, sin client_secret): el client_id es público según Simkl, pero igual entra al compilar.
-val simklId = System.getenv("SIMKL_CLIENT_ID")?.ifBlank { null } ?: local.getProperty("simkl.clientId") ?: ""
+// FlareBelt en Simkl (AUTH V2, "TV, devices & command line"): sin client_secret; Simkl dice que el client_id se puede publicar.
+val simklId = System.getenv("SIMKL_CLIENT_ID")?.ifBlank { null } ?: local.getProperty("simkl.clientId")
+    ?: "8ff95c8de7250721867525f7703e5237c45c04d9cdeac0dd896f1a21033daba7"
 
 // Firma: el keystore NUNCA va al repo. En el CI se arma con los secretos del repositorio.
 val keystoreFile = System.getenv("KEYSTORE_FILE")
