@@ -54,6 +54,12 @@ import app.flarebelt.scan.Lib
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.Movie
 import app.flarebelt.scan.Show
+import app.flarebelt.scan.MovieSort
+import app.flarebelt.scan.ShowSort
+import app.flarebelt.scan.is4K
+import app.flarebelt.scan.sortMovies
+import app.flarebelt.scan.sortShows
+import androidx.compose.material3.OutlinedButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,20 +176,12 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
             val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
                 .sortedByDescending { it.first }.take(cols).map { it.second }
-            if (recent.isNotEmpty()) {
-                item { Header("Recién agregadas") }
-                item(key = "recientes") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        recent.forEach {
-                            when (it) {
-                                is Movie -> MoviePoster(it, Modifier.weight(1f))
-                                is Show -> ShowPoster(it, Modifier.weight(1f))
-                            }
-                        }
-                        repeat(cols - recent.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
+            posterRow("recientes", "Recién agregadas", recent, cols)
+            // Más filas (las de "Seguir viendo" llegan con la reproducción).
+            posterRow("estrenos", "Estrenos más nuevos", l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols)
+            posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
+            posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
             item { Roadmap() }
         }
         Section.PELIS, Section.SERIES -> {
@@ -205,16 +203,20 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             } else {
-                item {
+                val cols = if (compact) 3 else 6
+                val shown = if (series) sortShows(l.shows, ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K)
+                else sortMovies(l.movies, ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K)
+                item(key = "orden") { SortBar(series, first) }
+                item(key = "cuenta") {
                     Text(
-                        if (series) "$count series · ${l.episodeCount} capítulos · por nombre"
-                        else "$count pelis · por fecha de estreno, la más nueva primero",
+                        if (series) "${shown.size} series · ${l.episodeCount} capítulos" + (if (ViewPrefs.show4K) " · solo 4K" else "")
+                        else "${shown.size} pelis" + (if (ViewPrefs.movie4K) " · solo 4K" else ""),
                         color = Fb.Texto2,
                     )
                 }
-                val cols = if (compact) 3 else 6
-                if (series) posterGrid(l.shows, cols, { it.key }) { s, m -> ShowPoster(s, m) }
-                else posterGrid(l.movies, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
+                if (shown.isEmpty()) item { Text("Ninguna en 4K todavía.", color = Fb.Texto2) }
+                if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
+                else posterGrid(shown as List<Movie>, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
             }
         }
         Section.OTROS -> {
@@ -244,6 +246,49 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             }
         }
     }
+}
+
+/** Fila de carátulas de Inicio (no se muestra si está vacía). */
+private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>, cols: Int) {
+    if (list.isEmpty()) return
+    item(key = "h/$key") { Header(title) }
+    item(key = "r/$key") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            list.forEach {
+                when (it) {
+                    is Movie -> MoviePoster(it, Modifier.weight(1f))
+                    is Show -> ShowPoster(it, Modifier.weight(1f))
+                }
+            }
+            repeat(cols - list.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Orden (tocar el elegido lo da vuelta) y "Solo 4K". Se guarda (ViewPrefs). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SortBar(series: Boolean, first: Modifier) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val opts: List<Triple<String, Boolean, () -> Unit>> = if (series) ShowSort.entries.map { o ->
+            Triple(o.label + if (o == ViewPrefs.showSort) (if (ViewPrefs.showAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.showSort) { ViewPrefs.pickShow(o) }
+        } else MovieSort.entries.map { o ->
+            Triple(o.label + if (o == ViewPrefs.movieSort) (if (ViewPrefs.movieAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.movieSort) { ViewPrefs.pickMovie(o) }
+        }
+        opts.forEachIndexed { i, (label, on, click) -> SortButton(label, on, if (i == 0) first else Modifier, click) }
+        val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
+        SortButton(if (only) "Solo 4K  ✓" else "Solo 4K", only, Modifier) { ViewPrefs.toggle4K(series) }
+    }
+}
+
+@Composable
+private fun SortButton(text: String, on: Boolean, me: Modifier, onClick: () -> Unit) {
+    if (on) Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+        modifier = me.focusRing(RoundedCornerShape(50)),
+    ) { Text(text) }
+    else OutlinedButton(onClick = onClick, modifier = me.focusRing(RoundedCornerShape(50))) { Text(text) }
 }
 
 @Composable

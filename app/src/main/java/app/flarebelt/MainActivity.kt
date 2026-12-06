@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         Background.schedule(this)
         askNotifications()
         SizePref.load(this)
+        app.flarebelt.ui.ViewPrefs.load(this)
         setContent {
             FlareTheme {
                 Sized(tv) {

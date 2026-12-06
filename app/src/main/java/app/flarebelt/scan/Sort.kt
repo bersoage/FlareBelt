@@ -1,0 +1,54 @@
+package app.flarebelt.scan
+
+import java.text.Collator
+import java.util.Locale
+
+/*
+ * Orden y filtro de Pelis y Series (docs/REQUISITOS.md §6). Todo en las dos direcciones.
+ * "No vistas" y "Empezadas" llegan con la reproducción (hace falta saber qué se vio).
+ */
+
+enum class MovieSort(val label: String) { ESTRENO("Estreno"), NOMBRE("Nombre"), AGREGADA("Agregada"), PUNTAJE("Puntaje"), TAMANO("Tamaño") }
+
+enum class ShowSort(val label: String) { NOMBRE("Nombre"), ESTRENO("Estreno"), AGREGADA("Último en el disco"), PUNTAJE("Puntaje") }
+
+private val names = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+
+val Movie.is4K get() = versions.any { it.quality == "4K" }
+val Show.is4K get() = episodes.any { e -> e.versions.any { it.quality == "4K" } }
+
+/** Sin fecha o sin puntaje van siempre al final, en cualquier dirección. */
+fun sortMovies(list: List<Movie>, by: MovieSort, asc: Boolean, only4K: Boolean = false): List<Movie> {
+    val l = if (only4K) list.filter { it.is4K } else list
+    val byName = Comparator<Movie> { a, b -> names.compare(a.title, b.title) }
+    return when (by) {
+        MovieSort.NOMBRE -> l.sortedWith(if (asc) byName else byName.reversed())
+        MovieSort.ESTRENO -> l.sortedWith(lastIfEmpty({ it.releaseDate.ifBlank { null } }, asc, byName))
+        MovieSort.AGREGADA -> l.sortedWith(lastIfEmpty({ it.addedAt }, asc, byName))
+        MovieSort.PUNTAJE -> l.sortedWith(lastIfEmpty({ it.rating.takeIf { r -> r > 0 } }, asc, byName))
+        MovieSort.TAMANO -> l.sortedWith(lastIfEmpty({ it.versions.maxOfOrNull { v -> v.size } }, asc, byName))
+    }
+}
+
+fun sortShows(list: List<Show>, by: ShowSort, asc: Boolean, only4K: Boolean = false): List<Show> {
+    val l = if (only4K) list.filter { it.is4K } else list
+    val byName = Comparator<Show> { a, b -> names.compare(a.title, b.title) }
+    return when (by) {
+        ShowSort.NOMBRE -> l.sortedWith(if (asc) byName else byName.reversed())
+        ShowSort.ESTRENO -> l.sortedWith(lastIfEmpty({ it.firstAired.ifBlank { null } }, asc, byName))
+        ShowSort.AGREGADA -> l.sortedWith(lastIfEmpty({ it.addedAt }, asc, byName))
+        ShowSort.PUNTAJE -> l.sortedWith(lastIfEmpty({ it.rating.takeIf { r -> r > 0 } }, asc, byName))
+    }
+}
+
+/** Ordena por [key] (nulos al final) y, si empatan, por nombre. */
+private fun <T, K : Comparable<K>> lastIfEmpty(key: (T) -> K?, asc: Boolean, then: Comparator<T>): Comparator<T> =
+    Comparator<T> { a, b ->
+        val x = key(a); val y = key(b)
+        when {
+            x == null && y == null -> 0
+            x == null -> 1
+            y == null -> -1
+            else -> if (asc) x.compareTo(y) else y.compareTo(x)
+        }
+    }.then(then)

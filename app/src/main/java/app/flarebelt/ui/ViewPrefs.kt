@@ -1,0 +1,50 @@
+package app.flarebelt.ui
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.flarebelt.scan.MovieSort
+import app.flarebelt.scan.ShowSort
+
+/** Orden y filtro de Pelis y Series: se guardan y no se pierden al reiniciar (docs/REQUISITOS.md §6). */
+object ViewPrefs {
+    private lateinit var app: Context
+    private val prefs get() = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+
+    var movieSort by mutableStateOf(MovieSort.ESTRENO); private set
+    var movieAsc by mutableStateOf(false); private set
+    var movie4K by mutableStateOf(false); private set
+    var showSort by mutableStateOf(ShowSort.NOMBRE); private set
+    var showAsc by mutableStateOf(true); private set
+    var show4K by mutableStateOf(false); private set
+
+    fun load(ctx: Context) {
+        app = ctx.applicationContext
+        val p = prefs
+        movieSort = MovieSort.entries.firstOrNull { it.name == p.getString("orden.pelis", null) } ?: MovieSort.ESTRENO
+        movieAsc = p.getBoolean("asc.pelis", false)
+        movie4K = p.getBoolean("4k.pelis", false)
+        showSort = ShowSort.entries.firstOrNull { it.name == p.getString("orden.series", null) } ?: ShowSort.NOMBRE
+        showAsc = p.getBoolean("asc.series", true)
+        show4K = p.getBoolean("4k.series", false)
+    }
+
+    /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */
+    fun pickMovie(s: MovieSort) {
+        movieAsc = if (s == movieSort) !movieAsc else s == MovieSort.NOMBRE
+        movieSort = s
+        prefs.edit().putString("orden.pelis", s.name).putBoolean("asc.pelis", movieAsc).apply()
+    }
+
+    fun pickShow(s: ShowSort) {
+        showAsc = if (s == showSort) !showAsc else s == ShowSort.NOMBRE
+        showSort = s
+        prefs.edit().putString("orden.series", s.name).putBoolean("asc.series", showAsc).apply()
+    }
+
+    fun toggle4K(series: Boolean) {
+        if (series) { show4K = !show4K; prefs.edit().putBoolean("4k.series", show4K).apply() }
+        else { movie4K = !movie4K; prefs.edit().putBoolean("4k.pelis", movie4K).apply() }
+    }
+}

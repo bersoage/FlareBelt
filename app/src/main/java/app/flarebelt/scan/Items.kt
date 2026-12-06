@@ -43,6 +43,8 @@ data class Movie(
     val versions: List<Version>,
     /** Alguna versión la corrigió el usuario (docs/REQUISITOS.md: corrección manual). */
     val manual: Boolean = false,
+    /** Imagen de fondo de TMDb (ruta, sin el tamaño). */
+    val backdrop: String = "",
 ) {
     val year get() = releaseDate.take(4)
     val available get() = versions.any { it.available }
@@ -63,6 +65,7 @@ data class Show(
     val addedAt: Long,
     val episodes: List<Episode>,
     val manual: Boolean = false,
+    val backdrop: String = "",
 ) {
     val year get() = firstAired.take(4)
     val fingerprints get() = episodes.flatMap { e -> e.versions.map { it.fingerprint } }
@@ -157,6 +160,7 @@ fun buildLib(
             addedAt = minOf(t.addedAt.takeIf { it > 0 } ?: Long.MAX_VALUE, vs.minOf { it.addedAt }),
             versions = vs.sortedWith(versionOrder),
             manual = vs.any { match[it.fingerprint]?.manual == true },
+            backdrop = t.backdrop,
         )
     }
         // Por fecha de estreno exacta, la más nueva primero (docs/REQUISITOS.md §4: siempre la mundial).
@@ -172,6 +176,7 @@ fun buildLib(
             addedAt = eps.maxOf { it.second.addedAt },
             episodes = episodes,
             manual = eps.any { it.first.manual },
+            backdrop = t.backdrop,
         )
     }.sortedWith { a, b -> collator.compare(a.title, b.title) }
 

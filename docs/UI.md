@@ -28,12 +28,13 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
+- **Beta 15:** además, filas "Estrenos más nuevos", "Series con capítulos nuevos", "Mejor puntuadas" y "En 4K". "Seguir viendo" llega con la reproducción.
 
 ## TV · Ficha de película
 
 ![TV Ficha de película](../design/mockups/tv-ficha-pelicula.png)
 
-- Fondo de TMDb a la derecha, que se funde con el fondo de la app.
+- Fondo de TMDb a la derecha, que se funde con el fondo de la app. (Hecho en la beta 15, también en la ficha de serie.)
 - Fecha de estreno completa, duración, géneros y puntaje.
 - Insignias técnicas completas (Dolby Vision con perfil, HDR10, códec y bits, audio, idiomas, subtítulos).
 - Botones: **Retomar desde hh:mm:ss** (principal), Desde el principio, Marcar vista.

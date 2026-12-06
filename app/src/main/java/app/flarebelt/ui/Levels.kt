@@ -38,6 +38,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -167,11 +169,22 @@ private fun Head(poster: String, title: String, lines: List<String>, overview: S
 }
 
 @Composable
-private fun Screen(content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) { content() }
+private fun Screen(backdrop: String = "", content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        // Fondo de TMDb arriba a la derecha, fundido con el fondo de la app (docs/UI.md, ficha de película).
+        if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).aspectRatio(16f / 9f)) {
+            AsyncImage(
+                model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().alpha(0.5f),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Fb.Fondo, 0.45f to Fb.Fondo.copy(alpha = 0.6f), 1f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Fb.Fondo)))
+        }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) { content() }
+    }
 }
 
 private fun versionText(v: Version) = listOfNotNull(
@@ -200,7 +213,7 @@ private fun guessOf(path: String) = NameParser.parse(path)
 private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
     val fps = m.versions.map { it.fingerprint }
-    Screen {
+    Screen(m.backdrop) {
         Head(
             m.poster, m.title,
             listOfNotNull(
@@ -227,7 +240,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
 private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
     var fix by remember { mutableStateOf<Pair<Episode, Version>?>(null) }
-    Screen {
+    Screen(s.backdrop) {
         Head(
             s.poster, s.title,
             listOfNotNull(

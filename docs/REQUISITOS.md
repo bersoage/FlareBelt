@@ -103,6 +103,8 @@ Se hace una sola vez al indexar, leyendo solo los encabezados del contenedor.
 
 El orden y el filtro de cada pantalla **se guardan** y no se pierden al reiniciar.
 
+**Hecho en la beta 15:** Pelis ordena por Estreno, Nombre, Agregada, Puntaje y Tamaño; Series por Nombre, Estreno, Último en el disco y Puntaje. Tocar el orden elegido lo da vuelta (↑/↓); lo que no tiene fecha o puntaje va al final. Filtro **Solo 4K**. Todo se guarda. Falta: "No vistas" y "Empezadas" (llegan con la reproducción), duración, última reproducción y "último capítulo emitido" según TMDb.
+
 ## 7. Qué se muestra: el disco manda
 
 - La biblioteca muestra **solo lo que está en el disco**. Simkl es el índice virtual y el historial: lo que se vio y no se tiene no aparece en FlareBelt.
