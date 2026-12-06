@@ -43,6 +43,17 @@ Pedido de Ber (2026-12-06). **Hecho en la beta 11.**
 - **Series:** lo que TMDb reconoce como capítulo de una serie.
 - **Otros videos:** lo que no está en ninguna base de datos (videos del perro, personales, etc.). Tienen **sección propia en el menú**, ordenados por carpeta y fecha, y se pueden pasar a mano a Peli o Serie si TMDb no los reconoció.
 
+## 2c. Indexación en paralelo, pausable (beta 12)
+
+Pedido de Ber (2026-12-06):
+- Las fuentes se escanean **en paralelo** y TMDb identifica **a la par** (no espera a que termine el escaneo).
+- Se puede **pausar, seguir donde quedó y cancelar** (discos con millones de archivos). Se guarda qué carpetas faltan.
+- Pausada queda pausada; al abrir, pregunta "¿Seguir o Más tarde?". Cortada sin pausar: sigue sola.
+- Reindexación **automática o manual**, a elección en Ajustes.
+- Un archivo que tarda más de 30 s en leerse se saltea y se reintenta en la próxima pasada.
+- Solo una pasada **completa** puede marcar faltantes.
+- Pendiente: seguir indexando con la app cerrada (segundo plano, con aviso de Android) → beta 13 o después.
+
 ## 3. Huella de archivo: renombrar y mover sin duplicar
 
 Problema de NOVA: si cambiás el nombre de un archivo o lo movés de carpeta, lo toma como nuevo y aparece en "recién agregados".

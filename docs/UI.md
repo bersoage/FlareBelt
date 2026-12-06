@@ -70,6 +70,12 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - **El menú solo cambia de sección cuando el usuario se mueve dentro del menú**, nunca porque la app mandó el foco ahí.
 - **Tamaño:** en la tele, "Normal" es un 25 % más chico que el tamaño estándar de Android; en Ajustes se elige Chico / Normal / Grande. El menú lateral tiene que entrar entero (si no entra, se desplaza).
 
+## Indexación (beta 12)
+
+- Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").
+- Cada fuente con su avance y **Pausar / Seguir / Cancelar**; arriba "Pausar todo" / "Seguir todo".
+- Una pausa queda pausada hasta "Seguir". Al abrir con una pausada aparece el cartel **"Hay una indexación pausada" → Seguir / Más tarde**. Si se cortó sin pausar, sigue sola.
+
 ## Pantallas sin maqueta todavía
 
 Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Próximamente, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.
