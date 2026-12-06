@@ -30,7 +30,10 @@ object Player {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs get() = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
-    /** "just" = JustAnotherPlayer (recomendado); "otro" = Android pregunta con cuál abrir. */
+    /**
+     * "just" = JustAnotherPlayer (recomendado); "otro" = FlareBelt pregunta cada vez con su propia lista
+     * (Android TV muchas veces no muestra "Abrir con" y va derecho al predeterminado); o el paquete de otro reproductor.
+     */
     var choice by mutableStateOf("just"); private set
     /** Umbral de visto, entre 80 y 95 (por defecto 90). */
     var threshold by mutableStateOf(90); private set
@@ -41,6 +44,41 @@ object Player {
     var launch: ((Intent) -> Unit)? = null
 
     private var pending: String? = null
+
+    /** Reproductor a elegir: se muestra la lista y, al elegir, se abre ese. */
+    data class Pick(val intent: Intent, val key: String, val options: List<Pair<String, String>>)
+    var picking by mutableStateOf<Pick?>(null)
+
+    /** Reproductores instalados que abren video por http (paquete, nombre), JustAnotherPlayer primero. */
+    fun players(): List<Pair<String, String>> {
+        val pm = app.packageManager
+        val probe = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://127.0.0.1/video.mkv"), "video/*")
+        return runCatching { pm.queryIntentActivities(probe, 0) }.getOrDefault(emptyList())
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != app.packageName }
+            .distinctBy { it.first }
+            .sortedWith(compareBy({ it.first != JUST }, { it.second.lowercase() }))
+    }
+
+    private fun installed(pkg: String) = runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+    /** Eligió un reproductor de la lista. */
+    fun pick(pkg: String) {
+        val p = picking ?: return
+        picking = null
+        start(p.intent.setPackage(pkg), p.key)
+    }
+
+    private fun start(intent: Intent, key: String) {
+        val go = launch ?: run { notice = "No se pudo abrir el reproductor."; return }
+        pending = key
+        try {
+            go(intent)
+        } catch (e: ActivityNotFoundException) {
+            pending = null
+            notice = "Ese reproductor no se pudo abrir. Instalá JustAnotherPlayer (recomendado)."
+        }
+    }
 
     /** Cuántas veces se volvió del reproductor: la ficha lo mira para devolver el foco al botón. */
     var returned by mutableStateOf(0); private set
@@ -62,7 +100,7 @@ object Player {
     fun choose(v: String) { choice = v; prefs.edit().putString("reproductor", v).apply() }
     fun chooseThreshold(v: Int) { threshold = v.coerceIn(80, 95); prefs.edit().putInt("umbralVisto", threshold).apply() }
 
-    val justInstalled get() = runCatching { app.packageManager.getPackageInfo(JUST, 0) }.isSuccess
+    val justInstalled get() = installed(JUST)
 
     /**
      * Reproduce [v] (la copia local si está, si no la de red). [key] es la peli, el capítulo o el otro video:
@@ -80,18 +118,21 @@ object Player {
         val at = if (fromStart) 0L else Library.dao.watch(key)?.takeIf { it.started }?.position ?: 0L
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(Uri.parse(url), StreamServer.mime(copy.path))
-            if (choice == "just" && justInstalled) setPackage(JUST)
             putExtra("return_result", true)
             putExtra("position", at.toInt())
             putExtra("title", title)
         }
-        val go = launch ?: run { notice = "No se pudo abrir el reproductor."; return }
-        pending = key
-        try {
-            go(intent)
-        } catch (e: ActivityNotFoundException) {
-            pending = null
-            notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."
+        val fixed = when (choice) {
+            "just" -> JUST.takeIf { justInstalled }
+            "otro" -> null
+            else -> choice.takeIf { installed(it) }
+        }
+        if (fixed != null) { start(intent.setPackage(fixed), key); return }
+        val options = players()
+        when (options.size) {
+            0 -> notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."
+            1 -> start(intent.setPackage(options[0].first), key)
+            else -> picking = Pick(intent, key, options)
         }
     }
 

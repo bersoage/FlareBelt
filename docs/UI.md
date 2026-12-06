@@ -86,6 +86,12 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - **Los botones que cambian de estado** (Reproducir → Retomar, órdenes, filtros, opciones) son siempre el mismo botón y solo cambian texto o color: si se reemplazaran por otro, el foco se escaparía al menú.
 - **Qué versión se reproduce:** el botón lo dice ("Reproducir 4K"), en la lista se marca "▶ La que usa Reproducir" y el reproductor recibe el título con la calidad. Lo visto y la posición son de la peli o el capítulo: valen para todas sus versiones.
 
+## Ficha: versión y datos técnicos (beta 19)
+
+- En el encabezado, al lado de la carátula, un botón por versión ("4K DV", "1080p", "720p"; si dos dicen lo mismo, con el tamaño). **Siempre hay una elegida**: la única o la mejor. "Reproducir" usa la elegida.
+- Abajo, todo el espacio es para los datos de esa versión: cuadro **Video** (resolución, HDR/DV, códec, cuadros, duración), tabla **Audio** (idioma, códec, canales, Atmos/por defecto, nombre), cuadro **Subtítulos** aparte en columnas, uno por renglón (idioma, formato, forzados/por defecto, nombre) y cuadro **Archivo** (nombre, tamaño, fuente, dónde está).
+- "Preguntar cada vez" abre la lista propia de reproductores instalados ("¿Con cuál lo abro?", Just primero). En Ajustes se puede fijar cualquiera de ellos.
+
 ## Indexación (beta 12)
 
 - Ajustes → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").

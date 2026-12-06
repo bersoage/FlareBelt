@@ -155,7 +155,7 @@ private class Mkv(read: ReadAt, size: Long) {
         val subs = ArrayList<SubTrack>()
         for (t in children(tracks)) {
             if (t.id != 0xAEL) continue
-            var type = 0L; var codec = ""; var lang = "eng"; var bcp = ""; var name = ""; var def = true; var forced = false
+            var type = 0L; var codec = ""; var lang = ""; var bcp = ""; var name = ""; var def = true; var forced = false
             var w = 0; var h = 0; var bits = 0; var transfer = 0L; var frameNs = 0L; var channels = 1
             var dv = 0; var dvCompat = 0; var priv: ByteArray? = null
             for (c in children(t)) when (c.id) {
@@ -186,7 +186,9 @@ private class Mkv(read: ReadAt, size: Long) {
                     if ((addType == DVCC || addType == DVVC) && extra != null) dvRecord(extra).let { dv = it.first; dvCompat = it.second }
                 }
             }
-            val language = bcp.ifBlank { lang }
+            // Sin idioma marcado, la norma dice "inglés", pero muchas pistas en castellano vienen sin marcar:
+            // se usa el nombre de la pista y, si tampoco lo dice, queda "sin idioma".
+            val language = trackLang(bcp.ifBlank { lang }, name)
             when (type) {
                 1L -> if (video == null) video = VideoInfo(
                     codec = videoCodec(codec), width = w, height = h,
@@ -195,7 +197,7 @@ private class Mkv(read: ReadAt, size: Long) {
                     hdr = hdrOf(transfer), dvProfile = dv, dvCompat = dvCompat,
                 )
                 2L -> audio += AudioTrack(audioCodec(codec), channels, language, name, def, name.contains("atmos", true))
-                17L -> subs += SubTrack(subFormat(codec), language, name, forced, def)
+                17L -> subs += SubTrack(subFormat(codec), language, name, forced || forcedByName(name), def)
             }
         }
         return Tech(video, audio, subs, duration)
@@ -380,11 +382,11 @@ private class Mp4(read: ReadAt, size: Long) {
                         "mlpa" -> "TrueHD"
                         else -> entry.type
                     }
-                    audio += AudioTrack(codec, channels, lang, name, def, atmos || name.contains("atmos", true))
+                    audio += AudioTrack(codec, channels, trackLang(lang, name), name, def, atmos || name.contains("atmos", true))
                 }
                 "sbtl", "text", "subt" -> subs += SubTrack(
                     when (entry.type) { "tx3g" -> "Texto"; "wvtt" -> "WebVTT"; "stpp" -> "TTML"; else -> entry.type },
-                    lang, name, false, def,
+                    trackLang(lang, name), name, forcedByName(name), def,
                 )
             }
         }
@@ -462,6 +464,26 @@ private val LANGS = mapOf(
     "pol" to "Polaco", "tur" to "Turco", "dut" to "Neerlandés", "nld" to "Neerlandés", "swe" to "Sueco", "dan" to "Danés", "nor" to "Noruego",
 )
 
+private val NAME_LANGS = listOf(
+    Regex("(?i)espa[ñn]ol|castellano|latino|spanish|\\bspa\\b|\\besp\\b|\\blat\\b") to "spa",
+    Regex("(?i)english|ingl[eé]s|\\beng\\b") to "eng",
+    Regex("(?i)portugu[eê]s|portuguese|brasil|\\bpor\\b") to "por",
+    Regex("(?i)fran[cç][eé]s|french|fran[cç]ais|\\bfre\\b") to "fre",
+    Regex("(?i)italiano|italian|\\bita\\b") to "ita",
+    Regex("(?i)alem[aá]n|german|deutsch|\\bger\\b") to "ger",
+    Regex("(?i)japon[eé]s|japanese|\\bjpn\\b") to "jpn",
+    Regex("(?i)coreano|korean|\\bkor\\b") to "kor",
+    Regex("(?i)catal[aà]n?|\\bcat\\b") to "cat",
+)
+
+/** Idioma de la pista: el marcado si sirve; si no ("", "und"), el que diga el nombre ("Español Latino", "English SDH"). */
+fun trackLang(code: String, name: String): String {
+    if (langName(code).isNotEmpty()) return code
+    return NAME_LANGS.firstOrNull { it.first.containsMatchIn(name) }?.second ?: ""
+}
+
+private fun forcedByName(name: String) = Regex("(?i)forced|forzad").containsMatchIn(name)
+
 /** "Español", "Inglés"… ("" si no se sabe). Acepta "es-419", "spa", "es". */
 fun langName(code: String): String {
     val c = code.lowercase().substringBefore('-').substringBefore('_')
@@ -482,7 +504,7 @@ fun Tech.hasSpanishAudio() = audio.any { langName(it.lang) == "Español" }
 // ------------------------------------------------------------------------------------- Guardar y leer
 
 /** Versión del lector: si cambia, se vuelve a analizar lo que falló. */
-const val TECH_PARSER = 1
+const val TECH_PARSER = 2 // 2 (beta 19): idioma por el nombre de la pista, sin suponer inglés
 
 private fun clean(s: String) = s.replace('|', '/').replace('\n', ' ')
 

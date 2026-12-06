@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
                     if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
                     CrashDialog()
+                    Player.picking?.let { PickPlayer(it) }
                     Player.notice?.let { msg ->
                         AlertDialog(
                             onDismissRequest = { Player.notice = null }, containerColor = Fb.Superficie,
@@ -318,6 +319,28 @@ private fun ReturnFocus(content: FocusRequester) {
         withFrameNanos { }; withFrameNanos { }
         if (runCatching { Nav.returnFocus.requestFocus() }.isFailure) runCatching { content.requestFocus() }
     }
+}
+
+/** "Preguntar cada vez": la lista de reproductores la arma FlareBelt (Android TV muchas veces no pregunta). */
+@Composable
+private fun PickPlayer(p: Player.Pick) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(p) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = { Player.picking = null }, containerColor = Fb.Superficie,
+        title = { Text("¿Con cuál lo abro?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                p.options.forEachIndexed { i, (pkg, label) ->
+                    TextButton(
+                        onClick = { Player.pick(pkg) },
+                        modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).fillMaxWidth().focusRing(),
+                    ) { Text(if (pkg == Player.JUST) "$label (recomendado)" else label, modifier = Modifier.fillMaxWidth()) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { Player.picking = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+    )
 }
 
 /** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */

@@ -102,7 +102,7 @@ class IndexService : Service() {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
-                .apply { if (Library.scanning) addAction(0, "Pausar", pause) }
+                .apply { if (Library.scanning || Library.analyzing != null) addAction(0, "Pausar", pause) }
                 .build()
         }
     }

@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.ButtonDefaults
@@ -216,11 +217,21 @@ fun TechCard() {
                     "códec y bits, audio por pista (idioma, canales, Atmos) y subtítulos internos. Se hace una sola vez por archivo.",
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
-            Button(
-                onClick = { if (!busy) scope.launch { Library.reanalyze() } },
-                colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
-                modifier = Modifier.focusRing(RoundedCornerShape(50)),
-            ) { Text(if (busy) "Analizando…" else "Volver a analizar todo") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Un solo botón que cambia de texto (el foco no se pierde).
+                Button(
+                    onClick = {
+                        when {
+                            Library.analysisPaused -> Library.resumeAnalysis()
+                            busy -> Library.pauseAnalysis()
+                            else -> scope.launch { Library.reanalyze() }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
+                    modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                ) { Text(when { Library.analysisPaused -> "Seguir analizando"; busy -> "Pausar análisis"; else -> "Volver a analizar todo" }) }
+            }
+            if (Library.analysisPaused) Text("Análisis en pausa.", color = Fb.Empezada)
             Library.analyzing?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }
@@ -314,19 +325,21 @@ fun PausedDialog() {
 }
 
 /** Ajustes → Reproducción: reproductor y umbral de visto (docs/REQUISITOS.md §10). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun PlayerCard() {
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reproducción", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text("Reproductor:", color = Fb.Texto2)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("just" to "JustAnotherPlayer", "otro" to "Preguntar cada vez").forEach { (v, label) ->
+            val others = remember { Player.players().filter { it.first != Player.JUST } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                (listOf("just" to "JustAnotherPlayer", "otro" to "Preguntar cada vez") + others).forEach { (v, label) ->
                     ChoiceButton(label, Player.choice == v) { Player.choose(v) }
                 }
             }
             if (Player.choice == "just" && !Player.justInstalled) Text(
-                "JustAnotherPlayer no está instalado: mientras tanto Android pregunta con cuál abrir.",
+                "JustAnotherPlayer no está instalado: mientras tanto FlareBelt pregunta con cuál abrir.",
                 color = Fb.Empezada, style = MaterialTheme.typography.bodySmall,
             )
             Text("Se marca como vista al llegar a:", color = Fb.Texto2)

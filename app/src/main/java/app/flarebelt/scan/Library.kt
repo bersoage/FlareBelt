@@ -105,6 +105,12 @@ object Library {
     /** Cómo va el análisis técnico (null = nada). */
     var analyzing by mutableStateOf<String?>(null)
         private set
+    /** "Pausar" también frena el análisis; sigue con "Seguir" (beta 19). */
+    var analysisPaused by mutableStateOf(false)
+        private set
+
+    fun pauseAnalysis() { analysisPaused = true }
+    fun resumeAnalysis() { analysisPaused = false; kickAnalyze() }
 
     /** Lo que se está escaneando ahora (null = nada). */
     val status: String?
@@ -340,8 +346,8 @@ object Library {
         if (!running) { dao.deleteScanState(id); runs.remove(id) }
     }
 
-    fun pauseAll() { synchronized(jobs) { controls.values.forEach { it.pause = true } } }
-    fun resumeAll() { runs.filterValues { it.paused }.keys.toList().forEach { resume(it) } }
+    fun pauseAll() { synchronized(jobs) { controls.values.forEach { it.pause = true } }; pauseAnalysis() }
+    fun resumeAll() { runs.filterValues { it.paused }.keys.toList().forEach { resume(it) }; resumeAnalysis() }
 
     /**
      * Lee la huella con un límite de tiempo: un archivo que tarda (por ejemplo, uno de OneDrive que Windows tiene
@@ -451,6 +457,7 @@ object Library {
      * si la fuente está desconectada queda para la próxima.
      */
     private suspend fun analyzePending() {
+        if (analysisPaused) return
         val fps = dao.unanalyzed(TECH_PARSER)
         if (fps.isEmpty()) return
         val sources = dao.sourcesNow().filter { it.connected }.associateBy { it.id }
@@ -472,6 +479,7 @@ object Library {
                         var ex = Executors.newSingleThreadExecutor()
                         try {
                             for (f in files) {
+                                if (analysisPaused) break
                                 val job = ex.submit(Callable {
                                     analyze({ off, len -> fs.read(f.path, off, len) }, f.size, f.path)
                                 })

@@ -60,10 +60,12 @@ import app.flarebelt.tmdb.Tmdb
 import app.flarebelt.play.Player
 import app.flarebelt.data.WatchRow
 import app.flarebelt.scan.clock
-import app.flarebelt.scan.videoLine
-import app.flarebelt.scan.audioLine
-import app.flarebelt.scan.subsLine
 import app.flarebelt.scan.badges
+import app.flarebelt.scan.resolutionLabel
+import app.flarebelt.scan.hdrLabel
+import app.flarebelt.scan.langName
+import app.flarebelt.scan.channelsLabel
+import androidx.compose.foundation.focusable
 import app.flarebelt.scan.otherKey
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -188,7 +190,10 @@ private fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false,
 
 /** Cabecera común de la ficha: póster a la izquierda, datos y botones a la derecha. */
 @Composable
-private fun Head(poster: String, title: String, lines: List<String>, overview: String, compact: Boolean, buttons: @Composable () -> Unit) {
+private fun Head(
+    poster: String, title: String, lines: List<String>, overview: String, compact: Boolean,
+    below: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Big(poster, title, compact)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -197,6 +202,7 @@ private fun Head(poster: String, title: String, lines: List<String>, overview: S
             if (overview.isNotBlank()) Text(overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) { buttons() }
+            below()
         }
     }
 }
@@ -224,25 +230,103 @@ private fun versionText(v: Version) = listOfNotNull(
     v.quality.ifEmpty { null }, humanSize(v.size), v.sources.joinToString(" y "), if (v.available) null else "desconectada",
 ).joinToString(" · ")
 
-/** Tarjeta de una versión (enfocable, para leer el nombre del archivo). */
+/**
+ * Elegir versión, en el encabezado: un botón por archivo ("4K DV", "1080p"). Siempre hay una elegida
+ * (la única o la mejor disponible); "Reproducir" y los datos técnicos de abajo son de esa.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun VersionCard(v: Version, extra: String? = null, onClick: () -> Unit = {}) {
-    Column(
-        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
-            .background(Fb.Superficie).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+private fun VersionPicker(vs: List<Version>, sel: Version, onPick: (Version) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(top = 10.dp),
     ) {
-        Text(listOfNotNull(extra, versionText(v)).joinToString(" · "), color = if (v.available) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold)
-        // Análisis técnico: video, audio y subtítulos (docs/REQUISITOS.md §5).
-        v.tech?.let { t ->
-            t.videoLine()?.let { Text(it, color = Fb.Texto, style = MaterialTheme.typography.bodySmall) }
-            t.audioLine()?.let { Text("Audio: $it", color = Fb.Texto, style = MaterialTheme.typography.bodySmall) }
-            t.subsLine()?.let { Text("Subtítulos: $it", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall) }
-        } ?: Text("Video y audio: todavía sin analizar.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-        Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // Tercera línea: dónde está cada copia, con la carpeta completa (una línea por fuente).
-        v.locations.forEach {
-            Text(it, color = Fb.Texto2, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        vs.forEach { v -> ChoiceButton(versionChip(v, vs), v == sel) { onPick(v) } }
+    }
+}
+
+/** "4K DV", y si dos versiones dicen lo mismo, con el tamaño. Las desconectadas lo avisan. */
+private fun versionChip(v: Version, all: List<Version>): String {
+    val base = qualityLabel(v) ?: "Versión"
+    val twin = all.count { (qualityLabel(it) ?: "Versión") == base } > 1
+    return base + (if (twin) " · " + humanSize(v.size) else "") + if (v.available) "" else " (desconectada)"
+}
+
+/** Un cuadro de datos: título y renglones enfocables (así el control baja y la pantalla se desplaza). */
+@Composable
+private fun InfoBox(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Fb.Superficie).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+        content()
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 3.dp, horizontal = 4.dp)) {
+        Text(label, color = Fb.Texto2, modifier = Modifier.width(150.dp))
+        Text(value, color = Fb.Texto, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Tabla: una fila por pista, en columnas. */
+@Composable
+private fun Table(head: List<String>, weights: List<Float>, rows: List<List<String>>) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        head.forEachIndexed { i, h -> Text(h, color = Fb.Texto2, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(weights[i])) }
+    }
+    rows.forEach { r ->
+        Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
+            r.forEachIndexed { i, c -> Text(c, color = Fb.Texto, modifier = Modifier.weight(weights[i])) }
         }
+    }
+}
+
+/** Todo lo técnico de la versión elegida: Video, Audio, Subtítulos (cuadro aparte) y Archivo. */
+@Composable
+private fun TechPanel(v: Version) {
+    val t = v.tech
+    if (t == null) InfoBox("Video y audio") { InfoLine("Estado", "Todavía sin analizar (se hace solo, en segundo plano).") }
+    t?.video?.let { vi ->
+        InfoBox("Video") {
+            InfoLine("Resolución", listOfNotNull(resolutionLabel(vi.width, vi.height).ifEmpty { null }, if (vi.width > 0) "${vi.width}×${vi.height}" else null).joinToString(" · "))
+            InfoLine("HDR", hdrLabel(vi).ifEmpty { "No (SDR)" } + if (vi.dvProfile > 0 && vi.dvCompat == 1) " · compatible con HDR10" else "")
+            InfoLine("Códec", listOfNotNull(vi.codec.ifEmpty { null }, if (vi.bits > 0) "${vi.bits} bits" else null).joinToString(" · "))
+            if (vi.fps > 0) InfoLine("Cuadros", "%.3f".format(Locale("es"), vi.fps).trimEnd('0').trimEnd(',') + " por segundo")
+            if (t.durationMs > 0) InfoLine("Duración", clock(t.durationMs))
+        }
+    }
+    if (t != null && t.audio.isNotEmpty()) InfoBox("Audio (${t.audio.size})") {
+        Table(
+            listOf("Idioma", "Códec", "Canales", "", "Nombre"), listOf(1.2f, 1f, 0.8f, 1.2f, 1.8f),
+            t.audio.map { a ->
+                listOf(
+                    langName(a.lang).ifEmpty { "Sin idioma" }, a.codec, channelsLabel(a.channels),
+                    listOfNotNull(if (a.atmos) "Atmos" else null, if (a.default) "Por defecto" else null).joinToString(" · "), a.name,
+                )
+            },
+        )
+    }
+    if (t != null) InfoBox("Subtítulos (${t.subs.size})") {
+        if (t.subs.isEmpty()) InfoLine("Internos", "No tiene")
+        else Table(
+            listOf("Idioma", "Formato", "", "Nombre"), listOf(1.2f, 0.9f, 1.4f, 2f),
+            t.subs.map { x ->
+                listOf(
+                    langName(x.lang).ifEmpty { "Sin idioma" }, x.format,
+                    listOfNotNull(if (x.forced) "Forzados" else null, if (x.default) "Por defecto" else null).joinToString(" · "), x.name,
+                )
+            },
+        )
+    }
+    InfoBox("Archivo") {
+        InfoLine("Nombre", v.fileName)
+        InfoLine("Tamaño", humanSize(v.size))
+        InfoLine("Fuente", v.sources.joinToString(" y ") + if (v.available) "" else " (desconectada)")
+        v.locations.forEachIndexed { i, l -> InfoLine(if (i == 0) "Dónde está" else "", l) }
     }
 }
 
@@ -267,6 +351,9 @@ private fun watchLine(w: WatchRow?): String? = when {
 private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
     val fps = m.versions.map { it.fingerprint }
+    // La versión elegida: arranca en la mejor (o la única).
+    var pick by remember(m.key) { mutableStateOf(bestOf(m.versions).fingerprint) }
+    val sel = m.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(m.versions)
     Screen(m.backdrop) {
         Head(
             m.poster, m.title,
@@ -277,8 +364,9 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
                 if (m.manual) "Corregida a mano" else null,
             ),
             m.overview, compact,
+            below = { VersionPicker(m.versions, sel) { pick = it.fingerprint } },
         ) {
-            PlayButtons(bestOf(m.versions), m.watch, m.key, m.title, first, scope)
+            PlayButtons(sel, m.watch, m.key, m.title, first, scope)
             Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
             Pill("Buscar en TMDb") {
                 val g = guessOf(m.versions.first().path) as? Guess.Movie
@@ -287,7 +375,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
-        Versions(m.versions, m.key, m.title, scope)
+        TechPanel(sel)
     }
 }
 
@@ -351,18 +439,21 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
     val scope = rememberCoroutineScope()
     var fix by remember { mutableStateOf(false) }
     val label = "T${e.season} E${e.number}"
+    var pick by remember(e.key) { mutableStateOf(bestOf(e.versions).fingerprint) }
+    val sel = e.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(e.versions)
     Screen(s.backdrop) {
         Head(
             s.poster, "$label · Capítulo ${e.number}",
             listOfNotNull(s.title, "Temporada ${e.season}"),
             "", compact,
+            below = { VersionPicker(e.versions, sel) { pick = it.fingerprint } },
         ) {
-            PlayButtons(bestOf(e.versions), e.watch, e.key, "${s.title} · $label", first, scope)
+            PlayButtons(sel, e.watch, e.key, "${s.title} · $label", first, scope)
             Pill(if (e.watched) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(e.key, !e.watched) } }
             Pill("Corregir temporada y capítulo") { fix = true }
         }
         watchLine(e.watch)?.let { Text(it, color = Fb.AcentoSuave) }
-        Versions(e.versions, e.key, "${s.title} · $label", scope)
+        TechPanel(sel)
     }
     if (fix) EpisodeFix(e, e.versions.map { it.fingerprint }) {
         fix = false
@@ -391,21 +482,6 @@ private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String,
         Modifier.focusRequester(first), strong = true,
     ) { scope.launch { Player.play(best, key, playTitle) } }
     if (started) Pill("Desde el principio") { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }
-}
-
-/** Las versiones: OK sobre una la reproduce. Se marca cuál usa "Reproducir". */
-@Composable
-private fun Versions(vs: List<Version>, key: String, title: String, scope: kotlinx.coroutines.CoroutineScope) {
-    val best = bestOf(vs)
-    Text(
-        if (vs.size == 1) "Versión" else "Versiones (${vs.size}), la mejor primero · OK sobre una para reproducirla",
-        style = MaterialTheme.typography.titleLarge, color = Fb.Texto,
-    )
-    vs.forEach { v ->
-        VersionCard(v, if (vs.size > 1 && v == best) "▶ La que usa Reproducir" else null) {
-            scope.launch { Player.play(v, key, listOfNotNull(title, qualityLabel(v)).joinToString(" · ")) }
-        }
-    }
 }
 
 /** Corregir temporada y capítulo de un archivo. */
@@ -470,7 +546,7 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
             Pill(if (o.watch?.watched == true) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(k, o.watch?.watched != true) } }
         }
         watchLine(o.watch)?.let { Text(it, color = Fb.AcentoSuave) }
-        VersionCard(v, watchBadge(o.watch)) { scope.launch { Player.play(v, otherKey(v.fingerprint), cleanTitle(v.fileName)) } }
+        TechPanel(v)
     }
 }
 

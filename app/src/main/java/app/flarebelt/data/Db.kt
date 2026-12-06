@@ -138,8 +138,8 @@ interface LibDao {
     @Query("SELECT * FROM tech")
     fun techs(): Flow<List<TechRow>>
 
-    /** Huellas sin analizar (o que fallaron con un lector viejo). */
-    @Query("SELECT DISTINCT fingerprint FROM files WHERE missing = 0 AND fingerprint NOT IN (SELECT fingerprint FROM tech WHERE ok = 1 OR parser >= :parser)")
+    /** Huellas sin analizar, o analizadas con un lector más viejo (se vuelven a leer solas). */
+    @Query("SELECT DISTINCT fingerprint FROM files WHERE missing = 0 AND fingerprint NOT IN (SELECT fingerprint FROM tech WHERE parser >= :parser)")
     suspend fun unanalyzed(parser: Int): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
