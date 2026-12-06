@@ -96,9 +96,19 @@ object Library {
     /** Indexaciones pausadas al abrir la app: se pregunta si seguir (cartel). */
     var pausedAsk by mutableStateOf<List<ScanStateRow>>(emptyList())
 
-    /** Reindexación automática (al abrir la app) o manual (solo con "Escanear ahora"). Index → Indexación. */
-    var auto by mutableStateOf(true)
+    /**
+     * Cada cuánto se revisa el disco (beta 31, Index → Indexación), en minutos:
+     * [EVERY_MANUAL] solo a mano, [EVERY_OPEN] al abrir la app (como mucho cada 10 min),
+     * o 60 / 360 / 1440: en segundo plano cada tanto y, al abrir, solo si ya pasó ese tiempo.
+     */
+    var every by mutableStateOf(360)
         private set
+    /** Al enchufar un USB, buscar ahí (aparte de [every]). */
+    var usbScan by mutableStateOf(true)
+        private set
+    val auto: Boolean get() = every != EVERY_MANUAL
+    const val EVERY_MANUAL = 0
+    const val EVERY_OPEN = 1
 
     val scanning: Boolean get() = runs.values.any { it.running }
 
@@ -125,7 +135,16 @@ object Library {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        auto = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexAuto", true)
+        val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+        // Antes era Automática/Manual: Automática = cada 6 h, como hacía.
+        every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
+        usbScan = p.getBoolean("reindexUsb", true)
+        lastAuto = p.getLong("lastAutoScan", 0)
+    }
+
+    private fun saveLastAuto(t: Long) {
+        lastAuto = t
+        if (::app.isInitialized) app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putLong("lastAutoScan", t).apply()
     }
 
     /** Arranca el aviso de Android que mantiene viva la indexación con la app cerrada. */
@@ -138,13 +157,13 @@ object Library {
      * Sigue las que se cortaron, nunca toca las pausadas y espera a que TMDb termine.
      */
     suspend fun background(onlyLocal: Boolean) = withContext(Dispatchers.IO) {
-        if (!auto) return@withContext
+        if (if (onlyLocal) !usbScan else !auto) return@withContext
         kickIdentify()
         val sources = dao.sourcesNow().filter { !onlyLocal || it.kind != "smb" }.associateBy { it.id }
         val states = dao.scanStates().filter { it.sourceId in sources }
         val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
         val busyIds = states.map { it.sourceId }.toSet()
-        lastAuto = System.currentTimeMillis()
+        saveLastAuto(System.currentTimeMillis())
         started += sources.values.filter { it.id !in busyIds }.mapNotNull { start(it, clean = false) }
         started.joinAll()
         awaitIdle()
@@ -159,10 +178,15 @@ object Library {
         }
     }
 
-    fun chooseAuto(v: Boolean) {
-        auto = v
-        app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putBoolean("reindexAuto", v).apply()
+    fun chooseEvery(v: Int) {
+        every = v
+        app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putInt("reindexEvery", v).apply()
         Background.schedule(app)
+    }
+
+    fun chooseUsb(v: Boolean) {
+        usbScan = v
+        app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putBoolean("reindexUsb", v).apply()
     }
 
     /**
@@ -228,8 +252,9 @@ object Library {
         if (!askedPaused) { askedPaused = true; pausedAsk = states.filter { it.paused } }
         val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
         val now = System.currentTimeMillis()
-        if (auto && now - lastAuto >= 10 * 60_000) {
-            lastAuto = now
+        val wait = if (every == EVERY_OPEN) 10 * 60_000L else every * 60_000L
+        if (auto && now - lastAuto >= wait) {
+            saveLastAuto(now)
             val busy = states.map { it.sourceId }.toSet()
             started += sources.values.filter { it.id !in busy }.mapNotNull { start(it, clean = false) }
         }

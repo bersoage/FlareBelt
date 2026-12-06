@@ -19,9 +19,9 @@ import app.flarebelt.scan.Library
 import java.util.concurrent.TimeUnit
 
 /**
- * Indexación con la app cerrada (docs/REQUISITOS.md §2c), solo en modo "Automática":
- * - cada 6 horas busca cambios en todas las fuentes;
- * - al enchufar un USB, busca en la memoria de la tele y los USB.
+ * Indexación con la app cerrada (docs/REQUISITOS.md §2c), según Index → Indexación (beta 31):
+ * - cada 1 h, 6 h o 24 h busca cambios en todas las fuentes;
+ * - al enchufar un USB (si está prendido), busca en la memoria de la tele y los USB.
  * Las pausadas nunca se tocan: siguen pausadas hasta "Seguir".
  */
 object Background {
@@ -31,16 +31,21 @@ object Background {
     /** Programa (o saca) la búsqueda periódica según Automática/Manual. Se puede llamar muchas veces. */
     fun schedule(ctx: Context) {
         val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
-        if (!auto(ctx)) { wm.cancelUniqueWork(PERIODIC); wm.cancelUniqueWork(USB); return }
-        val req = PeriodicWorkRequestBuilder<IndexWorker>(6, TimeUnit.HOURS, 1, TimeUnit.HOURS)
+        val every = every(ctx)
+        if (every < 60) { wm.cancelUniqueWork(PERIODIC); return }
+        // Si cambió el intervalo, se reprograma; si no, sigue el que estaba (beta 31).
+        val p = ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+        val policy = if (p.getInt("scheduledEvery", -1) == every) ExistingPeriodicWorkPolicy.KEEP else ExistingPeriodicWorkPolicy.UPDATE
+        val req = PeriodicWorkRequestBuilder<IndexWorker>(every.toLong(), TimeUnit.MINUTES, (every / 6).toLong(), TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
-            .setInitialDelay(1, TimeUnit.HOURS)
+            .setInitialDelay(every.toLong(), TimeUnit.MINUTES)
             .build()
-        wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork(PERIODIC, policy, req)
+        p.edit().putInt("scheduledEvery", every).apply()
     }
 
     fun usb(ctx: Context) {
-        if (!auto(ctx)) return
+        if (!ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexUsb", true)) return
         val req = OneTimeWorkRequestBuilder<IndexWorker>()
             .setInitialDelay(5, TimeUnit.SECONDS)
             .setInputData(workDataOf("usb" to true))
@@ -48,8 +53,11 @@ object Background {
         runCatching { WorkManager.getInstance(ctx).enqueueUniqueWork(USB, ExistingWorkPolicy.KEEP, req) }
     }
 
-    private fun auto(ctx: Context) =
-        ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexAuto", true)
+    /** Igual que Library.every (puede correr sin que la app haya arrancado). */
+    private fun every(ctx: Context): Int {
+        val p = ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+        return p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else 0)
+    }
 }
 
 class IndexWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {

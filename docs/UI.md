@@ -121,7 +121,8 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 
 ## Indexación (beta 12)
 
-- Index → **Indexación**: reindexación **Automática** (al abrir, como mucho cada 10 min) o **Manual** (solo "Escanear ahora").
+- Index → **Indexación** (beta 31): «Revisar el disco»: Al abrir la app (como mucho cada 10 min) / Cada 1 hora / Cada 6 horas (por defecto) / Una vez por día / Solo a mano, y aparte «Al enchufar un USB». Con 1 h, 6 h o 1 día también revisa con la app cerrada.
+- Ajustes → **Simkl** (beta 31): «Traer cambios de Simkl»: Al entrar y cada 10 min (por defecto) / Cada 30 min / Cada hora / Solo a mano. Lo marcado en FlareBelt se sube siempre al toque.
 - Cada fuente con su avance y **Pausar / Seguir / Cancelar**; arriba "Pausar todo" / "Seguir todo".
 - Una pausa queda pausada hasta "Seguir". Al abrir con una pausada aparece el cartel **"Hay una indexación pausada" → Seguir / Más tarde**. Si se cortó sin pausar, sigue sola.
 

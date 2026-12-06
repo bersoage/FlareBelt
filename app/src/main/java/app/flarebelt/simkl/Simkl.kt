@@ -47,6 +47,10 @@ object Simkl {
     var status by mutableStateOf<String?>(null); private set
     var lastSync by mutableStateOf(0L); private set
     var syncing by mutableStateOf(false); private set
+    /** Cada cuánto traer cambios de Simkl, en minutos (beta 31): 10 (también al entrar), 30, 60 o 0 = solo a mano. */
+    var every by mutableStateOf(10); private set
+
+    fun chooseEvery(v: Int) { every = v; prefs.edit().putInt("every", v).apply() }
 
     /** Login en curso: el código a mostrar y hasta cuándo vale. */
     data class Login(val code: String, val url: String, val urlComplete: String, val until: Long)
@@ -57,6 +61,7 @@ object Simkl {
         app = ctx.applicationContext
         connected = hasId && prefs.getString("refresh", "").orEmpty().isNotBlank()
         lastSync = prefs.getLong("lastSync", 0)
+        every = prefs.getInt("every", 10)
         if (prefs.getBoolean("reconnect", false)) status = "Simkl cortó la sesión: tocá «Conectar con Simkl» otra vez."
     }
 
@@ -286,7 +291,11 @@ object Simkl {
      * Al entrar a la app y cada 10 minutos con la app abierta (beta 30), como mucho una vez por minuto.
      * Es liviano: primero solo /sync/activities, y baja datos únicamente si algo cambió en Simkl.
      */
-    fun syncSoon() { if (connected && System.currentTimeMillis() - lastSync > 60_000L) scope.launch { sync(force = false) } }
+    fun syncSoon() {
+        if (!connected || every == 0) return
+        val wait = if (every <= 10) 60_000L else every * 60_000L - 30_000L
+        if (System.currentTimeMillis() - lastSync > wait) scope.launch { sync(force = false) }
+    }
 
     fun syncNow() { if (connected) scope.launch { sync(force = true) } }
 

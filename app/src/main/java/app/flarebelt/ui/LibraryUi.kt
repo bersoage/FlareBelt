@@ -216,6 +216,7 @@ fun OthersCard(lib: app.flarebelt.scan.Lib) {
 
 /** Index → Identificación con TMDb. */
 /** Simkl (beta 24): conectar con un código, estado de la sincronización y desconectar. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SimklCard() {
     val sk = app.flarebelt.simkl.Simkl
@@ -260,6 +261,15 @@ fun SimklCard() {
                     )
                 }
                 if (sk.connected) OutlinedButton(onClick = { sk.disconnect() }, modifier = Modifier.keep("simkl/2", "simkl/1").focusRing(RoundedCornerShape(50))) { Text("Desconectar") }
+            }
+            if (sk.connected) {
+                Text("Traer cambios de Simkl:", color = Fb.Texto2, modifier = Modifier.padding(top = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(10 to "Al entrar y cada 10 min", 30 to "Cada 30 min", 60 to "Cada hora", 0 to "Solo a mano").forEach { (v, label) ->
+                        ChoiceButton(label, sk.every == v) { sk.chooseEvery(v) }
+                    }
+                }
+                Text("Lo que marcás en FlareBelt se sube a Simkl al toque, elijas lo que elijas.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             }
             Text("Lo visto, con Simkl · simkl.com", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
@@ -354,31 +364,46 @@ fun TechCard() {
 }
 
 /** Index → Indexación: automática o manual, y cada fuente con Pausar / Seguir / Cancelar (docs/REQUISITOS.md §2). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Indexación", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Buscar videos nuevos y borrados:", color = Fb.Texto2)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(true to "Automática", false to "Manual").forEach { (v, label) ->
-                    val on = Library.auto == v
+            Text("Revisar el disco (videos nuevos y borrados):", color = Fb.Texto2)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(
+                    Library.EVERY_OPEN to "Al abrir la app", 60 to "Cada 1 hora", 360 to "Cada 6 horas",
+                    1440 to "Una vez por día", Library.EVERY_MANUAL to "Solo a mano",
+                ).forEachIndexed { i, (v, label) ->
+                    val on = Library.every == v
                     Button(
-                        onClick = { Library.chooseAuto(v) },
+                        onClick = { Library.chooseEvery(v) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
                             contentColor = if (on) Color.White else Fb.AcentoSuave,
                         ),
-                        modifier = Modifier.keep("idx/modo/$v").focusRing(RoundedCornerShape(50)),
+                        modifier = Modifier.keep(if (i == 0) "idx/modo/true" else "idx/modo/$v").focusRing(RoundedCornerShape(50)),
                     ) { Text(if (on) "✓ $label" else label) }
                 }
             }
             Text(
-                if (Library.auto) "Automática: cada vez que abrís FlareBelt (como mucho cada 10 minutos)."
-                else "Manual: solo cuando tocás «Escanear ahora». Lo que quedó a medias sigue solo igual.",
+                when (Library.every) {
+                    Library.EVERY_MANUAL -> "Solo cuando tocás «Escanear ahora». Lo que quedó a medias sigue solo igual."
+                    Library.EVERY_OPEN -> "Cada vez que abrís FlareBelt (como mucho cada 10 minutos). Con la app cerrada, no."
+                    else -> "También con la app cerrada. Al abrirla, solo si ya pasó ese tiempo desde la última vez."
+                },
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
+            Button(
+                onClick = { Library.chooseUsb(!Library.usbScan) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (Library.usbScan) Fb.Acento else Fb.AcentoSuaveFondo,
+                    contentColor = if (Library.usbScan) Color.White else Fb.AcentoSuave,
+                ),
+                modifier = Modifier.keep("idx/usb").focusRing(RoundedCornerShape(50)),
+            ) { Text(if (Library.usbScan) "✓ Al enchufar un USB" else "Al enchufar un USB") }
             val runs = Library.runs
             if (runs.isNotEmpty()) {
                 // Un solo botón que cambia de texto (docs/UI.md: un botón con foco no se desactiva).
