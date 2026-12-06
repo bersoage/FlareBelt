@@ -1,0 +1,60 @@
+import app.flarebelt.data.WatchRow
+import app.flarebelt.simkl.*
+import org.json.JSONObject
+import kotlin.test.*
+
+class SimklTest {
+    private val all = JSONObject("""
+    {"movies":[
+      {"status":"completed","last_watched_at":"2026-05-14T20:00:00Z","movie":{"title":"Oppenheimer","ids":{"simkl":1,"imdb":"tt15398776","tmdb":"872585"}}},
+      {"status":"completed","last_watched_at":null,"movie":{"title":"Pulp","ids":{"simkl":2,"imdb":"tt0110912"}}},
+      {"status":"plantowatch","movie":{"title":"Dune","ids":{"simkl":3,"tmdb":693134}}}
+     ],
+     "shows":[{"status":"watching","show":{"title":"TWD","ids":{"simkl":2090,"tmdb":"1402"}},
+       "seasons":[{"number":1,"episodes":[{"number":1,"watched_at":"2026-05-15T00:35:15Z"},{"number":2,"watched_at":"2026-05-16T00:00:00Z"}]}]}]}
+    """)
+
+    @Test fun lee() {
+        val r = parseAllItems(all, mapOf("tt0110912" to 680L), emptyMap())
+        assertEquals(isoToMs("2026-05-14T20:00:00Z"), r.watched["m872585"])
+        assertEquals(1L, r.watched["m680"])
+        assertTrue("m693134" in r.notWatched)
+        assertEquals(setOf("t1402"), r.shows)
+        assertTrue("t1402:1:2" in r.watched)
+    }
+
+    @Test fun mezcla() {
+        val r = parseAllItems(all, emptyMap(), emptyMap())
+        val local = mapOf(
+            "m693134" to WatchRow("m693134", watched = true, watchedAt = 5),   // Simkl dice no vista → se desmarca
+            "t1402:1:3" to WatchRow("t1402:1:3", watched = true, watchedAt = 5), // no está en Simkl → se desmarca
+            "t1402:1:4" to WatchRow("t1402:1:4", watched = true, watchedAt = 5), // pendiente de subir → gana lo local
+            "m999" to WatchRow("m999", watched = true, watchedAt = 5),          // Simkl no la conoce → queda
+        )
+        val out = merge(r, local, pending = setOf("t1402:1:4"), first = false).associateBy { it.key }
+        assertTrue(out["m872585"]!!.watched)
+        assertFalse(out["m693134"]!!.watched)
+        assertFalse(out["t1402:1:3"]!!.watched)
+        assertNull(out["t1402:1:4"]); assertNull(out["m999"])
+        // La primera vez no se desmarca nada y lo de acá se sube.
+        val first = merge(r, local, emptySet(), first = true).associateBy { it.key }
+        assertNull(first["m693134"])
+        assertEquals(setOf("m693134", "t1402:1:3", "t1402:1:4", "m999"), toUpload(r, local.values).map { it.key }.toSet())
+        // Sacada de las listas de Simkl → se desmarca.
+        val gone = merge(Remote(), mapOf("m999" to WatchRow("m999", watched = true)), emptySet(), false, present = setOf("m1")).single()
+        assertFalse(gone.watched)
+    }
+
+    @Test fun cuerpos() {
+        val ids = { k: String -> when (k) { "m10" -> TitleIds(10, "tt1"); "t55" -> TitleIds(55); else -> null } }
+        val (add, rem) = historyBodies(listOf(
+            Pending("m10", true, 0), Pending("t55:1:3", true, 1000), Pending("t55:1:4", false, 1000),
+            Pending("t55:2:1", true, 1000), Pending("t55:2:1", false, 2000), Pending("f123", true, 0),
+        ), ids)
+        assertEquals("""{"movies":[{"watched_at":"1970-01-01T00:00:00Z","ids":{"imdb":"tt1","tmdb":10}}],"shows":[{"ids":{"tmdb":55},"seasons":[{"number":1,"episodes":[{"number":3,"watched_at":"1970-01-01T00:00:01Z"}]}]}]}""".let { JSONObject(it).similar(add) }, true)
+        assertTrue(JSONObject("""{"shows":[{"ids":{"tmdb":55},"seasons":[{"number":1,"episodes":[{"number":4}]},{"number":2,"episodes":[{"number":1}]}]}]}""").similar(rem))
+        val s = scrobbleBody("t55:2:7", 42.123, ids)!!
+        assertEquals(42.12, s.getDouble("progress")); assertEquals(7, s.getJSONObject("episode").getInt("number"))
+        assertNull(scrobbleBody("f1", 5.0, ids))
+    }
+}

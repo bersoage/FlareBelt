@@ -27,6 +27,10 @@ FlareBelt es una biblioteca de videos locales (mkv y mp4) para **Android TV**, q
 4. [`docs/NOVA-REFERENCIA.md`](docs/NOVA-REFERENCIA.md): qué hace NOVA y qué fallas suyas no hay que repetir.
 5. [`docs/PENDIENTES.md`](docs/PENDIENTES.md): decisiones abiertas. **Preguntar antes de implementar lo afectado.**
 
+## Sesión propia y traspaso
+Desde el 2026-12-06 FlareBelt tiene su propia sesión. En el hub, leé `apps/flarebelt.md` (sección "Cómo trabaja una sesión de FlareBelt") y `apps/flarebelt-charla.md` (todo lo que dijo Ber, textual).
+Tests JVM de la lógica pura: [`tools/jvmtest/`](tools/jvmtest/README.md).
+
 ## Cómo trabajar con Ber (el dueño)
 
 - Escribile en **español rioplatense**, informal y corto.
