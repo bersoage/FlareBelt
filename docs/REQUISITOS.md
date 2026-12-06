@@ -144,6 +144,8 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
   - sin fecha: `E12 · Fecha a confirmar`
   - no se pueden reproducir ni marcar como vistos
 - La serie también entra en la pantalla **"Próximamente"** del menú (Hoy, Esta semana, Más adelante).
+- **Decisión de Ber (6 dic, beta 32):** en la pantalla Próximamente entran solas **las series que estás viendo en Simkl** (aunque no estén en el disco), más las que tengan el interruptor prendido. Estilo "Next" de la app de Simkl: carátula, nombre, "T3 E9 · jueves 22:00" y la cuenta grande a la derecha ("2 horas", "5 días"). Día y hora del calendario público de Simkl (`data.simkl.in/calendar/tv.json`, ~33 días); más allá, solo el día de TMDb (`next_episode_to_air`).
+- **Hecho en la beta 32:** pantalla e interruptor en la ficha. **Falta:** la sección gris de capítulos por salir dentro de la ficha de la serie.
 - Cuando un capítulo se estrena y el archivo aparece en el disco, se "enciende" y pasa a la lista normal.
 - Si TMDb marca la serie como finalizada, el interruptor se apaga solo y avisa "Serie finalizada".
 

@@ -285,6 +285,17 @@ object Simkl {
         }
     }
 
+    /** Próximamente (beta 32): las series que estás viendo en Simkl (IDs de TMDb). Vacío si no hay sesión. */
+    suspend fun watchingShows(): Set<Long> {
+        if (!connected) return emptySet()
+        val showImdb = Library.dao.titlesNow().filter { it.type == "tv" && it.imdbId.isNotBlank() }.associate { it.imdbId to it.tmdbId }
+        val out = LinkedHashSet<Long>()
+        for (type in listOf("shows", "anime")) {
+            runCatching { out += parseWatching(authed("GET", "/sync/all-items/$type/watching").json(), showImdb) }
+        }
+        return out
+    }
+
     // ------------------------------------------------------------------ Sincronización
 
     /**

@@ -76,7 +76,7 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
     SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
-    PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, "Los próximos capítulos de las series con «Próximamente» prendido: hoy, esta semana y más adelante."),
+    PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, ""),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
     INDEX("Index", Icons.Outlined.Storage, ""),
     AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
@@ -141,6 +141,8 @@ data class LibView(
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
 fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
     when (section) {
+        // Como el "Next" de Simkl (beta 32).
+        Section.PROXIMAMENTE -> soonItems(lib.lib, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
         Section.INDEX -> {
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }

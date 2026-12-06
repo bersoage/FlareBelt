@@ -65,6 +65,15 @@ fun parseAllItems(j: JSONObject, movieImdb: Map<String, Long>, showImdb: Map<Str
     return Remote(watched, notWatched, shows)
 }
 
+/** Próximamente (beta 32): IDs de TMDb de las series que se están viendo en Simkl (`/sync/all-items/shows/watching`). */
+fun parseWatching(j: JSONObject, showImdb: Map<String, Long>): Set<Long> {
+    val out = LinkedHashSet<Long>()
+    for (kind in listOf("shows", "anime")) j.optJSONArray(kind)?.forEachObj { s ->
+        if (s.optString("status", "watching") == "watching") tmdbOf(s.optJSONObject("show")?.optJSONObject("ids"), showImdb)?.let { out += it }
+    }
+    return out
+}
+
 /** Claves de lo que sigue en las listas de Simkl (respuesta con `extended=ids_only`), para ver qué se sacó. */
 fun parseIds(j: JSONObject, movieImdb: Map<String, Long>, showImdb: Map<String, Long>): Set<String> {
     val out = HashSet<String>()

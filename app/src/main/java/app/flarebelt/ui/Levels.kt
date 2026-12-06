@@ -476,6 +476,12 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 val g = guessOf(s.episodes.first().versions.first().path) as? Guess.Episode
                 Nav.open(Level.SearchL(s.fingerprints, false, g?.show ?: s.title, g?.year, s.key))
             }
+            // Interruptor «Próximamente» (beta 32): la serie entra en la pantalla Próximamente. Mismo botón, cambia el texto.
+            if (s.tmdbId > 0) Pill(if (app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) "✓ Próximamente" else "Próximamente", Modifier.keep("serie/prox", "serie/aldia")) {
+                val on = !app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)
+                app.flarebelt.scan.SoonRepo.toggle(s.tmdbId)
+                Aviso.show(if (on) "Va a aparecer en Próximamente" else "Ya no aparece en Próximamente (salvo que la estés viendo en Simkl)")
+            }
             // "Al día" y su "Deshacer" son el mismo botón (si cambiara de tipo, el foco se escapa).
             Pill(
                 when { busy == "todo" -> "Buscando capítulos…"; undo != null -> "Deshacer «Al día»"; else -> "Al día" },

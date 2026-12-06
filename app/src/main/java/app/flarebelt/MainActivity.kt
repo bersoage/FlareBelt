@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         Player.init(this)
         Player.launch = { playLauncher.launch(it) }
         app.flarebelt.simkl.Simkl.init(this)
+        app.flarebelt.scan.SoonRepo.init(this)
         app.flarebelt.scan.Remover.systemAsk = { sender, done ->
             deleteDone = done
             deleteLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())

@@ -58,3 +58,10 @@ class SimklTest {
         assertNull(scrobbleBody("f1", 5.0, ids))
     }
 }
+
+class SimklWatchingTest {
+    @org.junit.Test fun viendo() {
+        val j = org.json.JSONObject("""{"shows":[{"status":"watching","show":{"ids":{"tmdb":"100"}}},{"status":"completed","show":{"ids":{"tmdb":"200"}}},{"show":{"ids":{"imdb":"tt1"}}}]}""")
+        kotlin.test.assertEquals(setOf(100L, 300L), app.flarebelt.simkl.parseWatching(j, mapOf("tt1" to 300L)))
+    }
+}

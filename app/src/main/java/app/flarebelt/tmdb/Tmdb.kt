@@ -54,6 +54,26 @@ object Tmdb {
     fun movie(id: Long): Details = details("/movie/$id", "title", "original_title", "release_date")
     fun tv(id: Long): Details = details("/tv/$id", "name", "original_name", "first_air_date")
 
+    /** Próximamente (beta 32): nombre, póster, si terminó y el próximo capítulo a emitirse (temporada 0 = ninguno anunciado). */
+    data class Next(val id: Long, val title: String, val poster: String, val ended: Boolean, val season: Int, val episode: Int, val name: String, val date: String)
+
+    fun next(id: Long): Next {
+        val j = get("/tv/$id", mapOf("language" to "es-AR"))
+        val n = j.optJSONObject("next_episode_to_air")
+        val status = j.optString("status")
+        fun s(o: org.json.JSONObject, k: String) = o.optString(k).takeIf { it != "null" }.orEmpty()
+        return Next(
+            id = id,
+            title = s(j, "name").ifBlank { s(j, "original_name") },
+            poster = s(j, "poster_path"),
+            ended = status == "Ended" || status == "Canceled",
+            season = n?.optInt("season_number") ?: 0,
+            episode = n?.optInt("episode_number") ?: 0,
+            name = n?.let { s(it, "name") }.orEmpty(),
+            date = n?.let { s(it, "air_date") }.orEmpty(),
+        )
+    }
+
     /** Números de temporada de una serie (beta 26, para "Al día"): sin especiales. */
     fun seasonNumbers(id: Long): List<Int> {
         val a = get("/tv/$id", emptyMap()).optJSONArray("seasons") ?: return emptyList()
