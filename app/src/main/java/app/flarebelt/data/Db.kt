@@ -121,9 +121,6 @@ interface LibDao {
     @Query("SELECT * FROM files WHERE id = :id")
     suspend fun file(id: Long): FileRow?
 
-    @Query("SELECT * FROM sources WHERE id = :id")
-    suspend fun source(id: Long): SourceRow?
-
     // Visto y posición (beta 16)
     @Query("SELECT * FROM watch")
     fun watches(): Flow<List<WatchRow>>
