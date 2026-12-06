@@ -129,6 +129,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
     when (section) {
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
+            item { SizeCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
@@ -260,12 +261,36 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
                 color = Fb.Texto2,
             )
             Button(
-                onClick = { scope.launch { update.checkNow() } },
-                enabled = !update.checking,
+                // Nunca se desactiva (perdería el foco y la tele lo manda al menú): si está ocupado, lo dice.
+                onClick = { if (!update.checking) scope.launch { update.checkNow() } },
                 colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
                 modifier = first.focusRing(RoundedCornerShape(50)),
             ) { Text(if (update.checking) "Buscando…" else "Buscar actualizaciones") }
             update.message?.let { Text(it, color = Fb.Texto2) }
+        }
+    }
+}
+
+/** Ajustes → Tamaño de la interfaz (Chico / Normal / Grande). */
+@Composable
+private fun SizeCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Tamaño de la interfaz", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UiSize.entries.forEach { sz ->
+                    val on = SizePref.current == sz
+                    Button(
+                        onClick = { SizePref.set(ctx, sz) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
+                            contentColor = if (on) Color.White else Fb.AcentoSuave,
+                        ),
+                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                    ) { Text(if (on) "✓ " + sz.label else sz.label) }
+                }
+            }
         }
     }
 }

@@ -114,16 +114,14 @@ fun UpdateDialog(state: UpdateState) {
         },
         confirmButton = {
             TextButton(
-                enabled = !state.downloading,
                 modifier = Modifier.focusRing(),
-                onClick = { scope.launch { state.install(ctx) } },
-            ) { Text(if (state.error != null) "Reintentar" else "Actualizar") }
+                onClick = { if (!state.downloading) scope.launch { state.install(ctx) } },
+            ) { Text(if (state.downloading) "Bajando…" else if (state.error != null) "Reintentar" else "Actualizar") }
         },
         dismissButton = {
             TextButton(
-                enabled = !state.downloading,
                 modifier = Modifier.focusRing(),
-                onClick = { state.showDialog = false; state.error = null },
+                onClick = { if (!state.downloading) { state.showDialog = false; state.error = null } },
             ) { Text("Más tarde") }
         },
     )

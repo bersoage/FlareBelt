@@ -66,6 +66,9 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - **← es la única excepción:** cuando ya no queda nada a la izquierda, salta al menú lateral, al ítem de la **sección actual** (nunca cambia de sección sin querer). Funciona desde cualquier nivel.
 - **Volver:** sube **un nivel por vez** (capítulo → temporada → serie → Series → menú). Al subir, el foco cae en lo que se había elegido (si volvés de "Temporada 3", quedás sobre "Temporada 3"). Con un cartel abierto, Volver solo cierra el cartel. Desde el menú lateral, sale de la app.
 - **→ desde el menú:** vuelve exactamente adonde estabas (mismo nivel y mismo elemento), no al principio.
+- **Un botón con foco nunca se desactiva.** Si está ocupado (buscando, escaneando, conectando), lo dice en su texto y no hace nada si se lo vuelve a apretar. La respuesta aparece ahí mismo. (Un botón desactivado pierde el foco y la tele lo manda a cualquier lado.)
+- **El menú solo cambia de sección cuando el usuario se mueve dentro del menú**, nunca porque la app mandó el foco ahí.
+- **Tamaño:** en la tele, "Normal" es un 25 % más chico que el tamaño estándar de Android; en Ajustes se elige Chico / Normal / Grande. El menú lateral tiene que entrar entero (si no entra, se desplaza).
 
 ## Pantallas sin maqueta todavía
 

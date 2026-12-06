@@ -158,8 +158,8 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                 Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(onClick = { scope.launch { Library.scanAll(clean = false) } }, enabled = !busy, modifier = Modifier.focusRing(btnRound)) { Text("Escanear ahora") }
-                OutlinedButton(onClick = { dlg = Dlg.Clean }, enabled = !busy, modifier = Modifier.focusRing(btnRound)) { Text("Reindexar y limpiar") }
+                OutlinedButton(onClick = { if (!busy) scope.launch { Library.scanAll(clean = false) } }, modifier = Modifier.focusRing(btnRound)) { Text(if (busy) "Escaneando…" else "Escanear ahora") }
+                OutlinedButton(onClick = { if (!busy) dlg = Dlg.Clean }, modifier = Modifier.focusRing(btnRound)) { Text("Reindexar y limpiar") }
             }
             Library.status?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -400,9 +400,10 @@ private fun PcFormDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !working && host.isNotBlank(),
                 modifier = Modifier.focusRing(),
                 onClick = {
+                    if (working) return@TextButton
+                    if (host.isBlank()) { error = "Falta la IP o el nombre de la PC."; return@TextButton }
                     working = true; error = null
                     val p = pc()
                     scope.launch {
@@ -419,15 +420,19 @@ private fun PcFormDialog(
                         }
                     }
                 },
-            ) { Text(if (edit == null) "Conectar y elegir carpeta" else "Probar y guardar") }
+            ) { Text(if (working) "Conectando…" else if (edit == null) "Conectar y elegir carpeta" else "Probar y guardar") }
         },
         dismissButton = {
             Row {
                 if (edit != null) TextButton(
-                    enabled = !working && host.isNotBlank(), modifier = Modifier.focusRing(),
-                    onClick = { val p = pc(); scope.launch { Library.savePc(p); onSaved() } },
+                    modifier = Modifier.focusRing(),
+                    onClick = {
+                        if (working) return@TextButton
+                        if (host.isBlank()) { error = "Falta la IP o el nombre de la PC."; return@TextButton }
+                        val p = pc(); scope.launch { Library.savePc(p); onSaved() }
+                    },
                 ) { Text("Guardar sin probar") }
-                TextButton(enabled = !working, onClick = onCancel, modifier = Modifier.focusRing()) { Text("Cancelar") }
+                TextButton(onClick = { if (!working) onCancel() }, modifier = Modifier.focusRing()) { Text("Cancelar") }
             }
         },
     )
@@ -497,8 +502,7 @@ private fun FolderBrowser(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { PickRow((if (!rootPickable && path.isEmpty()) "🖧  " else "📁  ") + d + if (joinPath(path, d) in marked) "  ✓" else "") { path = joinPath(path, d) } }
                                 TextButton(
-                                    enabled = !picked,
-                                    onClick = { picked = true; onPick(joinPath(path, d)) },
+                                    onClick = { if (!picked) { picked = true; onPick(joinPath(path, d)) } },
                                     modifier = Modifier.focusRing(RoundedCornerShape(50)),
                                 ) { Text("Indexar") }
                             }
@@ -509,8 +513,7 @@ private fun FolderBrowser(
         },
         confirmButton = {
             TextButton(
-                enabled = error == null && dirs != null && !picked && (rootPickable || path.isNotEmpty()),
-                onClick = { picked = true; onPick(path) },
+                onClick = { if (error == null && dirs != null && !picked && (rootPickable || path.isNotEmpty())) { picked = true; onPick(path) } },
                 modifier = Modifier.focusRing(),
             ) { Text("Indexar esta carpeta") }
         },

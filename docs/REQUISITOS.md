@@ -35,6 +35,14 @@ Regla de oro: **"no está" no es lo mismo que "no lo puedo ver"**.
 - El índice se guarda en el dispositivo. No se recorre la red cada vez que se abre la app.
 - Escaneo automático: al abrir la app y periódicamente en segundo plano. Agrega lo nuevo.
 
+## 2b. Tres grupos: Pelis, Series y Otros videos
+
+Pedido de Ber (2026-12-06), para la etapa de TMDb:
+
+- **Pelis:** lo que TMDb reconoce como película.
+- **Series:** lo que TMDb reconoce como capítulo de una serie.
+- **Otros videos:** lo que no está en ninguna base de datos (videos del perro, personales, etc.). Tienen **sección propia en el menú**, ordenados por carpeta y fecha, y se pueden pasar a mano a Peli o Serie si TMDb no los reconoció.
+
 ## 3. Huella de archivo: renombrar y mover sin duplicar
 
 Problema de NOVA: si cambiás el nombre de un archivo o lo movés de carpeta, lo toma como nuevo y aparece en "recién agregados".

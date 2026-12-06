@@ -55,6 +55,10 @@ import app.flarebelt.ui.Fb
 import app.flarebelt.ui.FlareTheme
 import app.flarebelt.ui.Logo
 import app.flarebelt.ui.LibView
+import app.flarebelt.ui.SizePref
+import app.flarebelt.ui.Sized
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import app.flarebelt.ui.CrashDialog
 import app.flarebelt.diag.Crash
 import app.flarebelt.ui.MissingDialog
@@ -88,13 +92,16 @@ class MainActivity : ComponentActivity() {
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
         Library.init(this)
+        SizePref.load(this)
         setContent {
             FlareTheme {
-                val lib = rememberLib()
-                if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
-                UpdateDialog(update)
-                if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
-                CrashDialog()
+                Sized(tv) {
+                    val lib = rememberLib()
+                    if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
+                    UpdateDialog(update)
+                    if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
+                    CrashDialog()
+                }
             }
         }
     }
@@ -142,16 +149,23 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     val content = remember { FocusRequester() }
     var inContent by remember { mutableStateOf(false) }
     val list = remember(section) { LazyListState() }
-    // Volver: por ahora solo existe el nivel 1, así que sube al menú. Con un cartel abierto lo cierra el cartel.
-    BackHandler(enabled = inContent) { runCatching { menu.getValue(section).requestFocus() } }
+    // ¿El foco viene de moverse dentro del menú? Solo así un ítem del menú cambia la sección
+    // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
+    val movingInMenu = remember { booleanArrayOf(false) }
     LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
         Column(
-            Modifier.width(260.dp).fillMaxHeight().background(Fb.Menu).padding(horizontal = 20.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier
+                .width(220.dp)
+                .fillMaxHeight()
+                .background(Fb.Menu)
+                // Si algún día no entran todos, el menú se desplaza al bajar con el control.
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(Modifier.padding(start = 12.dp, bottom = 28.dp)) { Logo(28) }
+            Box(Modifier.padding(start = 12.dp, bottom = 18.dp)) { Logo(24) }
             Section.entries.forEach { s ->
                 val selected = s == section
                 Row(
@@ -159,11 +173,16 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         .fillMaxWidth()
                         .focusRequester(menu.getValue(s))
                         .focusProperties { right = content }
-                        .onFocusChanged { if (it.isFocused) section = s }
+                        .onFocusChanged {
+                            if (it.isFocused) {
+                                if (movingInMenu[0]) section = s
+                                movingInMenu[0] = true
+                            }
+                        }
                         .focusRing(RoundedCornerShape(14.dp))
                         .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
                         .clickable { section = s }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(s.icon, null, tint = if (selected) Fb.AcentoSuave else Fb.Texto2, modifier = Modifier.size(24.dp))
@@ -181,7 +200,14 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .onFocusChanged { inContent = it.hasFocus }
+                .onFocusChanged { inContent = it.hasFocus; if (it.hasFocus) movingInMenu[0] = false }
+                // Volver (por ahora solo hay nivel 1): sube al menú, al ítem de esta sección.
+                // Con un cartel abierto, Volver lo cierra el cartel.
+                .onPreviewKeyEvent { e ->
+                    if (e.key != Key.Back || !inContent) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyUp) runCatching { menu.getValue(section).requestFocus() }
+                    true
+                }
                 // ← sin nada más a la izquierda: al menú, al ítem de esta sección. ↑ ↓ → en el borde: se queda.
                 .focusProperties {
                     exit = { dir -> if (dir == FocusDirection.Left) menu.getValue(section) else FocusRequester.Cancel }
@@ -191,10 +217,10 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 // (apuntar a uno que todavía no se dibujó cerraba la app, beta 8).
                 .focusRestorer()
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+            contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            item { Text(section.label, style = MaterialTheme.typography.displayMedium, color = Fb.Texto) }
+            item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
             sectionItems(section, update, lib, compact = false, first = Modifier)
         }
     }
