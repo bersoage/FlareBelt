@@ -282,8 +282,11 @@ object Simkl {
 
     // ------------------------------------------------------------------ Sincronización
 
-    /** Al abrir la app y cada tanto: como mucho cada 5 minutos, salvo [force]. */
-    fun syncSoon() { if (connected && System.currentTimeMillis() - lastSync > 5 * 60_000L) scope.launch { sync(force = false) } }
+    /**
+     * Al entrar a la app y cada 10 minutos con la app abierta (beta 30), como mucho una vez por minuto.
+     * Es liviano: primero solo /sync/activities, y baja datos únicamente si algo cambió en Simkl.
+     */
+    fun syncSoon() { if (connected && System.currentTimeMillis() - lastSync > 60_000L) scope.launch { sync(force = false) } }
 
     fun syncNow() { if (connected) scope.launch { sync(force = true) } }
 

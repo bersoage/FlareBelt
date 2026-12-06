@@ -107,6 +107,7 @@ import app.flarebelt.update.Updater
 
 class MainActivity : ComponentActivity() {
     private val update = UpdateState()
+    private var simklLoop: kotlinx.coroutines.Job? = null
 
     /** Vuelve del reproductor con hasta dónde se vio (docs/REQUISITOS.md §10). */
     private val playLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { Player.onResult(it.data) }
@@ -168,6 +169,19 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         lifecycleScope.launch { update.checkOnStart() }
         lifecycleScope.launch { Library.autoScan() }
+        // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada 10 minutos.
+        simklLoop?.cancel()
+        simklLoop = lifecycleScope.launch {
+            while (true) {
+                app.flarebelt.simkl.Simkl.syncSoon()
+                delay(10 * 60_000L)
+            }
+        }
+    }
+
+    override fun onStop() {
+        simklLoop?.cancel(); simklLoop = null
+        super.onStop()
     }
 
     /** Android 13+: el aviso de "indexando" necesita permiso. Se pide una sola vez. */
