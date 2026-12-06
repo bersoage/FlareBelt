@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
                             confirmButton = { TextButton(onClick = { Player.notice = null }, modifier = Modifier.focusRing()) { Text("Entendido") } },
                         )
                     }
+                    app.flarebelt.ui.AvisoHost()
                 }
             }
         }

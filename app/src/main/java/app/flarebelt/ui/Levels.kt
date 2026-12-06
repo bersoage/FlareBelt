@@ -500,15 +500,33 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     }
 }
 
-/** Pregunta con dos botones; el foco arranca en "sí" (beta 26). */
+/**
+ * Pregunta con dos botones; el foco arranca en "sí" (beta 26).
+ * [note] va en un renglón aparte y resaltado. [danger]: lo que no se deshace, el foco arranca en "no" (beta 27).
+ */
 @Composable
-private fun Ask(text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
+private fun Ask(
+    text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit,
+    title: String? = null, note: String? = null, danger: Boolean = false,
+) {
     val f = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onNo, containerColor = Fb.Superficie,
-        text = { Text(text, color = Fb.Texto) },
-        confirmButton = { TextButton(onClick = onYes, modifier = Modifier.focusRequester(f).focusRing()) { Text(yes) } },
-        dismissButton = { TextButton(onClick = onNo, modifier = Modifier.focusRing()) { Text(no) } },
+        title = title?.let { { Text(it, color = Fb.Texto) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(text, color = Fb.Texto2)
+                if (note != null) Text(note, color = if (danger) Fb.Empezada else Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onYes, modifier = (if (danger) Modifier else Modifier.focusRequester(f)).focusRing()) {
+                Text(yes, color = if (danger) Fb.Empezada else Color.Unspecified)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onNo, modifier = (if (danger) Modifier.focusRequester(f) else Modifier).focusRing()) { Text(no) }
+        },
     )
     LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; runCatching { f.requestFocus() } }
 }
@@ -615,22 +633,21 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
             }
         }
     }
-    if (quit) AlertDialog(
-        onDismissRequest = { quit = false }, containerColor = Fb.Superficie,
-        title = { Text("¿Quitar de la biblioteca?", color = Fb.Texto) },
-        text = {
-            Text(
-                "${v.fileName}\n\nEl archivo queda en el disco y no se vuelve a agregar al escanear. Se deshace en Ajustes → Excluidos.",
-                color = Fb.Texto2,
-            )
+    // Sí / No con el camino de vuelta a la vista, y aviso al terminar (beta 27).
+    if (quit) Ask(
+        "${v.fileName}\n\nEl archivo queda en el disco y no se vuelve a agregar al escanear.",
+        "Sí", "No",
+        title = "¿Seguro que querés quitarla de la biblioteca?",
+        note = "Para volver a mostrarla: Ajustes → Excluidos.",
+        onYes = {
+            quit = false
+            scope.launch {
+                app.flarebelt.scan.Remover.exclude(listOf(v.fingerprint), v.fileName)
+                Aviso.show("Quitada · Volvé a mostrarla en Ajustes → Excluidos")
+                if (last) Nav.back()
+            }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                quit = false
-                scope.launch { app.flarebelt.scan.Remover.exclude(listOf(v.fingerprint), v.fileName); if (last) Nav.back() }
-            }, modifier = Modifier.focusRing()) { Text("Quitar") }
-        },
-        dismissButton = { TextButton(onClick = { quit = false }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        onNo = { quit = false },
     )
     copies?.let { list ->
         AlertDialog(
@@ -650,21 +667,22 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
             confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
         )
     }
+    // Sí / No con el foco en "No": un OK de más con el control no borra nada (beta 27).
     sure?.let { c ->
-        AlertDialog(
-            onDismissRequest = { sure = null }, containerColor = Fb.Superficie,
-            title = { Text("¿Seguro?", color = Fb.Texto) },
-            text = { Text("Se borra del disco:\n${c.where}\n\nNo se puede deshacer. Lo visto queda guardado.", color = Fb.Texto2) },
-            confirmButton = {
-                TextButton(onClick = {
-                    sure = null
-                    scope.launch {
-                        val err = app.flarebelt.scan.Remover.delete(c)
-                        result = err ?: "Listo, se borró."
-                    }
-                }, modifier = Modifier.focusRing()) { Text("Eliminar", color = Fb.Empezada) }
+        Ask(
+            "Se borra del disco:\n${c.where}\n\nLo visto queda guardado.",
+            "Sí", "No",
+            title = "¿Seguro que querés borrar el archivo?",
+            note = "No se puede deshacer.",
+            danger = true,
+            onYes = {
+                sure = null
+                scope.launch {
+                    val err = app.flarebelt.scan.Remover.delete(c)
+                    result = err ?: "Listo, se borró."
+                }
             },
-            dismissButton = { TextButton(onClick = { sure = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+            onNo = { sure = null },
         )
     }
     result?.let { r ->
