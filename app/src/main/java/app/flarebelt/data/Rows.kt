@@ -119,3 +119,23 @@ data class ScanStateRow(
     val skipped: String = "",
     val updatedAt: Long = 0,
 )
+
+/**
+ * Lo visto y la posición para retomar (docs/REQUISITOS.md §10). Es de la peli o del capítulo, no del archivo:
+ * vale para todas sus versiones.
+ * - [key]: la peli (`m123`), el capítulo (`t456:1:2`, serie:temporada:capítulo) u otro video (`f` + huella).
+ * - [position] y [duration] en milisegundos; [watched] = vista. [lastPlayed]: para "Seguir viendo".
+ */
+@Entity(tableName = "watch")
+data class WatchRow(
+    @PrimaryKey val key: String,
+    val position: Long = 0,
+    val duration: Long = 0,
+    val watched: Boolean = false,
+    val watchedAt: Long = 0,
+    val lastPlayed: Long = 0,
+) {
+    /** Empezada: tiene posición guardada y no está vista. */
+    val started get() = !watched && position > 0
+    val percent get() = if (duration > 0) (position * 100 / duration).toInt().coerceIn(0, 100) else 0
+}

@@ -5,8 +5,10 @@ import java.util.Locale
 
 /*
  * Orden y filtro de Pelis y Series (docs/REQUISITOS.md §6). Todo en las dos direcciones.
- * "No vistas" y "Empezadas" llegan con la reproducción (hace falta saber qué se vio).
+ * Filtro del "ojito": Todas, No vistas, Empezadas (beta 16, con la reproducción).
  */
+
+enum class WatchFilter(val label: String) { TODAS("Todas"), NO_VISTAS("No vistas"), EMPEZADAS("Empezadas") }
 
 enum class MovieSort(val label: String) { ESTRENO("Estreno"), NOMBRE("Nombre"), AGREGADA("Agregada"), PUNTAJE("Puntaje"), TAMANO("Tamaño") }
 
@@ -18,8 +20,8 @@ val Movie.is4K get() = versions.any { it.quality == "4K" }
 val Show.is4K get() = episodes.any { e -> e.versions.any { it.quality == "4K" } }
 
 /** Sin fecha o sin puntaje van siempre al final, en cualquier dirección. */
-fun sortMovies(list: List<Movie>, by: MovieSort, asc: Boolean, only4K: Boolean = false): List<Movie> {
-    val l = if (only4K) list.filter { it.is4K } else list
+fun sortMovies(list: List<Movie>, by: MovieSort, asc: Boolean, only4K: Boolean = false, filter: WatchFilter = WatchFilter.TODAS): List<Movie> {
+    val l = list.filter { (!only4K || it.is4K) && filter.keeps(it.watched, it.started) }
     val byName = Comparator<Movie> { a, b -> names.compare(a.title, b.title) }
     return when (by) {
         MovieSort.NOMBRE -> l.sortedWith(if (asc) byName else byName.reversed())
@@ -30,8 +32,8 @@ fun sortMovies(list: List<Movie>, by: MovieSort, asc: Boolean, only4K: Boolean =
     }
 }
 
-fun sortShows(list: List<Show>, by: ShowSort, asc: Boolean, only4K: Boolean = false): List<Show> {
-    val l = if (only4K) list.filter { it.is4K } else list
+fun sortShows(list: List<Show>, by: ShowSort, asc: Boolean, only4K: Boolean = false, filter: WatchFilter = WatchFilter.TODAS): List<Show> {
+    val l = list.filter { (!only4K || it.is4K) && filter.keeps(it.watched, it.started) }
     val byName = Comparator<Show> { a, b -> names.compare(a.title, b.title) }
     return when (by) {
         ShowSort.NOMBRE -> l.sortedWith(if (asc) byName else byName.reversed())
@@ -52,3 +54,9 @@ private fun <T, K : Comparable<K>> lastIfEmpty(key: (T) -> K?, asc: Boolean, the
             else -> if (asc) x.compareTo(y) else y.compareTo(x)
         }
     }.then(then)
+
+private fun WatchFilter.keeps(watched: Boolean, started: Boolean) = when (this) {
+    WatchFilter.TODAS -> true
+    WatchFilter.NO_VISTAS -> !watched
+    WatchFilter.EMPEZADAS -> started
+}

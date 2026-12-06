@@ -151,6 +151,7 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
   - Menor al umbral: **empezada**, con la posición guardada en FlareBelt y en Simkl (playback), para retomar desde cualquier dispositivo.
 - **Con Simkl:** al abrir el video, `scrobble/start` con el porcentaje desde donde se retoma. Al volver, se informa cómo terminó. Si se cruzó el umbral propio, se agrega al historial directamente, porque el umbral de Simkl es un 80% fijo.
 - Si el reproductor elegido no devuelve nada: marcar a mano o estimar por el tiempo que estuvo abierto, **y avisar de esa limitación**.
+- **Hecho en la beta 16:** Reproducir / Retomar desde hh:mm:ss / Desde el principio / Marcar vista en la ficha; en series "Reproducir T1 E3" (el último empezado o el primero sin ver) y Vista/No vista por capítulo. OK sobre una versión la reproduce. Ajustes → Reproducción: JustAnotherPlayer o "Preguntar cada vez", y umbral 80/85/90/95%. Si el reproductor no devuelve nada, avisa. Tilde azul y barra de progreso en las carátulas, fila "Seguir viendo", sección Empezadas y filtro Todas/No vistas/Empezadas. Falta: Simkl (scrobble) y VLC.
 
 ## 11. Datos, backup y actualizaciones
 

@@ -1,6 +1,7 @@
 package app.flarebelt.scan
 
 import java.io.Closeable
+import java.io.InputStream
 
 /** Un archivo de video encontrado en una fuente. [path] es relativo a la raíz de la fuente, con "/". */
 data class Listed(val path: String, val size: Long)
@@ -38,6 +39,29 @@ interface SourceFs : Closeable {
 
     /** Lee exactamente [len] bytes desde [offset]. */
     fun read(path: String, offset: Long, len: Int): ByteArray
+
+    /**
+     * El archivo desde [offset] como flujo, para pasárselo al reproductor (beta 16).
+     * Por defecto lee de a pedazos con [read]; [size] hace falta para no pasarse del final.
+     */
+    fun open(path: String, offset: Long, size: Long): InputStream = object : InputStream() {
+        private var pos = offset
+        private var buf = ByteArray(0)
+        private var i = 0
+        private fun fill(): Boolean {
+            if (i < buf.size) return true
+            if (pos >= size) return false
+            buf = read(path, pos, minOf(1L shl 20, size - pos).toInt()); i = 0; pos += buf.size
+            return buf.isNotEmpty()
+        }
+        override fun read(): Int = if (fill()) buf[i++].toInt() and 0xFF else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (!fill()) return -1
+            val n = minOf(len, buf.size - i)
+            System.arraycopy(buf, i, b, off, n); i += n
+            return n
+        }
+    }
 
     /** Subcarpetas de [path] (relativo a la raíz), ordenadas, para elegir carpeta desde la app. */
     fun listDirs(path: String): List<String>

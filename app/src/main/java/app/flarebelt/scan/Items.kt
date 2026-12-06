@@ -4,6 +4,7 @@ import app.flarebelt.data.FileRow
 import app.flarebelt.data.MatchRow
 import app.flarebelt.data.SourceRow
 import app.flarebelt.data.TitleRow
+import app.flarebelt.data.WatchRow
 import java.text.Collator
 import java.util.Locale
 
@@ -45,12 +46,22 @@ data class Movie(
     val manual: Boolean = false,
     /** Imagen de fondo de TMDb (ruta, sin el tamaño). */
     val backdrop: String = "",
+    /** Visto y posición (null = nunca se reprodujo). */
+    val watch: WatchRow? = null,
 ) {
     val year get() = releaseDate.take(4)
     val available get() = versions.any { it.available }
+    val watched get() = watch?.watched == true
+    val started get() = watch?.started == true
 }
 
-data class Episode(val season: Int, val number: Int, val versions: List<Version>)
+data class Episode(val season: Int, val number: Int, val versions: List<Version>, val key: String = "", val watch: WatchRow? = null) {
+    val watched get() = watch?.watched == true
+    val started get() = watch?.started == true
+}
+
+fun episodeKey(showKey: String, season: Int, episode: Int) = "$showKey:$season:$episode"
+fun otherKey(fingerprint: String) = "f$fingerprint"
 
 data class Show(
     val key: String,
@@ -68,12 +79,19 @@ data class Show(
     val backdrop: String = "",
 ) {
     val year get() = firstAired.take(4)
+    val watchedCount get() = episodes.count { it.watched }
+    /** Todos los capítulos del disco vistos. */
+    val watched get() = episodes.isNotEmpty() && episodes.all { it.watched }
+    /** Alguno empezado o vistos algunos pero no todos. */
+    val started get() = !watched && episodes.any { it.started || it.watched }
+    /** Última vez que se vio algo (para "Seguir viendo"). */
+    val lastPlayed get() = episodes.maxOfOrNull { it.watch?.lastPlayed ?: 0 } ?: 0
     val fingerprints get() = episodes.flatMap { e -> e.versions.map { it.fingerprint } }
     val seasons get() = episodes.map { it.season }.distinct().sorted()
 }
 
 /** Video personal o algo que TMDb no reconoció (o que todavía no se buscó: [pending]). */
-data class OtherVideo(val version: Version, val folder: String, val pending: Boolean, val manual: Boolean = false)
+data class OtherVideo(val version: Version, val folder: String, val pending: Boolean, val manual: Boolean = false, val watch: WatchRow? = null)
 
 data class Lib(
     val movies: List<Movie> = emptyList(),
@@ -113,8 +131,10 @@ fun buildLib(
     files: List<FileRow>,
     matches: List<MatchRow>,
     titles: List<TitleRow>,
+    watches: List<WatchRow> = emptyList(),
     base: (SourceRow) -> String = { "" },
 ): Lib {
+    val seen = watches.associateBy { it.key }
     val src = sources.associateBy { it.id }
     val match = matches.associateBy { it.fingerprint }
     val title = titles.associateBy { it.key }
@@ -149,7 +169,7 @@ fun buildLib(
         when {
             m?.kind == "movie" && title["m${m.tmdbId}"] != null -> movieFiles.getOrPut("m${m.tmdbId}") { ArrayList() } += v
             m?.kind == "episode" && title["t${m.tmdbId}"] != null -> episodeFiles.getOrPut("t${m.tmdbId}") { ArrayList() } += m to v
-            else -> others += OtherVideo(v, v.path.substringBeforeLast('/', ""), pending = m == null, manual = m?.manual == true)
+            else -> others += OtherVideo(v, v.path.substringBeforeLast('/', ""), pending = m == null, manual = m?.manual == true, watch = seen[otherKey(v.fingerprint)])
         }
     }
 
@@ -161,6 +181,7 @@ fun buildLib(
             versions = vs.sortedWith(versionOrder),
             manual = vs.any { match[it.fingerprint]?.manual == true },
             backdrop = t.backdrop,
+            watch = seen[key],
         )
     }
         // Por fecha de estreno exacta, la más nueva primero (docs/REQUISITOS.md §4: siempre la mundial).
@@ -169,7 +190,10 @@ fun buildLib(
     val shows = episodeFiles.map { (key, eps) ->
         val t = title.getValue(key)
         val episodes = eps.groupBy { (m, _) -> m.season to m.episode }
-            .map { (se, list) -> Episode(se.first, se.second, list.map { it.second }.sortedWith(versionOrder)) }
+            .map { (se, list) ->
+                val k = episodeKey(key, se.first, se.second)
+                Episode(se.first, se.second, list.map { it.second }.sortedWith(versionOrder), k, seen[k])
+            }
             .sortedWith(compareBy({ it.season }, { it.number }))
         Show(
             key, t.tmdbId, t.title, t.originalTitle, t.overview, t.releaseDate, t.poster, t.rating,

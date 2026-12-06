@@ -28,6 +28,9 @@ class LocalFs(private val root: File) : SourceFs {
             b
         }
 
+    override fun open(path: String, offset: Long, size: Long): java.io.InputStream =
+        java.io.FileInputStream(File(root, path)).also { it.channel.position(offset) }
+
     override fun listDirs(path: String): List<String> =
         (File(root, path).listFiles() ?: throw IOException("No se puede leer ${File(root, path).path}"))
             .filter { it.isDirectory && !it.name.startsWith(".") }

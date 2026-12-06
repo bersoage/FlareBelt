@@ -83,7 +83,7 @@ val intent = Intent(Intent.ACTION_VIEW).apply {
 // resultado: "end_by" = "playback_completion" | "user", "position", "duration" (ms)
 ```
 
-- Para SMB: el reproductor tiene que poder abrir la ruta. Pasar un `smb://` si el reproductor lo soporta, o servir el archivo con un pequeño servidor HTTP local o un `ContentProvider`. **A validar con JustAnotherPlayer.**
+- **Resuelto (beta 16):** todos los archivos (tele, USB y SMB) se le pasan al reproductor por un servidor HTTP propio en `127.0.0.1` (`play/StreamServer.kt`), con saltos (Range) y una clave al azar en la dirección, como hace NOVA. JustAnotherPlayer abre `http` sin nada especial.
 - VLC usa sus propios extras de resultado: implementar un adaptador por reproductor.
 
 ## Datos y backup

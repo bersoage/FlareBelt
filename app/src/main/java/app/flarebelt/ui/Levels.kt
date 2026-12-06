@@ -57,6 +57,10 @@ import app.flarebelt.scan.Version
 import app.flarebelt.scan.cleanTitle
 import app.flarebelt.scan.humanSize
 import app.flarebelt.tmdb.Tmdb
+import app.flarebelt.play.Player
+import app.flarebelt.data.WatchRow
+import app.flarebelt.scan.clock
+import app.flarebelt.scan.otherKey
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -209,6 +213,21 @@ private fun VersionCard(v: Version, extra: String? = null, onClick: () -> Unit =
 
 private fun guessOf(path: String) = NameParser.parse(path)
 
+/** "Vista ✓" o "Empezada 22%" (null = sin ver). */
+private fun watchBadge(w: WatchRow?): String? = when {
+    w == null -> null
+    w.watched -> "Vista ✓"
+    w.started -> "Empezada ${w.percent}%"
+    else -> null
+}
+
+private fun watchLine(w: WatchRow?): String? = when {
+    w == null -> null
+    w.watched -> "Vista el ${java.text.SimpleDateFormat("d MMM yyyy", Locale("es")).format(java.util.Date(w.watchedAt.takeIf { it > 0 } ?: w.lastPlayed))}"
+    w.started -> "Empezada: vas por ${clock(w.position)}" + (if (w.duration > 0) " de ${clock(w.duration)} (${w.percent}%)" else "")
+    else -> null
+}
+
 @Composable
 private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
@@ -224,15 +243,25 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             ),
             m.overview, compact,
         ) {
-            Pill("Buscar en TMDb", Modifier.focusRequester(first), strong = true) {
+            // Reproducir usa la mejor versión disponible (docs/REQUISITOS.md §13).
+            val best = m.versions.firstOrNull { it.available } ?: m.versions.first()
+            val w = m.watch
+            if (w?.started == true) {
+                Pill("Retomar desde ${clock(w.position)}", Modifier.focusRequester(first), strong = true) { scope.launch { Player.play(best, m.key, m.title) } }
+                Pill("Desde el principio") { scope.launch { Player.play(best, m.key, m.title, fromStart = true) } }
+            } else {
+                Pill("Reproducir", Modifier.focusRequester(first), strong = true) { scope.launch { Player.play(best, m.key, m.title) } }
+            }
+            Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
+            Pill("Buscar en TMDb") {
                 val g = guessOf(m.versions.first().path) as? Guess.Movie
                 Nav.open(Level.SearchL(fps, true, g?.title ?: m.title, g?.year ?: m.year.toIntOrNull(), m.key, m.versions.map { versionText(it) + " · " + it.fileName }))
             }
             if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
         }
-        Text(if (m.versions.size == 1) "Versión" else "Versiones (${m.versions.size}), la mejor primero", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-        m.versions.forEach { VersionCard(it) }
-        Text("Reproducir llega con la etapa de JustAnotherPlayer.", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
+        Text(if (m.versions.size == 1) "Versión" else "Versiones (${m.versions.size}), la mejor primero · OK sobre una para reproducirla", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+        m.versions.forEach { v -> VersionCard(v) { scope.launch { Player.play(v, m.key, m.title) } } }
     }
 }
 
@@ -246,12 +275,20 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             listOfNotNull(
                 listOfNotNull(s.year.ifEmpty { null }, if (s.rating > 0) "★ %.1f".format(Locale("es"), s.rating) else null).joinToString(" · ").ifEmpty { null },
                 if (s.original.isNotBlank() && s.original != s.title) "Título original: ${s.original}" else null,
-                "${s.episodes.size} capítulos en ${s.seasons.size} temporadas",
+                "${s.episodes.size} capítulos en ${s.seasons.size} temporadas · ${s.watchedCount} vistos",
                 if (s.manual) "Corregida a mano" else null,
             ),
             s.overview, compact,
         ) {
-            Pill("Buscar en TMDb", Modifier.focusRequester(first), strong = true) {
+            // Seguir: el último empezado; si no, el primero sin ver.
+            val next = s.episodes.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 } ?: s.episodes.firstOrNull { !it.watched }
+            if (next != null) {
+                val label = "T${next.season} E${next.number}"
+                Pill(if (next.started) "Retomar $label desde ${clock(next.watch!!.position)}" else "Reproducir $label", Modifier.focusRequester(first), strong = true) {
+                    scope.launch { Player.play(next.versions.first(), next.key, "${s.title} · $label") }
+                }
+            }
+            Pill("Buscar en TMDb", if (next == null) Modifier.focusRequester(first) else Modifier, strong = next == null) {
                 val g = guessOf(s.episodes.first().versions.first().path) as? Guess.Episode
                 Nav.open(Level.SearchL(s.fingerprints, false, g?.show ?: s.title, g?.year, s.key))
             }
@@ -261,11 +298,20 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             Text("Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
             eps.forEach { e ->
                 e.versions.forEach { v ->
-                    VersionCard(v, "Capítulo ${e.number}") { fix = e to v }
+                    val label = "T${e.season} E${e.number}"
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            VersionCard(v, listOfNotNull("Capítulo ${e.number}", watchBadge(e.watch)).joinToString(" · ")) {
+                                scope.launch { Player.play(v, e.key, "${s.title} · $label") }
+                            }
+                        }
+                        Pill(if (e.watched) "No vista" else "Vista") { scope.launch { Player.mark(e.key, !e.watched) } }
+                        Pill("Corregir") { fix = e to v }
+                    }
                 }
             }
         }
-        Text("OK sobre un capítulo: corregir temporada y número.", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        Text("OK sobre un capítulo: reproducir (retoma donde quedó).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
     fix?.let { (e, v) -> EpisodeFix(e, v) { fix = null } }
 }
@@ -327,8 +373,11 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
                 )
             }
             if (o.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(listOf(v.fingerprint)) } }
+            val k = otherKey(v.fingerprint)
+            Pill(if (o.watch?.watched == true) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(k, o.watch?.watched != true) } }
         }
-        VersionCard(v)
+        watchLine(o.watch)?.let { Text(it, color = Fb.AcentoSuave) }
+        VersionCard(v, watchBadge(o.watch)) { scope.launch { Player.play(v, otherKey(v.fingerprint), cleanTitle(v.fileName)) } }
     }
 }
 

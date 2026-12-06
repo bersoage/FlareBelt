@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.scan.MovieSort
 import app.flarebelt.scan.ShowSort
+import app.flarebelt.scan.WatchFilter
 
 /** Orden y filtro de Pelis y Series: se guardan y no se pierden al reiniciar (docs/REQUISITOS.md §6). */
 object ViewPrefs {
@@ -18,6 +19,8 @@ object ViewPrefs {
     var showSort by mutableStateOf(ShowSort.NOMBRE); private set
     var showAsc by mutableStateOf(true); private set
     var show4K by mutableStateOf(false); private set
+    var movieFilter by mutableStateOf(WatchFilter.TODAS); private set
+    var showFilter by mutableStateOf(WatchFilter.TODAS); private set
 
     fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -28,6 +31,8 @@ object ViewPrefs {
         showSort = ShowSort.entries.firstOrNull { it.name == p.getString("orden.series", null) } ?: ShowSort.NOMBRE
         showAsc = p.getBoolean("asc.series", true)
         show4K = p.getBoolean("4k.series", false)
+        movieFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.pelis", null) } ?: WatchFilter.TODAS
+        showFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.series", null) } ?: WatchFilter.TODAS
     }
 
     /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */
@@ -41,6 +46,12 @@ object ViewPrefs {
         showAsc = if (s == showSort) !showAsc else s == ShowSort.NOMBRE
         showSort = s
         prefs.edit().putString("orden.series", s.name).putBoolean("asc.series", showAsc).apply()
+    }
+
+    /** El "ojito": Todas, No vistas o Empezadas. */
+    fun pickFilter(series: Boolean, f: WatchFilter) {
+        if (series) { showFilter = f; prefs.edit().putString("filtro.series", f.name).apply() }
+        else { movieFilter = f; prefs.edit().putString("filtro.pelis", f.name).apply() }
     }
 
     fun toggle4K(series: Boolean) {

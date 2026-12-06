@@ -117,9 +117,28 @@ interface LibDao {
 
     @Query("SELECT * FROM files WHERE fingerprint = :fp")
     suspend fun filesWith(fp: String): List<FileRow>
+
+    @Query("SELECT * FROM files WHERE id = :id")
+    suspend fun file(id: Long): FileRow?
+
+    @Query("SELECT * FROM sources WHERE id = :id")
+    suspend fun source(id: Long): SourceRow?
+
+    // Visto y posición (beta 16)
+    @Query("SELECT * FROM watch")
+    fun watches(): Flow<List<WatchRow>>
+
+    @Query("SELECT * FROM watch WHERE `key` = :key")
+    suspend fun watch(key: String): WatchRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putWatch(w: WatchRow)
+
+    @Query("DELETE FROM watch WHERE `key` = :key")
+    suspend fun deleteWatch(key: String)
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class], version = 4, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class], version = 5, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -170,9 +189,18 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 16: lo visto y la posición para retomar. */
+        private val V4_V5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `watch` (`key` TEXT NOT NULL, `position` INTEGER NOT NULL, `duration` INTEGER NOT NULL, " +
+                        "`watched` INTEGER NOT NULL, `watchedAt` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+                )
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5).build().also { db = it }
         }
     }
 }

@@ -7,6 +7,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import app.flarebelt.bg.Background
+import app.flarebelt.play.Player
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import app.flarebelt.data.PcRow
 import app.flarebelt.data.SourceRow
@@ -98,6 +102,9 @@ import app.flarebelt.update.Updater
 class MainActivity : ComponentActivity() {
     private val update = UpdateState()
 
+    /** Vuelve del reproductor con hasta dónde se vio (docs/REQUISITOS.md §10). */
+    private val playLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { Player.onResult(it.data) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Crash.install(this)
@@ -105,6 +112,8 @@ class MainActivity : ComponentActivity() {
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
         Library.init(this)
+        Player.init(this)
+        Player.launch = { playLauncher.launch(it) }
         Background.schedule(this)
         askNotifications()
         SizePref.load(this)
@@ -118,6 +127,13 @@ class MainActivity : ComponentActivity() {
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
                     if (!update.showDialog) Library.asks.firstOrNull()?.let { MissingDialog(it) }
                     CrashDialog()
+                    Player.notice?.let { msg ->
+                        AlertDialog(
+                            onDismissRequest = { Player.notice = null }, containerColor = Fb.Superficie,
+                            text = { Text(msg, color = Fb.Texto) },
+                            confirmButton = { TextButton(onClick = { Player.notice = null }, modifier = Modifier.focusRing()) { Text("Entendido") } },
+                        )
+                    }
                 }
             }
         }
@@ -161,10 +177,12 @@ private fun rememberLib(): LibView {
     val matches by matchesFlow.collectAsState(initial = emptyList())
     val titlesFlow = remember { Library.dao.titles() }
     val titles by titlesFlow.collectAsState(initial = emptyList())
-    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles) {
+    val watchFlow = remember { Library.dao.watches() }
+    val watches by watchFlow.collectAsState(initial = emptyList())
+    val view by produceState(LibView(emptyList(), Lib(), emptyMap()), sources, files, pcs, matches, titles, watches) {
         value = withContext(Dispatchers.Default) {
             val bases = sourceBases(ctx, sources, pcs)
-            LibView(sources, buildLib(sources, files, matches, titles) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
+            LibView(sources, buildLib(sources, files, matches, titles, watches) { bases[it.id].orEmpty() }, files.groupingBy { it.sourceId }.eachCount(), pcs)
         }
     }
     return view

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -51,6 +52,7 @@ import app.flarebelt.scan.Version
 import app.flarebelt.scan.cleanTitle
 import app.flarebelt.scan.humanSize
 import app.flarebelt.tmdb.Tmdb
+import app.flarebelt.play.Player
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -65,7 +67,10 @@ fun fecha(isoDate: String): String = runCatching { dia.format(iso.parse(isoDate)
 
 /** Carátula enfocable: póster, insignia arriba a la derecha y título abajo. */
 @Composable
-fun Poster(title: String, sub: String, poster: String, badge: String?, dim: Boolean, modifier: Modifier, focus: Modifier = Modifier, onClick: () -> Unit) {
+fun Poster(
+    title: String, sub: String, poster: String, badge: String?, dim: Boolean, modifier: Modifier, focus: Modifier = Modifier,
+    seen: Boolean = false, progress: Float? = null, onClick: () -> Unit,
+) {
     Column(modifier) {
         Box(
             focus
@@ -96,6 +101,16 @@ fun Poster(title: String, sub: String, poster: String, badge: String?, dim: Bool
                         .background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
+            // Tilde azul en las vistas y barra de progreso en las empezadas (docs/UI.md).
+            if (seen) Text(
+                "✓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Fb.Acento, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 1.dp),
+            )
+            progress?.let { p ->
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0x99000000))) {
+                    Box(Modifier.fillMaxWidth(p.coerceIn(0.03f, 1f)).height(5.dp).background(Fb.Acento))
+                }
+            }
         }
         Text(title, color = Fb.Texto, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp, start = 3.dp, end = 3.dp))
@@ -111,7 +126,10 @@ fun MoviePoster(m: Movie, modifier: Modifier) {
         m.versions.size > 1 -> q.firstOrNull()?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
         else -> q.firstOrNull()
     }
-    Poster(m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, Nav.mark(m.key)) {
+    Poster(
+        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, Nav.mark(m.key),
+        seen = m.watched, progress = m.watch?.takeIf { it.started }?.let { it.percent / 100f },
+    ) {
         Nav.open(Level.MovieL(m.key), m.key)
     }
 }
@@ -120,7 +138,8 @@ fun MoviePoster(m: Movie, modifier: Modifier) {
 fun ShowPoster(s: Show, modifier: Modifier) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
     val sub = if (!ok) "Fuente desconectada" else "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
-    Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key)) { Nav.open(Level.ShowL(s.key), s.key) }
+    val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
+    Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
 }
 
 /** Grilla de carátulas dentro de la lista (una fila por ítem: así aguanta bibliotecas grandes). */
@@ -266,4 +285,45 @@ fun PausedDialog() {
         },
         dismissButton = { TextButton(onClick = later, modifier = Modifier.focusRing()) { Text("Más tarde") } },
     )
+}
+
+/** Ajustes → Reproducción: reproductor y umbral de visto (docs/REQUISITOS.md §10). */
+@Composable
+fun PlayerCard() {
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Reproducción", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text("Reproductor:", color = Fb.Texto2)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("just" to "JustAnotherPlayer", "otro" to "Preguntar cada vez").forEach { (v, label) ->
+                    ChoiceButton(label, Player.choice == v) { Player.choose(v) }
+                }
+            }
+            if (Player.choice == "just" && !Player.justInstalled) Text(
+                "JustAnotherPlayer no está instalado: mientras tanto Android pregunta con cuál abrir.",
+                color = Fb.Empezada, style = MaterialTheme.typography.bodySmall,
+            )
+            Text("Se marca como vista al llegar a:", color = Fb.Texto2)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(80, 85, 90, 95).forEach { v -> ChoiceButton("$v%", Player.threshold == v) { Player.chooseThreshold(v) } }
+            }
+            Text(
+                "Si la dejás antes, queda «Empezada» y la próxima vez retoma donde quedó.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/** Botón de opción: siempre el mismo botón, solo cambia el color (así no se pierde el foco). */
+@Composable
+fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
+            contentColor = if (on) Color.White else Fb.AcentoSuave,
+        ),
+        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+    ) { Text(if (on) "✓ $label" else label) }
 }

@@ -56,6 +56,7 @@ import app.flarebelt.scan.Movie
 import app.flarebelt.scan.Show
 import app.flarebelt.scan.MovieSort
 import app.flarebelt.scan.ShowSort
+import app.flarebelt.scan.WatchFilter
 import app.flarebelt.scan.is4K
 import app.flarebelt.scan.sortMovies
 import app.flarebelt.scan.sortShows
@@ -83,7 +84,7 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
 private val roadmap = listOf(
     "Esqueleto, firma, número de beta y actualizador desde GitHub",
     "Fuentes (TV, USB y carpeta de la PC por SMB) y escaneo con huella",
-    "Identificación con TMDb (la corrección a mano, más adelante)",
+    "Identificación con TMDb y corrección a mano",
     "Pantallas de TV: Inicio, Pelis, Series, fichas, orden y filtros",
     "Reproducción con JustAnotherPlayer y umbral de visto",
     "Simkl: login con código, sincronización y scrobble",
@@ -138,6 +139,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
             item { SizeCard() }
+            item { PlayerCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }
@@ -147,7 +149,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     Column {
                         Text("Próximamente en Ajustes", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
                         Text(
-                            "Cuenta de Simkl, reproductor (recomendado: JustAnotherPlayer), umbral de visto, carpeta de datos y backup.",
+                            "Cuenta de Simkl, carpeta de datos y backup.",
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -173,6 +175,8 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             }
             if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
             val cols = if (compact) 3 else 6
+            // Seguir viendo: pelis y series empezadas, la última que se vio primero.
+            posterRow("seguir", "Seguir viendo", continueList(l).take(cols), cols)
             // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
             val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
                 .sortedByDescending { it.first }.take(cols).map { it.second }
@@ -204,19 +208,38 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
             } else {
                 val cols = if (compact) 3 else 6
-                val shown = if (series) sortShows(l.shows, ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K)
-                else sortMovies(l.movies, ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K)
+                val shown = if (series) sortShows(l.shows, ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K, ViewPrefs.showFilter)
+                else sortMovies(l.movies, ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter)
                 item(key = "orden") { SortBar(series, first) }
                 item(key = "cuenta") {
+                    val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
+                    val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
                     Text(
-                        if (series) "${shown.size} series · ${l.episodeCount} capítulos" + (if (ViewPrefs.show4K) " · solo 4K" else "")
-                        else "${shown.size} pelis" + (if (ViewPrefs.movie4K) " · solo 4K" else ""),
+                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
+                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else ""),
                         color = Fb.Texto2,
                     )
                 }
-                if (shown.isEmpty()) item { Text("Ninguna en 4K todavía.", color = Fb.Texto2) }
+                if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
                 if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
                 else posterGrid(shown as List<Movie>, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
+            }
+        }
+        Section.EMPEZADAS -> {
+            val list = continueList(lib.lib)
+            if (list.isEmpty()) item {
+                Card(first.fillMaxWidth()) {
+                    Column {
+                        Text("Nada empezado", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text("Lo que dejes a medias aparece acá para retomarlo donde quedó.", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            } else {
+                item { Text("${list.size} empezadas · la última que viste primero", color = Fb.Texto2) }
+                val cols = if (compact) 3 else 6
+                posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }) { x, m ->
+                    when (x) { is Movie -> MoviePoster(x, m); is Show -> ShowPoster(x, m) }
+                }
             }
         }
         Section.OTROS -> {
@@ -248,6 +271,11 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
     }
 }
 
+/** Pelis y series empezadas, la última que se vio primero. */
+private fun continueList(l: Lib): List<Any> =
+    (l.movies.filter { it.started }.map { (it.watch?.lastPlayed ?: 0) to it as Any } + l.shows.filter { it.started }.map { it.lastPlayed to it as Any })
+        .sortedByDescending { it.first }.map { it.second }
+
 /** Fila de carátulas de Inicio (no se muestra si está vacía). */
 private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>, cols: Int) {
     if (list.isEmpty()) return
@@ -268,7 +296,7 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
 /** Orden (tocar el elegido lo da vuelta) y "Solo 4K". Se guarda (ViewPrefs). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SortBar(series: Boolean, first: Modifier) {
+private fun SortBar(series: Boolean, first: Modifier) = Column {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val opts: List<Triple<String, Boolean, () -> Unit>> = if (series) ShowSort.entries.map { o ->
             Triple(o.label + if (o == ViewPrefs.showSort) (if (ViewPrefs.showAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.showSort) { ViewPrefs.pickShow(o) }
@@ -276,6 +304,11 @@ private fun SortBar(series: Boolean, first: Modifier) {
             Triple(o.label + if (o == ViewPrefs.movieSort) (if (ViewPrefs.movieAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.movieSort) { ViewPrefs.pickMovie(o) }
         }
         opts.forEachIndexed { i, (label, on, click) -> SortButton(label, on, if (i == 0) first else Modifier, click) }
+    }
+    // El "ojito" y Solo 4K, en otra fila.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+        val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
+        WatchFilter.entries.forEach { o -> SortButton(o.label, o == f, Modifier) { ViewPrefs.pickFilter(series, o) } }
         val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
         SortButton(if (only) "Solo 4K  ✓" else "Solo 4K", only, Modifier) { ViewPrefs.toggle4K(series) }
     }
@@ -283,12 +316,15 @@ private fun SortBar(series: Boolean, first: Modifier) {
 
 @Composable
 private fun SortButton(text: String, on: Boolean, me: Modifier, onClick: () -> Unit) {
-    if (on) Button(
+    // Siempre el mismo botón (solo cambia el color): si se cambiara de tipo, el foco se escaparía al menú.
+    OutlinedButton(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (on) Fb.Acento else Color.Transparent,
+            contentColor = if (on) Color.White else Fb.Texto,
+        ),
         modifier = me.focusRing(RoundedCornerShape(50)),
     ) { Text(text) }
-    else OutlinedButton(onClick = onClick, modifier = me.focusRing(RoundedCornerShape(50))) { Text(text) }
 }
 
 @Composable
@@ -311,7 +347,7 @@ private fun Roadmap() {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Lo que viene", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             roadmap.forEachIndexed { i, s ->
-                val done = i < 3
+                val done = i < 5
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(26.dp).background(if (done) Fb.Acento else Fb.AcentoSuaveFondo, CircleShape),

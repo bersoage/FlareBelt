@@ -125,6 +125,27 @@ class SmbFs(host: String, private val share: String, private val root: String, u
         }
     }
 
+    /** Abre el archivo una sola vez y lee de a 1 MB desde [offset]. Cerrar el flujo cierra el archivo. */
+    override fun open(path: String, offset: Long, size: Long): java.io.InputStream {
+        val f = disk.openFile(
+            smb(path), EnumSet.of(AccessMask.GENERIC_READ), null,
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null,
+        )
+        return object : java.io.InputStream() {
+            private var pos = offset
+            private val one = ByteArray(1)
+            override fun read(): Int = if (read(one, 0, 1) <= 0) -1 else one[0].toInt() and 0xFF
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (pos >= size) return -1
+                val n = f.read(b, pos, off, minOf(len.toLong(), 1L shl 20, size - pos).toInt())
+                if (n <= 0) return -1
+                pos += n
+                return n
+            }
+            override fun close() = f.close()
+        }
+    }
+
     override fun listDirs(path: String): List<String> = subDirs(disk, smb(path))
 
     override fun close() = c.close()
