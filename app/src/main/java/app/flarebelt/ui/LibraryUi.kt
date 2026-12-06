@@ -243,7 +243,7 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                 listOf(true to "Automática", false to "Manual").forEach { (v, label) ->
                     val on = Library.auto == v
                     Button(
-                        onClick = { Library.setAuto(v) },
+                        onClick = { Library.chooseAuto(v) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
                             contentColor = if (on) Color.White else Fb.AcentoSuave,

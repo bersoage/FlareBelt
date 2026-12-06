@@ -108,7 +108,7 @@ object Library {
         auto = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getBoolean("reindexAuto", true)
     }
 
-    fun setAuto(v: Boolean) {
+    fun chooseAuto(v: Boolean) {
         auto = v
         app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putBoolean("reindexAuto", v).apply()
     }
