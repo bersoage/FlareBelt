@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,6 +124,9 @@ fun JustInstallButton(modifier: Modifier = Modifier) {
                     busy = false
                 }
             },
+            // Beta 67: rojo cuando hay una versión nueva, para que se destaque.
+            colors = if (l != null && r != null && r > l) ButtonDefaults.outlinedButtonColors(containerColor = Fb.Alerta, contentColor = Color.White)
+            else ButtonDefaults.outlinedButtonColors(),
             modifier = modifier.focusRing(RoundedCornerShape(50)),
         ) {
             Text(

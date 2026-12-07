@@ -34,6 +34,8 @@ object Fb {
     val Acento = Color(0xFF2E8BFF)
     val AcentoSuave = Color(0xFF8EC2FF)
     val AcentoSuaveFondo = Color(0xFF13233F)
+    /** Beta 67: botón de «hay actualización» (Flare y Just), para que se destaque. */
+    val Alerta = Color(0xFFE53935)
     val Empezada = Color(0xFFF5C451)
     val EmpezadaFondo = Color(0xFF2B2410)
 }

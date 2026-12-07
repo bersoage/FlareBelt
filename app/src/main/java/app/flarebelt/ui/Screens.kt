@@ -427,12 +427,17 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
                 if (Updater.installed > 0) "Versión instalada: beta ${Updater.installed}" else "Versión de desarrollo",
                 color = Fb.Texto2,
             )
+            // Beta 67: si ya se sabe que hay una beta nueva, el mismo botón se pone rojo y abre el aviso para actualizar.
+            val newer = update.latest?.beta?.takeIf { Updater.installed > 0 && it > Updater.installed }
             Button(
                 // Nunca se desactiva (perdería el foco y la tele lo manda al menú): si está ocupado, lo dice.
-                onClick = { if (!update.checking) scope.launch { update.checkNow() } },
-                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
+                onClick = {
+                    if (newer != null) update.showDialog = true
+                    else if (!update.checking) scope.launch { update.checkNow() }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = if (newer != null) Fb.Alerta else Fb.Acento, contentColor = Color.White),
                 modifier = first.focusRing(RoundedCornerShape(50)),
-            ) { Text(if (update.checking) "Buscando…" else "Buscar actualizaciones") }
+            ) { Text(when { update.checking -> "Buscando…"; newer != null -> "Actualizar a la beta $newer"; else -> "Buscar actualizaciones" }) }
             update.message?.let { Text(it, color = Fb.Texto2) }
         }
     }

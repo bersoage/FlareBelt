@@ -118,6 +118,9 @@ object Remover {
             }
             Library.dao.deleteFiles(same.map { it.id }.ifEmpty { listOf(f.id) })
         }
+        // Beta 67 (pedido de Ber): después de borrar se vuelve a escanear esa carpeta sola, así lo que falte
+        // o haya cambiado ahí se ve enseguida, sin reindexar todo. Si la fuente ya se está escaneando, no hace falta.
+        if (err == null) Library.scanFolder(s.id, s.name, f.path.trim('/').substringBeforeLast('/', ""))
         return err
     }
 
