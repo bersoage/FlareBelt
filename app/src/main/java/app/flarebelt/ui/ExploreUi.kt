@@ -82,6 +82,8 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
         androidx.compose.foundation.lazy.LazyListState(firstVisibleItemIndex = if (i >= 0) i + 1 else 0)
     }
 
+    // Al terminar un escaneo de carpeta, la lista se pone al día.
+    LaunchedEffect(Library.folderScansDone) { if (Library.folderScansDone > 0) refresh++ }
     LaunchedEffect(ck, refresh) {
         excluded = Library.dao.excluded().first().mapTo(HashSet()) { it.fingerprint }
         val r = Library.explore(l.sourceId, l.dir)
@@ -160,6 +162,14 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                     }
                 }
                 error?.let { Text(it, color = Fb.Empezada) }
+                // Beta 57: volver a escanear solo esta carpeta. Mismo botón mientras escanea (solo cambia el texto: el foco no se mueve).
+                val run = Library.runs[l.sourceId]
+                Pill(if (run?.running == true) "Escaneando…" else "Volver a escanear esta carpeta", me = Modifier.keep("x/escanear", "x/serie")) {
+                    if (run?.running == true) return@Pill
+                    if (!Library.scanFolder(l.sourceId, l.name, l.dir)) Aviso.show("Esa fuente ya se está escaneando: esperá a que termine.")
+                }
+                if (run?.running == true) Text(run.detail, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                else Library.folderLines[l.sourceId]?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
                 // Carpeta → serie (beta 48): esta carpeta (o una de arriba) asignada, o el botón para asignarla.
                 if (l.dir.isNotEmpty()) {
                     val r = FolderRepo.ruleFor(l.sourceId, l.dir + "/x")

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.data.EpisodeInfoRow
@@ -347,6 +348,81 @@ object Library {
                         dao.update(s.copy(connected = false, lastError = friendly(out.error)))
                         "${s.name}: se cortó (${friendly(out.error)}). Sigue donde quedó en el próximo escaneo."
                     }
+                }
+            }
+        }
+    }
+
+    /** Beta 57: cuántos escaneos de carpeta terminaron (Explorar se pone al día) y qué dijo el último, por fuente. */
+    var folderScansDone by mutableIntStateOf(0); private set
+    val folderLines = mutableStateMapOf<Long, String>()
+
+    /**
+     * Beta 57: «Volver a escanear esta carpeta» (Explorar): solo [dir] y lo de adentro. Agrega lo nuevo, reconoce lo
+     * movido por la huella y marca como faltante solo lo de esa carpeta (con la misma regla: si no responde, nada).
+     * No toca el escaneo pausado de la fuente entera. Devuelve false si esa fuente ya se está escaneando.
+     */
+    fun scanFolder(sourceId: Long, name: String, dir: String): Boolean = synchronized(jobs) {
+        if (jobs[sourceId]?.isActive == true) return false
+        val ctl = ScanControl()
+        controls[sourceId] = ctl
+        runs[sourceId] = SourceRun(name, "Conectando…", running = true, paused = false)
+        folderLines.remove(sourceId)
+        keepAlive()
+        scope.launch {
+            val label = name + if (dir.isEmpty()) "" else " / " + dir.substringAfterLast('/')
+            val line = try {
+                val s = dao.source(sourceId) ?: throw IOException("La fuente ya no está")
+                scanDir(s, dir, label, ctl)
+            } catch (e: Exception) {
+                "$label: ${friendly(e)}. No se tocó nada."
+            }
+            lines[sourceId] = line
+            folderLines[sourceId] = line
+            synchronized(jobs) { jobs.remove(sourceId); controls.remove(sourceId) }
+            runs.remove(sourceId)
+            folderScansDone++
+            kickIdentify()
+        }.also { jobs[sourceId] = it }
+        true
+    }
+
+    private suspend fun scanDir(s: SourceRow, dir: String, label: String, ctl: ScanControl): String {
+        val fs = try { open(s) } catch (e: Exception) { return "$label: no responde (${friendly(e)}). No se tocó nada." }
+        fs.use {
+            val skip = skipDirs(s, dao.sourcesNow())
+            val base = storeSkipping(s, skip)
+            // Para esta pasada, el índice es solo lo de esta carpeta; y no se guarda estado (no pisa el de la fuente entera).
+            val sub = object : ScanStore by base {
+                override suspend fun filesOf(sourceId: Long) = base.filesOf(sourceId).filter { insideDir(dir, it.path) }
+                override suspend fun saveState(s: ScanStateRow) {}
+            }
+            val st = newPass(s.id, System.currentTimeMillis(), clean = false).copy(queue = dir)
+            TimedHasher(fs).use { hasher ->
+                val out = runPass(if (skip.isEmpty()) fs else SkipFs(fs, s, skip), st, sub, ctl, hasher) { p ->
+                    runs[s.id] = SourceRun(
+                        label,
+                        (if (p.reading != null) "leyendo ${p.reading.substringAfterLast('/')}" else "recorriendo carpetas") +
+                            " · ${n(p.dirsDone)} carpetas, ${n(p.videos)} videos",
+                        running = true, paused = false,
+                    )
+                }
+                return when (out) {
+                    is ScanOutcome.Done -> {
+                        if (out.moved.isNotEmpty()) dao.deleteFiles(out.moved.map { it.id })
+                        if (out.missing.isNotEmpty()) dao.updateFiles(out.missing.map { it.copy(missing = true) })
+                        out.missing.filter { !it.keepMissing }.takeIf { it.isNotEmpty() }?.let { ask(s, it, wholeFolder = false) }
+                        val parts = buildList {
+                            if (out.added > 0) add("${n(out.added)} nuevos")
+                            if (out.moved.isNotEmpty()) add("${out.moved.size} movidos o renombrados")
+                            if (out.changed > 0) add("${out.changed} reemplazados")
+                            if (out.missing.isNotEmpty()) add("${out.missing.size} faltan")
+                            if (out.skipped.isNotEmpty()) add("${out.skipped.size} salteados por lentos")
+                        }
+                        "$label: ${n(out.videos)} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString("; ")})."
+                    }
+                    is ScanOutcome.Paused, ScanOutcome.Cancelled -> "$label: cortado. Lo encontrado quedó; no se marcó nada como faltante."
+                    is ScanOutcome.Failed -> "$label: se cortó (${friendly(out.error)}). No se marcó nada como faltante."
                 }
             }
         }
