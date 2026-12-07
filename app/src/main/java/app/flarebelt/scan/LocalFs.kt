@@ -39,6 +39,13 @@ class LocalFs(private val root: File) : SourceFs {
     override fun open(path: String, offset: Long, size: Long): java.io.InputStream =
         java.io.FileInputStream(File(root, path)).also { it.channel.position(offset) }
 
+    /** Beta 68: para guardar subtítulos al lado del video (si Android deja escribir ahí). */
+    override fun write(path: String, data: ByteArray) {
+        val f = File(root, path)
+        f.parentFile?.mkdirs()
+        f.writeBytes(data)
+    }
+
     override fun listDirs(path: String): List<String> =
         (File(root, path).listFiles() ?: throw IOException("No se puede leer ${File(root, path).path}"))
             .filter { it.isDirectory && !it.name.startsWith(".") }

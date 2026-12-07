@@ -23,6 +23,16 @@ class StreamServer(private val resolve: (Long) -> Target?) {
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "flarebelt-http").apply { isDaemon = true } }
     private var socket: ServerSocket? = null
 
+    /** Beta 68: archivos sueltos (subtítulos) que no están en el índice: van con números negativos. */
+    private val extras = java.util.concurrent.ConcurrentHashMap<Long, Target>()
+    private val nextExtra = java.util.concurrent.atomic.AtomicLong(-1)
+
+    fun extraUrl(t: Target, name: String): String {
+        val id = nextExtra.getAndDecrement()
+        extras[id] = t
+        return url(id, name)
+    }
+
     @Synchronized
     fun url(fileId: Long, name: String): String {
         val s = socket?.takeIf { !it.isClosed } ?: ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also {
@@ -54,7 +64,7 @@ class StreamServer(private val resolve: (Long) -> Target?) {
         val method = parts.getOrNull(0) ?: ""
         val seg = parts.getOrNull(1)?.split('/') ?: emptyList()
         // /v/<clave>/<id>/<nombre>
-        val target = if (seg.size >= 4 && seg[1] == "v" && seg[2] == token) seg[3].toLongOrNull()?.let(resolve) else null
+        val target = if (seg.size >= 4 && seg[1] == "v" && seg[2] == token) seg[3].toLongOrNull()?.let { if (it < 0) extras[it] else resolve(it) } else null
         if (target == null || (method != "GET" && method != "HEAD")) {
             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); out.flush(); return
         }
@@ -108,6 +118,9 @@ class StreamServer(private val resolve: (Long) -> Target?) {
         fun mime(path: String) = when (path.substringAfterLast('.').lowercase()) {
             "mkv" -> "video/x-matroska"
             "mp4", "m4v" -> "video/mp4"
+            "srt" -> "application/x-subrip"
+            "ass", "ssa" -> "text/x-ssa"
+            "vtt" -> "text/vtt"
             else -> "video/*"
         }
     }

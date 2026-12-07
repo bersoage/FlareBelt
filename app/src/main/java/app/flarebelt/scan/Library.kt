@@ -142,6 +142,7 @@ object Library {
         FolderRepo.init(app)
         WhyRepo.init(app)
         ExtSubsRepo.init(app)
+        OpenSubs.init(app)
         ArtRepo.init(app)
         Backup.load(app)
         val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -921,13 +922,19 @@ object Library {
      * Beta 43: subtítulos en archivos aparte, al lado del video (se mira la carpeta en el momento, la copia local primero).
      * Si ninguna fuente responde, lista vacía (no se guarda: se vuelve a mirar la próxima vez).
      */
+    /** Beta 68: los bajados de OpenSubtitles que quedaron en Documentos (la carpeta del video no dejaba escribir). */
+    private fun docSubs(fp: String) = OpenSubs.inDocuments(fp).map { (f, lang) -> ExternalSub(f.name, lang, false, f.extension.lowercase()) }
+
+    /** Beta 68: se guardó un subtítulo nuevo al lado del video: la ficha y el filtro lo vuelven a mirar. */
+    fun forgetSubs(fp: String) { subsCache.remove(fp); ExtSubsRepo.refresh(listOf(fp)) }
+
     suspend fun externalSubsOf(fp: String): List<ExternalSub> = withContext(Dispatchers.IO) {
         subsCache[fp]?.takeIf { !ExtSubsRepo.isStale(fp) }?.let { return@withContext it }
         val sources = dao.sourcesNow().associateBy { it.id }
         for (f in dao.filesWith(fp).filter { !it.missing }.sortedBy { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }) {
             val s = sources[f.sourceId] ?: continue
             val list = runCatching { open(s).use { it.listAll(f.path.substringBeforeLast('/', "")) } }.getOrNull() ?: continue
-            val out = externalSubs(f.path.substringAfterLast('/'), list.second.map { it.path.substringAfterLast('/') })
+            val out = externalSubs(f.path.substringAfterLast('/'), list.second.map { it.path.substringAfterLast('/') }) + docSubs(fp)
             subsCache[fp] = out
             ExtSubsRepo.putAll(mapOf(fp to out.map { it.lang }.filter { it.isNotBlank() }.toSet()))
             return@withContext out
@@ -952,7 +959,7 @@ object Library {
                     val names = runCatching { fs.listAll(dir).second.map { it.path.substringAfterLast('/') } }.getOrNull() ?: continue
                     inDir.forEach { subsCache.remove(it.fingerprint) }
                     ExtSubsRepo.putAll(inDir.associate { f ->
-                        f.fingerprint to externalSubs(f.path.substringAfterLast('/'), names).map { it.lang }.filter { it.isNotBlank() }.toSet()
+                        f.fingerprint to (externalSubs(f.path.substringAfterLast('/'), names) + docSubs(f.fingerprint)).map { it.lang }.filter { it.isNotBlank() }.toSet()
                     })
                 }
             } finally { runCatching { fs.close() } }

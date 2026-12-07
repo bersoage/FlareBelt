@@ -453,10 +453,18 @@ private fun TechPanel(v: Version) {
             },
         )
     }
-    val ext by androidx.compose.runtime.produceState<List<app.flarebelt.scan.ExternalSub>>(emptyList(), v.fingerprint) {
+    val ext by androidx.compose.runtime.produceState<List<app.flarebelt.scan.ExternalSub>>(emptyList(), v.fingerprint, app.flarebelt.scan.OpenSubs.saves) {
         value = runCatching { Library.externalSubsOf(v.fingerprint) }.getOrDefault(emptyList())
     }
-    if (t != null || ext.isNotEmpty()) InfoBox("Subtítulos (${(t?.subs?.size ?: 0) + ext.size})") {
+    // Beta 68: subtítulos online. Al cerrar la ventanita, el foco vuelve al botón.
+    var online by remember(v.fingerprint) { mutableStateOf(false) }
+    val onlineBtn = remember { FocusRequester() }
+    val panelScope = rememberCoroutineScope()
+    if (online) OnlineSubsDialog(v) {
+        online = false
+        panelScope.launch { kotlinx.coroutines.delay(150); runCatching { onlineBtn.requestFocus() } }
+    }
+    if (t != null || ext.isNotEmpty() || app.flarebelt.scan.OpenSubs.configured) InfoBox("Subtítulos (${(t?.subs?.size ?: 0) + ext.size})") {
         // Externos (beta 43): «Peli.es.srt» al lado del video.
         if (ext.isNotEmpty()) InfoLine(
             "Externos",
@@ -489,6 +497,9 @@ private fun TechPanel(v: Version) {
                 Pill(if (open) "Ocultar los otros idiomas" else "+${rest.size} idiomas más", Modifier.padding(top = 4.dp)) { open = !open }
                 if (open) grid(rest)
             }
+        }
+        if (app.flarebelt.scan.OpenSubs.configured && v.available) {
+            Pill("Buscar subtítulos online", Modifier.focusRequester(onlineBtn).padding(top = 4.dp)) { online = true }
         }
     }
     InfoBox("Archivo") {

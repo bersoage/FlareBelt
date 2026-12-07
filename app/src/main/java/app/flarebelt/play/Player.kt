@@ -9,11 +9,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.data.WatchRow
-import app.flarebelt.simkl.Pending
 import app.flarebelt.scan.Library
+import app.flarebelt.scan.LocalFs
+import app.flarebelt.scan.OpenSubs
 import app.flarebelt.scan.Version
 import app.flarebelt.scan.afterPlay
 import app.flarebelt.scan.answered
+import app.flarebelt.scan.externalSubs
+import app.flarebelt.scan.joinPath
+import app.flarebelt.scan.langBase
+import app.flarebelt.scan.langName
+import app.flarebelt.data.FileRow
+import app.flarebelt.data.SourceRow
+import app.flarebelt.simkl.Pending
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -134,6 +142,9 @@ object Player {
             putExtra("position", at.toInt())
             putExtra("title", title)
         }
+        // Beta 68: los subtítulos externos (al lado del video y los bajados que quedaron en Documentos) van al reproductor,
+        // así los toma aunque el video le llegue por http. Si algo falla, se reproduce igual sin ellos.
+        runCatching { addSubs(intent, v, copy, sources[copy.sourceId]) }
         val fixed = when (choice) {
             "just" -> JUST.takeIf { justInstalled }
             "otro" -> null
@@ -147,6 +158,34 @@ object Player {
             0 -> { notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."; offerJust = true }
             1 -> start(intent.setPackage(options[0].first), key)
             else -> picking = Pick(intent, key, options)
+        }
+    }
+
+    private suspend fun addSubs(intent: Intent, v: Version, copy: FileRow, s: SourceRow?) {
+        val found = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val out = ArrayList<Triple<String, String, StreamServer.Target>>() // idioma, nombre, archivo
+            if (s != null) runCatching {
+                val dir = copy.path.substringBeforeLast('/', "")
+                val listed = Library.open(s).use { it.listAll(dir).second }
+                val sizes = listed.associate { it.path.substringAfterLast('/') to it.size }
+                externalSubs(copy.path.substringAfterLast('/'), sizes.keys.toList()).forEach { x ->
+                    out += Triple(x.lang, x.file, StreamServer.Target({ Library.open(s) }, joinPath(dir, x.file), sizes[x.file] ?: 0))
+                }
+            }
+            OpenSubs.inDocuments(v.fingerprint).forEach { (f, lang) ->
+                if (out.none { it.second == f.name }) out += Triple(lang, f.name, StreamServer.Target({ LocalFs(f.parentFile!!) }, f.name, f.length()))
+            }
+            out
+        }
+        if (found.isEmpty()) return
+        val uris = found.map { (_, name, t) -> Uri.parse(server.extraUrl(t, name)) }
+        intent.putExtra("subs", uris.toTypedArray<android.os.Parcelable>())
+        intent.putExtra("subs.name", found.map { (lang, _, _) -> langName(lang).ifEmpty { "Externo" } + " (externo)" }.toTypedArray())
+        // Si el video no trae subtítulos en el idioma de la tele y hay uno externo, ese arranca prendido.
+        val tv = java.util.Locale.getDefault().language
+        val inside = v.tech?.subs?.any { !it.forced && langBase(it.lang) == langBase(tv) } == true
+        if (!inside) found.indexOfFirst { langBase(it.first) == langBase(tv) }.takeIf { it >= 0 }?.let {
+            intent.putExtra("subs.enable", arrayOf<android.os.Parcelable>(uris[it]))
         }
     }
 

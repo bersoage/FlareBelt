@@ -553,6 +553,39 @@ fun SubsPrefCard() {
     }
 }
 
+/**
+ * Beta 68: cuenta de OpenSubtitles (opcional). Sin cuenta: 5 por día; con la tuya: 20 (gratis) o 1000 (VIP).
+ * Va en el backup. Al cerrar el teclado, el foco vuelve al renglón que se tocó.
+ */
+@Composable
+fun OpenSubsCard() {
+    var edit by remember { mutableStateOf<Input?>(null) }
+    val userRow = remember { FocusRequester() }
+    val passRow = remember { FocusRequester() }
+    var back by remember { mutableStateOf<FocusRequester?>(null) }
+    val scope = rememberCoroutineScope()
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Subtítulos online", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                "De OpenSubtitles.com. Sin cuenta se pueden bajar 5 por día; con tu cuenta (gratis en opensubtitles.com), 20. " +
+                    "Se guardan al lado del video y, si esa carpeta no deja escribir, en Documentos/FlareBelt/Subtitulos.",
+                color = Fb.Texto2,
+            )
+            ValueRow("Usuario", app.flarebelt.scan.OpenSubs.user, userRow) {
+                back = userRow
+                edit = Input("Usuario de OpenSubtitles", app.flarebelt.scan.OpenSubs.user, androidx.compose.ui.text.input.KeyboardType.Text, false) { app.flarebelt.scan.OpenSubs.changeUser(it) }
+            }
+            ValueRow("Contraseña", if (app.flarebelt.scan.OpenSubs.hasPassword) "••••••••" else "", passRow) {
+                back = passRow
+                edit = Input("Contraseña de OpenSubtitles", "", androidx.compose.ui.text.input.KeyboardType.Password, true) { app.flarebelt.scan.OpenSubs.changePassword(it) }
+            }
+            app.flarebelt.scan.OpenSubs.status.takeIf { it.isNotBlank() }?.let { Text(it, color = Fb.AcentoSuave) }
+        }
+    }
+    edit?.let { InputDialog(it) { edit = null; back?.let { b -> scope.launch { kotlinx.coroutines.delay(150); runCatching { b.requestFocus() } } } } }
+}
+
 /** Botón de opción: siempre el mismo botón, solo cambia el color (así no se pierde el foco). */
 @Composable
 fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {

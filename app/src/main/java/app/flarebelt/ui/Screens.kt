@@ -189,6 +189,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { PlayerCard() }
             item { BackupCard(lib.sources) }
             item { SubsPrefCard() }
+            item { OpenSubsCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
         }
         Section.INICIO -> {
@@ -485,6 +486,7 @@ private fun AboutCard(logo: Dp) {
                 Text("Datos e imágenes de pelis y series: TMDB (themoviedb.org)", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.", color = Fb.Texto2,
                     style = MaterialTheme.typography.bodySmall)
+                Text("Subtítulos online: OpenSubtitles.com", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
                 Text("Reconocimiento de nombres adaptado de NOVA Video Player (Archos SA, licencia Apache 2.0).", color = Fb.Texto2,
                     style = MaterialTheme.typography.bodySmall)
             }

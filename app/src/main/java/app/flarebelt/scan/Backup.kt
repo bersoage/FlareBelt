@@ -32,7 +32,7 @@ import java.util.zip.ZipOutputStream
  * - Tele reseteada: al agregar la primera carpeta de la PC, si tiene backups, se ofrece restaurar.
  */
 object Backup {
-    private val PREFS = listOf("ajustes", "carpetas", "porque", "proximamente", "sagas", "simkl", "subs_externos", "sugerencias", "imagenes")
+    private val PREFS = listOf("ajustes", "carpetas", "porque", "proximamente", "sagas", "simkl", "subs_externos", "sugerencias", "imagenes", "opensubtitles", "subs_online")
     const val DIR = "FlareBelt backup"
     private const val PREFIX = "FlareBelt-backup-"
     private const val KEEP = 7
