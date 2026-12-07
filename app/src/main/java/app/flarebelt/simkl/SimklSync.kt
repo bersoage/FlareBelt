@@ -193,6 +193,49 @@ fun addToListBody(keys: List<String>, ids: (String) -> TitleIds?, list: String =
     return JSONObject().apply { if (movies.length() > 0) put("movies", movies); if (shows.length() > 0) put("shows", shows) }
 }
 
+/** Beta 42: una pausa guardada en Simkl (desde cualquier dispositivo). [progress] en %, [at] cuándo se pausó. */
+data class Paused(val key: String, val progress: Double, val at: Long)
+
+/** Lee `GET /sync/playback` (pelis, capítulos de series y de anime). */
+fun parsePlayback(a: JSONArray, movieImdb: Map<String, Long>, showImdb: Map<String, Long>): List<Paused> {
+    val out = ArrayList<Paused>()
+    a.forEachObj { p ->
+        val at = isoToMs(p.optString("paused_at"))
+        val progress = p.optDouble("progress", 0.0)
+        val key = when (p.optString("type")) {
+            "movie" -> tmdbOf(p.optJSONObject("movie")?.optJSONObject("ids"), movieImdb)?.let { "m$it" }
+            "episode" -> {
+                val show = p.optJSONObject("show") ?: p.optJSONObject("anime")
+                val e = p.optJSONObject("episode")
+                val id = tmdbOf(show?.optJSONObject("ids"), showImdb)
+                if (id == null || e == null || !e.has("number")) null else "t$id:${e.optInt("season", 1)}:${e.optInt("number")}"
+            }
+            else -> null
+        }
+        if (key != null && at > 0 && progress > 0) out += Paused(key, progress, at)
+    }
+    return out
+}
+
+/**
+ * Qué posiciones traer de Simkl: solo si la pausa de allá es más nueva que lo último reproducido acá (con un minuto
+ * de margen: la pausa que mandó FlareBelt misma vuelve con casi la misma hora) y no se terminó de ver después.
+ * Hace falta saber cuánto dura ([durations] o lo guardado): el % de Simkl se pasa a milisegundos.
+ */
+fun applyPlayback(list: List<Paused>, local: Map<String, WatchRow>, durations: Map<String, Long>): List<WatchRow> {
+    val out = ArrayList<WatchRow>()
+    for (p in list.groupBy { it.key }.map { (_, l) -> l.maxBy { it.at } }) {
+        val w = local[p.key] ?: WatchRow(p.key)
+        val dur = w.duration.takeIf { it > 0 } ?: durations[p.key] ?: continue
+        if (dur <= 0 || p.at <= w.lastPlayed + 60_000) continue
+        if (w.watched && w.watchedAt >= p.at) continue
+        val pos = (dur * p.progress.coerceIn(0.0, 100.0) / 100).toLong()
+        if (pos < 60_000) continue
+        out += w.copy(position = pos, duration = dur, lastPlayed = p.at)
+    }
+    return out
+}
+
 private fun idsJson(t: TitleIds) = JSONObject().put("tmdb", t.tmdb).also { if (t.imdb.isNotBlank()) it.put("imdb", t.imdb) }
 
 private inline fun JSONArray.forEachObj(f: (JSONObject) -> Unit) {

@@ -380,6 +380,7 @@ object Simkl {
                 merge(remote, local, pending, first = false, present = present).forEach { Library.dao.putWatch(it) }
             }
             runCatching { addMissing(movieImdb, showImdb) }
+            runCatching { pullPlayback(movieImdb, showImdb) }
             prefs.edit().putString("snapshot", act.toString()).putLong("lastSync", System.currentTimeMillis()).apply()
             lastSync = System.currentTimeMillis()
             status = null
@@ -389,6 +390,27 @@ object Simkl {
             syncing = false
             syncLock.unlock()
         }
+    }
+
+    /**
+     * Beta 42: retomar donde lo dejaste en otro dispositivo. Las pausas de Simkl más nuevas que lo de acá
+     * pasan a ser la posición de «Retomar» (y aparecen en Empezadas).
+     */
+    private suspend fun pullPlayback(movieImdb: Map<String, Long>, showImdb: Map<String, Long>) {
+        val r = authed("GET", "/sync/playback")
+        val arr = runCatching { org.json.JSONArray(r.body) }.getOrNull() ?: return
+        val list = parsePlayback(arr, movieImdb, showImdb)
+        if (list.isEmpty()) return
+        val dao = Library.dao
+        val dur = dao.techs().first().associate { it.fingerprint to it.durationMs }
+        val durations = HashMap<String, Long>()
+        for (m in dao.matchesNow()) {
+            val d = dur[m.fingerprint]?.takeIf { it > 0 } ?: continue
+            val key = when (m.kind) { "movie" -> "m${m.tmdbId}"; "episode" -> "t${m.tmdbId}:${m.season}:${m.episode}"; else -> continue }
+            durations.merge(key, d) { a, b -> maxOf(a, b) }
+        }
+        val upd = applyPlayback(list, dao.watchesNow().associateBy { it.key }, durations)
+        if (upd.isNotEmpty()) dao.putWatches(upd)
     }
 
     /** Página de Simkl de una peli o serie (obligatorio por las reglas de Simkl). */
