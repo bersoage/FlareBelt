@@ -286,11 +286,19 @@ private fun SourceLine(s: SourceRow, counts: Map<Long, Int>, onRemove: () -> Uni
             }.joinToString(" · ")
             Text(detalle, color = if (s.connected) Fb.Texto2 else Fb.Empezada, style = MaterialTheme.typography.bodySmall)
             if (s.lastError.isNotBlank()) Text(s.lastError, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+            Library.runs[s.id]?.takeIf { it.running }?.let { Text(it.detail, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
         }
         TextButton(
             onClick = { Nav.open(Level.ExploreL(s.id, s.name, ""), "src/x/${s.id}") },
             modifier = Nav.mark("src/x/${s.id}").focusRing(btnRound),
         ) { Text("Explorar") }
+        // Beta 59: escanear solo esta carpeta. Siempre el mismo botón (solo cambia el texto): el foco no se va.
+        val scope = rememberCoroutineScope()
+        val running = Library.runs[s.id]?.running == true
+        TextButton(
+            onClick = { if (!running) scope.launch { Library.scanAll(clean = false, only = s.id) } },
+            modifier = Modifier.focusRing(btnRound),
+        ) { Text(if (running) "Escaneando…" else "Escanear") }
         TextButton(onClick = onRemove, modifier = Modifier.focusRing(btnRound)) { Text("Quitar") }
     }
 }

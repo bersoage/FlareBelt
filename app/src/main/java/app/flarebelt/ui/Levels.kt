@@ -233,36 +233,52 @@ private fun SagaScreen(s: app.flarebelt.scan.Saga, first: FocusRequester, compac
     }
 }
 
-/** Otros videos (nivel 2 de Index): por carpeta, el más nuevo primero. Volver sube a Index. */
+/**
+ * Otros videos (nivel 2 de Index): por carpeta, el más nuevo primero. Volver sube a Index.
+ * Beta 59: arriba, «Volver a buscar los no reconocidos» con la fecha de la última búsqueda. El foco arranca ahí y,
+ * si las filas se van (TMDb las reconoce), vuelve ahí: está siempre, con la lista vacía o llena.
+ */
 @Composable
 private fun OthersScreen(lib: Lib, first: FocusRequester) {
     val others = lib.others
-    if (others.isEmpty()) {
-        Column(Modifier.padding(36.dp)) {
-            Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-            Text("Nada por acá. Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.",
-                color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
-            OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text("Volver") }
-        }
-        return
-    }
-    val firstFp = others.first().version.fingerprint
+    val scope = rememberCoroutineScope()
+    val busy = Library.tmdbBusy
+    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("es")) }
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item { Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-        item { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
+        item(key = "titulo") { Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item(key = "buscar") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(
+                    if (busy) "Buscando en TMDb…" else "Volver a buscar los no reconocidos",
+                    Modifier.focusRequester(first).keep("o/buscar"),
+                ) { if (!busy && Tmdb.hasKey) scope.launch { Library.reidentify() } }
+                Text(
+                    (Library.tmdb ?: (if (Library.lastRetry > 0) "Última búsqueda: ${day.format(java.util.Date(Library.lastRetry))}" else "Todavía no se volvió a buscar")) +
+                        " · se repite sola cada semana y con cada beta que reconoce mejor. Lo corregido a mano no se toca.",
+                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (others.isEmpty()) {
+            item(key = "vacio") {
+                Text("Nada por acá. Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.", color = Fb.Texto2)
+            }
+            return@LazyColumn
+        }
+        item(key = "cuenta") { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
         others.groupBy { it.folder }.forEach { (folder, list) ->
             item(key = "f/" + folder) {
                 Text(folder.ifEmpty { "Raíz" }, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
             }
             items(list.size, key = { "o" + list[it].version.fingerprint }) { i ->
-                // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21).
+                // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21); si no queda ninguno, al botón.
                 val fp = list[i].version.fingerprint
-                Box(Modifier.keep("o$fp", list.getOrNull(i + 1)?.let { "o" + it.version.fingerprint }, list.getOrNull(i - 1)?.let { "o" + it.version.fingerprint })) {
-                    OtherRow(list[i], if (fp == firstFp) Modifier.focusRequester(first) else Modifier)
+                Box(Modifier.keep("o$fp", list.getOrNull(i + 1)?.let { "o" + it.version.fingerprint }, list.getOrNull(i - 1)?.let { "o" + it.version.fingerprint }, "o/buscar")) {
+                    OtherRow(list[i], Modifier)
                 }
             }
         }

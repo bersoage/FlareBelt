@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.data.EpisodeInfoRow
@@ -144,6 +145,7 @@ object Library {
         every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
         usbScan = p.getBoolean("reindexUsb", true)
         lastAuto = p.getLong("lastAutoScan", 0)
+        lastRetry = p.getLong("tmdbRetry", 0)
     }
 
     private fun saveLastAuto(t: Long) {
@@ -411,6 +413,7 @@ object Library {
                     is ScanOutcome.Done -> {
                         if (out.moved.isNotEmpty()) dao.deleteFiles(out.moved.map { it.id })
                         if (out.missing.isNotEmpty()) dao.updateFiles(out.missing.map { it.copy(missing = true) })
+                        ExtSubsRepo.refresh(dao.filesOf(s.id).filter { insideDir(dir, it.path) }.map { it.fingerprint })
                         out.missing.filter { !it.keepMissing }.takeIf { it.isNotEmpty() }?.let { ask(s, it, wholeFolder = false) }
                         val parts = buildList {
                             if (out.added > 0) add("${n(out.added)} nuevos")
@@ -473,6 +476,8 @@ object Library {
         }
         dao.update(s.copy(connected = true, lastScan = System.currentTimeMillis(), lastError = ""))
         dao.deleteScanState(s.id)
+        // Beta 59: los .srt pueden haber cambiado sin que cambie el video: se releen (una vez por día por fuente).
+        ExtSubsRepo.refresh(dao.filesOf(s.id).map { it.fingerprint }, s.id)
         val parts = buildList {
             if (d.added > 0) add("${n(d.added)} nuevos")
             if (d.moved.isNotEmpty()) add("${d.moved.size} movidos o renombrados")
@@ -744,9 +749,43 @@ object Library {
 
     /** "Volver a buscar en TMDb": olvida lo no reconocido (nunca lo corregido a mano) y lo busca de nuevo. */
     suspend fun reidentify() = withContext(Dispatchers.IO) {
-        dao.forgetOthers()
-        showIds.clear()
+        forgetOthers()
         kickIdentify()
+    }
+
+    /**
+     * Beta 59: versión de las reglas de reconocimiento (NameParser, Match, findMovie/findShow). Subirla cada vez que
+     * cambian: la primera vez que se abre la beta nueva se vuelve a buscar lo no reconocido.
+     */
+    private const val RECOGNIZER = 59
+    private const val RETRY_EVERY = 7 * 24 * 3600_000L
+
+    /** Cuándo se buscó de nuevo lo no reconocido por última vez (a mano o sola). */
+    var lastRetry by mutableLongStateOf(0L); private set
+
+    private suspend fun forgetOthers() {
+        dao.forgetOthers()
+        showIds.clear(); showWhy.clear()
+        lastRetry = System.currentTimeMillis()
+        if (::app.isInitialized) app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit()
+            .putLong("tmdbRetry", lastRetry).putInt("tmdbRules", RECOGNIZER).apply()
+    }
+
+    /**
+     * Beta 59: una vez por semana, y al estrenar reglas nuevas, vuelve a buscar solo lo no reconocido (nunca lo
+     * corregido a mano ni lo marcado «No es peli ni serie»). Antes prueba que TMDb conteste: sin red no se olvida nada.
+     */
+    private suspend fun autoRetry() {
+        if (!::app.isInitialized) return
+        val rules = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getInt("tmdbRules", 0)
+        if (rules == RECOGNIZER && System.currentTimeMillis() - lastRetry < RETRY_EVERY) return
+        if (dao.matchesNow().none { it.kind == "other" && !it.manual }) {
+            lastRetry = System.currentTimeMillis()
+            app.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putLong("tmdbRetry", lastRetry).putInt("tmdbRules", RECOGNIZER).apply()
+            return
+        }
+        if (runCatching { Tmdb.searchMovie("Matrix", 1999) }.isFailure) return
+        forgetOthers()
     }
 
     val tmdbBusy: Boolean get() = tmdb != null
@@ -761,6 +800,7 @@ object Library {
         val movies = AtomicInteger(); val episodes = AtomicInteger(); val others = AtomicInteger(); val done = AtomicInteger()
         val sem = Semaphore(4)
         try {
+            autoRetry()
             while (true) {
                 val fps = dao.unmatched()
                 if (fps.isEmpty()) break
@@ -876,7 +916,7 @@ object Library {
      * Si ninguna fuente responde, lista vacía (no se guarda: se vuelve a mirar la próxima vez).
      */
     suspend fun externalSubsOf(fp: String): List<ExternalSub> = withContext(Dispatchers.IO) {
-        subsCache[fp]?.let { return@withContext it }
+        subsCache[fp]?.takeIf { !ExtSubsRepo.isStale(fp) }?.let { return@withContext it }
         val sources = dao.sourcesNow().associateBy { it.id }
         for (f in dao.filesWith(fp).filter { !it.missing }.sortedBy { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }) {
             val s = sources[f.sourceId] ?: continue
@@ -895,7 +935,7 @@ object Library {
      */
     private suspend fun scanExternalSubs() {
         val sources = dao.sourcesNow().filter { it.connected }.associateBy { it.id }
-        val todo = dao.filesNow().filter { !it.missing && it.sourceId in sources && ExtSubsRepo.langs(it.fingerprint) == null }
+        val todo = dao.filesNow().filter { !it.missing && it.sourceId in sources && (ExtSubsRepo.langs(it.fingerprint) == null || ExtSubsRepo.isStale(it.fingerprint)) }
             .distinctBy { it.fingerprint }
         if (todo.isEmpty()) return
         for ((sid, files) in todo.groupBy { it.sourceId }) {
@@ -904,6 +944,7 @@ object Library {
                 for ((dir, inDir) in files.groupBy { it.path.substringBeforeLast('/', "") }) {
                     if (analysisPaused) return
                     val names = runCatching { fs.listAll(dir).second.map { it.path.substringAfterLast('/') } }.getOrNull() ?: continue
+                    inDir.forEach { subsCache.remove(it.fingerprint) }
                     ExtSubsRepo.putAll(inDir.associate { f ->
                         f.fingerprint to externalSubs(f.path.substringAfterLast('/'), names).map { it.lang }.filter { it.isNotBlank() }.toSet()
                     })

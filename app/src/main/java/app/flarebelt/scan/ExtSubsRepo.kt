@@ -27,8 +27,28 @@ object ExtSubsRepo {
 
     fun langs(fp: String): Set<String>? = items[fp]
 
+    /**
+     * Beta 59: huellas para volver a mirar (un .srt agregado o borrado después de escanear). Lo que ya se sabía se
+     * sigue usando hasta que se relea, así el filtro no las esconde mientras tanto.
+     */
+    private val stale = HashSet<String>()
+    private val refreshed = HashMap<Long, Long>()
+
+    @Synchronized fun isStale(fp: String) = fp in stale
+
+    /** Marca para releer; con [sourceId], como mucho una vez por día por fuente (el escaneo periódico es cada unas horas). */
+    @Synchronized fun refresh(fps: Collection<String>, sourceId: Long? = null) {
+        val now = System.currentTimeMillis()
+        if (sourceId != null) {
+            if (now - (refreshed[sourceId] ?: 0L) < 24 * 3600_000L) return
+            refreshed[sourceId] = now
+        }
+        stale += fps.filter { it in items }
+    }
+
     @Synchronized fun putAll(m: Map<String, Set<String>>) {
         if (m.isEmpty()) return
+        stale -= m.keys
         items = items + m
         if (!::app.isInitialized) return
         val j = JSONObject(); items.forEach { (k, v) -> j.put(k, v.joinToString(",")) }
