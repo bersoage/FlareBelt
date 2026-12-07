@@ -65,3 +65,16 @@ class SimklWatchingTest {
         kotlin.test.assertEquals(setOf(100L, 300L), app.flarebelt.simkl.parseWatching(j, mapOf("tt1" to 300L)))
     }
 }
+
+class SimklMissingTest {
+    @org.junit.Test fun faltan() {
+        val disk = setOf("m1", "m2", "t3", "t4", "t5")
+        val missing = app.flarebelt.simkl.missingInSimkl(disk, inSimkl = setOf("m1"), watchedLocal = setOf("t4"), sent = setOf("t5"))
+        kotlin.test.assertEquals(listOf("m2", "t3"), missing)
+        val body = app.flarebelt.simkl.addToListBody(missing, { app.flarebelt.simkl.TitleIds(it.drop(1).toLong(), if (it == "m2") "tt2" else "") })!!
+        kotlin.test.assertEquals("plantowatch", body.getJSONArray("movies").getJSONObject(0).getString("to"))
+        kotlin.test.assertEquals("tt2", body.getJSONArray("movies").getJSONObject(0).getJSONObject("ids").getString("imdb"))
+        kotlin.test.assertEquals(3L, body.getJSONArray("shows").getJSONObject(0).getJSONObject("ids").getLong("tmdb"))
+        kotlin.test.assertEquals(null, app.flarebelt.simkl.addToListBody(listOf("m9"), { null }))
+    }
+}

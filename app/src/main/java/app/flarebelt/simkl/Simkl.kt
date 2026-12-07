@@ -1,5 +1,7 @@
 package app.flarebelt.simkl
 
+import kotlinx.coroutines.flow.first
+import app.flarebelt.ui.Aviso
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -285,6 +287,35 @@ object Simkl {
         }
     }
 
+    /**
+     * Beta 33: lo que está en el disco y Simkl no tiene en ninguna lista va a «Plan to watch», todo junto.
+     * Se revisa si cambió lo del disco o cada 6 horas. Lo ya mandado no se vuelve a mandar (si lo sacás de Simkl, no vuelve).
+     */
+    private suspend fun addMissing(movieImdb: Map<String, Long>, showImdb: Map<String, Long>) {
+        val dao = Library.dao
+        val excluded = dao.excluded().first().mapTo(HashSet()) { it.fingerprint }
+        val present = dao.filesNow().mapTo(HashSet()) { it.fingerprint } - excluded
+        val onDisk = dao.matchesNow().filter { it.fingerprint in present && it.tmdbId > 0 }.mapNotNull {
+            when (it.kind) { "movie" -> "m${it.tmdbId}"; "episode" -> "t${it.tmdbId}"; else -> null }
+        }.toSortedSet()
+        val hash = onDisk.hashCode()
+        if (hash == prefs.getInt("diskHash", 0) && System.currentTimeMillis() - prefs.getLong("listCheck", 0) < 6 * 3600_000L) return
+        val inSimkl = parseIds(authed("GET", "/sync/all-items", mapOf("extended" to "ids_only")).json(), movieImdb, showImdb)
+        val watched = dao.watchesNow().mapTo(HashSet()) { it.key.substringBefore(':') }
+        val sent = prefs.getStringSet("sentToList", emptySet()).orEmpty()
+        val missing = missingInSimkl(onDisk, inSimkl, watched, sent)
+        var added = 0
+        for (chunk in missing.chunked(50)) {
+            val known = chunk.associateWith { ids(it) }
+            addToListBody(chunk, { known[it] })?.let { authed("POST", "/sync/add-to-list", json = it) }
+            // Se anota aunque Simkl no lo encuentre, así no se reintenta en cada sincronización.
+            prefs.edit().putStringSet("sentToList", prefs.getStringSet("sentToList", emptySet()).orEmpty() + chunk).apply()
+            added += known.values.count { it != null }
+        }
+        prefs.edit().putInt("diskHash", hash).putLong("listCheck", System.currentTimeMillis()).apply()
+        if (added > 0) Aviso.show("Se agregaron $added a tu lista de Simkl (Plan to watch)")
+    }
+
     /** Próximamente (beta 32): las series que estás viendo en Simkl (IDs de TMDb). Vacío si no hay sesión. */
     suspend fun watchingShows(): Set<Long> {
         if (!connected) return emptySet()
@@ -348,6 +379,7 @@ object Simkl {
                 val present = if (removed) parseIds(authed("GET", "/sync/all-items", mapOf("extended" to "ids_only")).json(), movieImdb, showImdb) else null
                 merge(remote, local, pending, first = false, present = present).forEach { Library.dao.putWatch(it) }
             }
+            runCatching { addMissing(movieImdb, showImdb) }
             prefs.edit().putString("snapshot", act.toString()).putLong("lastSync", System.currentTimeMillis()).apply()
             lastSync = System.currentTimeMillis()
             status = null

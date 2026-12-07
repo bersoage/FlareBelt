@@ -149,6 +149,8 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
 - Cuando un capítulo se estrena y el archivo aparece en el disco, se "enciende" y pasa a la lista normal.
 - Si TMDb marca la serie como finalizada, el interruptor se apaga solo y avisa "Serie finalizada".
 
+**Lo del disco que Simkl no tiene (decisión de Ber, 6 dic, beta 33):** en cada sincronización (si cambió lo del disco o cada 6 h), las pelis y series del disco que no están en ninguna lista de Simkl y no tienen nada visto acá se agregan a **«Plan to watch»**, todo junto. Lo que ya se mandó una vez no se vuelve a mandar (si se saca de Simkl a propósito, no vuelve). Lo visto viaja como historial y Simkl lo pasa solo a «Watching» o «Completed».
+
 ## 10. Reproducción
 
 - **Reproductor elegible** en Ajustes. Se recomienda JustAnotherPlayer.

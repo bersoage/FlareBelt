@@ -172,6 +172,27 @@ fun scrobbleBody(key: String, progress: Double, ids: (String) -> TitleIds?): JSO
     }
 }
 
+/**
+ * Beta 33: lo que está en el disco ([onDisk], claves "m<id>"/"t<id>") y Simkl no tiene en ninguna lista ([inSimkl]).
+ * No va lo que ya tiene algo visto acá (eso viaja como historial) ni lo que ya se mandó una vez ([sent]):
+ * si lo sacás de Simkl a propósito, no vuelve.
+ */
+fun missingInSimkl(onDisk: Set<String>, inSimkl: Set<String>, watchedLocal: Set<String>, sent: Set<String>): List<String> =
+    onDisk.filter { (it.startsWith("m") || it.startsWith("t")) && it !in inSimkl && it !in watchedLocal && it !in sent }.sorted()
+
+/** Cuerpo de `/sync/add-to-list`: todo a [list] ("plantowatch"). Null si no hay nada con IDs. */
+fun addToListBody(keys: List<String>, ids: (String) -> TitleIds?, list: String = "plantowatch"): JSONObject? {
+    val movies = JSONArray()
+    val shows = JSONArray()
+    for (k in keys) {
+        val t = ids(k) ?: continue
+        val o = JSONObject().put("to", list).put("ids", idsJson(t))
+        if (k.startsWith("m")) movies.put(o) else shows.put(o)
+    }
+    if (movies.length() == 0 && shows.length() == 0) return null
+    return JSONObject().apply { if (movies.length() > 0) put("movies", movies); if (shows.length() > 0) put("shows", shows) }
+}
+
 private fun idsJson(t: TitleIds) = JSONObject().put("tmdb", t.tmdb).also { if (t.imdb.isNotBlank()) it.put("imdb", t.imdb) }
 
 private inline fun JSONArray.forEachObj(f: (JSONObject) -> Unit) {
