@@ -153,7 +153,17 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
     val top = Nav.stack.lastOrNull() ?: return
     val first = remember(top) { FocusRequester() }
     // Al abrir: lo primero (Reproducir). Al volver de un nivel de abajo: lo que se había elegido.
-    LaunchedEffect(top) {
+    // Beta 51: al pasar a la ficha de algo recién identificado (Buscar en TMDb, «Sí»), la biblioteca tarda un
+    // instante en tenerlo: se ve «ya no está» y el foco cae en su botón. Cuando aparece la ficha de verdad, se
+    // vuelve a dar el foco (si no, al irse ese botón el foco caía en Inicio del menú).
+    val ready = when (top) {
+        is Level.MovieL -> lib.movies.any { it.key == top.key }
+        is Level.ShowL -> lib.shows.any { it.key == top.key }
+        is Level.SeasonL -> lib.shows.any { s -> s.key == top.showKey && s.episodes.any { it.season == top.season } }
+        is Level.EpisodeL -> lib.shows.any { s -> s.key == top.showKey && s.episodes.any { it.season == top.season && it.number == top.number } }
+        else -> true
+    }
+    LaunchedEffect(top, ready) {
         withFrameNanos { }; withFrameNanos { }
         if (!(Nav.cameBack && Nav.returnKey != null && runCatching { Nav.returnFocus.requestFocus() }.isSuccess)) runCatching { first.requestFocus() }
     }

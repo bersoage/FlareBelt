@@ -294,6 +294,9 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
     val movingInMenu = remember { booleanArrayOf(false) }
     LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
+    // Beta 51: si el foco quedó en el menú con una ficha abierta, Volver sube un nivel (antes salía de la app).
+    // El nivel que queda arriba se lleva el foco solo (LevelScreen).
+    BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }
 
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
         Column(
