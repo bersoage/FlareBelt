@@ -165,6 +165,53 @@ object Tmdb {
         return eps.map { if (generic.matches(it.name)) it.copy(name = "") else it }
     }
 
+    // ---------------- Ficha completa (beta 61) ----------------
+
+    /** Imágenes para elegir: pósters primero en castellano, después en inglés y sin texto; fondos sin texto primero. */
+    data class Images(val posters: List<String>, val backdrops: List<String>)
+
+    fun images(id: Long, movie: Boolean): Images {
+        val j = get(if (movie) "/movie/$id/images" else "/tv/$id/images", mapOf("include_image_language" to "es,en,null"))
+        fun list(k: String, order: List<String?>): List<String> {
+            val a = j.optJSONArray(k) ?: return emptyList()
+            val all = (0 until a.length()).map { a.getJSONObject(it) }
+            fun lang(o: JSONObject) = o.optString("iso_639_1").takeIf { it.isNotBlank() && it != "null" }
+            return all.sortedWith(compareBy<JSONObject> { order.indexOf(lang(it)).let { i -> if (i < 0) 99 else i } }
+                .thenByDescending { it.optDouble("vote_average", 0.0) })
+                .map { it.optString("file_path") }.filter { it.isNotBlank() && it != "null" }.distinct().take(40)
+        }
+        return Images(list("posters", listOf("es", "en", null)), list("backdrops", listOf(null, "es", "en")))
+    }
+
+    /** Una persona del reparto: foto (ruta), nombre y personaje. */
+    data class Person(val id: Long, val name: String, val character: String, val photo: String)
+
+    fun cast(id: Long, movie: Boolean): List<Person> {
+        val j = get(if (movie) "/movie/$id/credits" else "/tv/$id/aggregate_credits", mapOf("language" to "es-AR"))
+        val a = j.optJSONArray("cast") ?: return emptyList()
+        return (0 until minOf(a.length(), 30)).map { i ->
+            val o = a.getJSONObject(i)
+            val character = o.optString("character").takeIf { it.isNotBlank() && it != "null" }
+                ?: o.optJSONArray("roles")?.optJSONObject(0)?.optString("character")?.takeIf { it != "null" }.orEmpty()
+            Person(o.optLong("id"), o.optString("name"), character, o.optString("profile_path").takeIf { it != "null" }.orEmpty())
+        }.filter { it.id > 0 }
+    }
+
+    /** Todo lo que hizo una persona: IDs de pelis y de series. */
+    fun credits(person: Long): Pair<Set<Long>, Set<Long>> {
+        val j = get("/person/$person/combined_credits", emptyMap())
+        val movies = HashSet<Long>(); val tv = HashSet<Long>()
+        for (k in listOf("cast", "crew")) {
+            val a = j.optJSONArray(k) ?: continue
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val id = o.optLong("id").takeIf { it > 0 } ?: continue
+                if (o.optString("media_type") == "tv") tv += id else movies += id
+            }
+        }
+        return movies to tv
+    }
+
     /** Un solo pedido con todas las traducciones: elige título y argumento según el orden de idiomas. */
     private fun details(path: String, titleKey: String, originalKey: String, dateKey: String): Details {
         val j = get(path, mapOf("language" to "es-AR", "append_to_response" to "translations,external_ids"))

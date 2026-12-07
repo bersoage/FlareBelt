@@ -178,6 +178,8 @@ El orden y el filtro de cada pantalla **se guardan** y no se pierden al reinicia
   - **Todas las versiones firmadas con la misma clave.**
   - Cada beta lleva su número en el nombre del APK y de la versión (beta N).
 
+- **Hecho en la beta 61:** backup .zip con todo (índice con fuentes, PCs, usuario y contraseña, lo visto y correcciones; ajustes con la sesión de Simkl, carpetas asignadas e imágenes elegidas). Va a Documentos/FlareBelt de la tele y a la carpeta «FlareBelt backup» de una fuente de la PC (copia automática diaria, quedan 7). Restaurar reinicia la app; una tele reseteada ofrece restaurar al agregar la primera carpeta de la PC. A pedido de Ber lleva las contraseñas.
+
 ## 12. Plataformas e interfaz
 
 - **Android TV:** manejo completo con control remoto (D-pad), foco siempre visible, ícono y **banner de 320×180** para el lanzador.

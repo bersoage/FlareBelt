@@ -112,7 +112,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
     val add: (SourceRow) -> Unit = { row ->
         val o = overlapping(row, sources)
         if (o != null) dlg = Dlg.Nested(row, o.first, o.second)
-        else scope.launch { Library.scanAll(clean = false, only = Library.addSource(row)) }
+        else scope.launch { val id = Library.addSource(row); app.flarebelt.scan.Backup.checkNewSource(Library.app, id); Library.scanAll(clean = false, only = id) }
     }
 
     Card(Modifier.fillMaxWidth(), focusable = false) {
@@ -253,7 +253,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             else "Esa carpeta contiene «${d.other.name}», que ya está indexada.") +
                 " Si la agregás igual, cada video cuenta una sola vez (manda la carpeta de adentro). ¿La agrego igual?",
             ok = "Agregar igual",
-            onOk = { val row = d.row; close(); scope.launch { Library.scanAll(clean = false, only = Library.addSource(row)) } },
+            onOk = { val row = d.row; close(); scope.launch { val id = Library.addSource(row); app.flarebelt.scan.Backup.checkNewSource(Library.app, id); Library.scanAll(clean = false, only = id) } },
             onCancel = close,
         )
         is Dlg.Error -> SimpleDialog("No se pudo conectar", d.msg, ok = "Entendido", onOk = close, onCancel = null)

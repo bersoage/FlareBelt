@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -111,6 +112,10 @@ sealed interface Level {
     data object ConfirmL : Level
     /** Explorar una fuente por dentro (beta 38): [dir] relativo a su raíz. */
     data class ExploreL(val sourceId: Long, val name: String, val dir: String) : Level
+    /** Beta 61: elegir póster ([backdrop] = false) o fondo entre los de TMDb para el título [key] ("m123", "t456"). */
+    data class ImagesL(val key: String, val tmdbId: Long, val movie: Boolean, val backdrop: Boolean, val title: String) : Level
+    /** Beta 61: una persona del reparto y lo suyo que está en el disco. */
+    data class PersonL(val id: Long, val name: String, val photo: String) : Level
 }
 
 object Nav {
@@ -197,6 +202,8 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             Level.OthersL -> OthersScreen(lib, first)
             Level.ConfirmL -> ConfirmScreen(lib, first)
             is Level.ExploreL -> ExploreScreen(top, lib, first)
+            is Level.ImagesL -> ImagesScreen(top, first)
+            is Level.PersonL -> PersonScreen(top, lib, first, compact)
             is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies, app.flarebelt.scan.SagaRepo.universes).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
         }
     }
@@ -465,11 +472,22 @@ private fun TechPanel(v: Version) {
                 langName(x.lang).ifEmpty { "Sin idioma" } +
                     listOfNotNull(if (x.forced) "forzados" else null, if (x.default) "por defecto" else null).joinToString("") { " · $it" }
             }
-            val rows = (cells.size + 2) / 3
-            for (r in 0 until rows) {
-                Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
-                    for (c in 0 until 3) Text(cells.getOrNull(c * rows + r).orEmpty(), color = Fb.Texto, modifier = Modifier.weight(1f))
+            // Beta 61: primero los idiomas preferidos (Ajustes); el resto, plegado en «+N idiomas más».
+            val (mine, rest) = app.flarebelt.scan.splitPreferred(t.subs.map { it.lang }, SubsPref.langs)
+            var open by remember(v.fingerprint) { mutableStateOf(false) }
+            @Composable fun grid(idx: List<Int>) {
+                val rows = (idx.size + 2) / 3
+                for (r in 0 until rows) {
+                    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
+                        for (c in 0 until 3) Text(idx.getOrNull(c * rows + r)?.let { cells[it] }.orEmpty(), color = Fb.Texto, modifier = Modifier.weight(1f))
+                    }
                 }
+            }
+            if (mine.isEmpty()) InfoLine("En tus idiomas", "Ninguno") else grid(mine)
+            if (rest.isNotEmpty()) {
+                // Siempre el mismo botón (solo cambia el texto): el foco no se va.
+                Pill(if (open) "Ocultar los otros idiomas" else "+${rest.size} idiomas más", Modifier.padding(top = 4.dp)) { open = !open }
+                if (open) grid(rest)
             }
         }
     }
@@ -528,6 +546,8 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
+        CastRow(m.tmdbId, movie = true)
+        ImagesBox("m${m.tmdbId}", m.tmdbId, true, m.title)
         RemoveBox(sel, last = m.versions.size == 1) { Library.markOther(fps) }
     }
 }
@@ -644,6 +664,8 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             Text("Lo que entre en esa carpeta pasa solo a esta serie.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             Pill("Quitar asignación", Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
         }
+        CastRow(s.tmdbId, movie = false)
+        ImagesBox("t${s.tmdbId}", s.tmdbId, false, s.title)
         // Beta 60: quitar la serie entera (opción A de Ber): solo de FlareBelt, sin tocar archivos ni Simkl.
         InfoBox("Quitar serie") {
             Text("Saca de la biblioteca los ${s.fingerprints.size} archivos de esta serie. Los archivos quedan en el disco y Simkl no se toca. " +
@@ -1488,6 +1510,164 @@ private fun HitCard(h: Tmdb.Hit, onClick: () -> Unit) {
             if (h.original.isNotBlank() && h.original != h.title) Text(h.original, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             if (h.overview.isNotBlank()) Text(h.overview, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (h.date.isNotBlank()) Text("Estreno: " + fecha(h.date), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+
+// ---------------- Ficha completa (beta 61, docs/REQUISITOS.md §13) ----------------
+
+/** Reparto e imágenes de TMDb, en memoria mientras la app está abierta (una consulta por título). */
+private object Extras {
+    val cast = androidx.compose.runtime.mutableStateMapOf<String, List<Tmdb.Person>>()
+    val images = androidx.compose.runtime.mutableStateMapOf<String, Tmdb.Images>()
+    val credits = androidx.compose.runtime.mutableStateMapOf<Long, Pair<Set<Long>, Set<Long>>>()
+    private val asked = HashSet<String>()
+    private fun once(k: String) = Tmdb.hasKey && synchronized(asked) { asked.add(k) }
+    private suspend fun <T> io(f: () -> T): T? = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { f() } }
+        .getOrNull()
+
+    suspend fun loadCast(id: Long, movie: Boolean) {
+        val k = (if (movie) "m" else "t") + id
+        if (id <= 0 || !once("c$k")) return
+        io { Tmdb.cast(id, movie) }?.let { cast[k] = it } ?: synchronized(asked) { asked.remove("c$k") }
+    }
+    suspend fun loadImages(id: Long, movie: Boolean) {
+        val k = (if (movie) "m" else "t") + id
+        if (id <= 0 || !once("i$k")) return
+        io { Tmdb.images(id, movie) }?.let { images[k] = it } ?: synchronized(asked) { asked.remove("i$k") }
+    }
+    suspend fun loadCredits(person: Long) {
+        if (!once("p$person")) return
+        io { Tmdb.credits(person) }?.let { credits[person] = it } ?: synchronized(asked) { asked.remove("p$person") }
+    }
+}
+
+/** Fila de fotos del reparto: nombre y personaje. OK sobre una persona: lo suyo que está en el disco. */
+@Composable
+private fun CastRow(tmdbId: Long, movie: Boolean) {
+    val k = (if (movie) "m" else "t") + tmdbId
+    LaunchedEffect(k) { Extras.loadCast(tmdbId, movie) }
+    val list = Extras.cast[k].orEmpty()
+    if (list.isEmpty()) return
+    Text("Reparto", style = MaterialTheme.typography.titleMedium, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(list.size, key = { list[it].id }) { i ->
+            val p = list[i]
+            Column(
+                Modifier.width(112.dp).then(Nav.mark("cast/${p.id}")).focusRing(RoundedCornerShape(12.dp), grow = true)
+                    .clickable { Nav.open(Level.PersonL(p.id, p.name, p.photo), "cast/${p.id}") }.padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Fb.Superficie)) {
+                    if (p.photo.isNotBlank()) AsyncImage(Tmdb.poster(p.photo, 185), p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Text(p.name.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""),
+                        color = Fb.Texto2, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.align(Alignment.Center))
+                }
+                Text(p.name, color = Fb.Texto, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (p.character.isNotBlank()) Text(p.character, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Elegir póster y fondo entre los de TMDb (quedan guardados por título: sobreviven a renombres y van en el backup). */
+@Composable
+private fun ImagesBox(key: String, tmdbId: Long, movie: Boolean, title: String) {
+    if (tmdbId <= 0) return
+    val art = app.flarebelt.scan.ArtRepo.flow.collectAsState().value[key]
+    InfoBox("Imágenes") {
+        Text(
+            if (art == null) "Póster y fondo de TMDb. Podés elegir otros (por ejemplo, el póster en castellano)."
+            else "Elegiste " + listOfNotNull(if (art.poster.isNotBlank()) "el póster" else null, if (art.backdrop.isNotBlank()) "el fondo" else null).joinToString(" y ") + " a mano.",
+            color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Pill("Elegir póster", Nav.mark("img/p/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, false, title), "img/p/$key") }
+            Pill("Elegir fondo", Nav.mark("img/b/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, true, title), "img/b/$key") }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ImagesScreen(l: Level.ImagesL, first: FocusRequester) {
+    LaunchedEffect(l) { Extras.loadImages(l.tmdbId, l.movie) }
+    val imgs = Extras.images[(if (l.movie) "m" else "t") + l.tmdbId]
+    val list = if (l.backdrop) imgs?.backdrops.orEmpty() else imgs?.posters.orEmpty()
+    val art = app.flarebelt.scan.ArtRepo.flow.collectAsState().value[l.key]
+    val chosen = if (l.backdrop) art?.backdrop.orEmpty() else art?.poster.orEmpty()
+    fun pick(path: String) {
+        if (l.backdrop) app.flarebelt.scan.ArtRepo.set(l.key, backdrop = path) else app.flarebelt.scan.ArtRepo.set(l.key, poster = path)
+        Aviso.show(if (path.isEmpty()) "Vuelve el de TMDb" else if (l.backdrop) "Fondo elegido" else "Póster elegido")
+        Nav.back()
+    }
+    Screen {
+        Text((if (l.backdrop) "Elegir fondo" else "Elegir póster") + " · ${l.title}", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        Text(
+            when {
+                imgs == null -> "Buscando en TMDb…"
+                list.isEmpty() -> "TMDb no tiene otras imágenes para elegir."
+                else -> "${list.size} de TMDb" + if (!l.backdrop) ", primero las en castellano." else ", primero las sin texto."
+            },
+            color = Fb.Texto2,
+        )
+        // Siempre está (con la lista cargando o vacía): el foco arranca acá y nunca se queda sin dónde estar.
+        Pill(if (chosen.isEmpty()) "✓ El de TMDb" else "Volver al de TMDb", Modifier.focusRequester(first)) { pick("") }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            list.forEach { path ->
+                val on = path == chosen
+                Box(
+                    Modifier.width(if (l.backdrop) 280.dp else 150.dp).aspectRatio(if (l.backdrop) 16f / 9f else 2f / 3f)
+                        .focusRing(RoundedCornerShape(12.dp), grow = true).clip(RoundedCornerShape(10.dp)).background(Fb.Superficie)
+                        .then(if (on) Modifier.border(3.dp, Fb.Acento, RoundedCornerShape(10.dp)) else Modifier)
+                        .clickable { pick(path) },
+                ) {
+                    AsyncImage(if (l.backdrop) Tmdb.poster(path, 500) else Tmdb.poster(path, 342), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (on) Text("✓", color = Color.White, style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Fb.Acento, RoundedCornerShape(50)).padding(horizontal = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Una persona del reparto: sus pelis y series que están en el disco. */
+@Composable
+private fun PersonScreen(l: Level.PersonL, lib: Lib, first: FocusRequester, compact: Boolean) {
+    LaunchedEffect(l.id) { Extras.loadCredits(l.id) }
+    val c = Extras.credits[l.id]
+    val movies = if (c == null) emptyList() else lib.movies.filter { it.tmdbId in c.first }.sortedByDescending { it.releaseDate }
+    val shows = if (c == null) emptyList() else lib.shows.filter { it.tmdbId in c.second }.sortedByDescending { it.firstAired }
+    val cols = if (compact) 3 else 6
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(key = "cabeza") {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(110.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Fb.Superficie)) {
+                    if (l.photo.isNotBlank()) AsyncImage(Tmdb.poster(l.photo, 185), l.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(l.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                    Text(
+                        if (c == null) "Buscando en TMDb…" else "${movies.size} pelis y ${shows.size} series en el disco",
+                        color = Fb.Texto2,
+                    )
+                    // Siempre está: el foco arranca acá (las carátulas llegan después).
+                    Pill("Volver", Modifier.focusRequester(first)) { Nav.back() }
+                }
+            }
+        }
+        if (movies.isNotEmpty()) {
+            item(key = "hp") { Text("Pelis", style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
+            posterGrid(movies, cols, { "pp/" + it.key }, "gm") { m, mod -> MoviePoster(m, mod) }
+        }
+        if (shows.isNotEmpty()) {
+            item(key = "hs") { Text("Series", style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
+            posterGrid(shows, cols, { "ps/" + it.key }, "gs") { x, mod -> ShowPoster(x, mod) }
         }
     }
 }

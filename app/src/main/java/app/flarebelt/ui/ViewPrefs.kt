@@ -94,3 +94,22 @@ object ViewPrefs {
         else { movie4K = !movie4K; prefs.edit().putBoolean("4k.pelis", movie4K).apply() }
     }
 }
+
+/** Beta 61: idiomas preferidos de subtítulos (Ajustes): van primero en la ficha. Por defecto el de la tele, español e inglés. */
+object SubsPref {
+    val options = listOf("es" to "Español", "en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán", "ja" to "Japonés", "ko" to "Coreano")
+    var langs by androidx.compose.runtime.mutableStateOf(listOf("es", "en")); private set
+    private var ctx: android.content.Context? = null
+
+    fun load(c: android.content.Context) {
+        ctx = c.applicationContext
+        val tv = java.util.Locale.getDefault().language
+        val saved = c.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE).getString("subsPref", null)
+        langs = saved?.split(',')?.filter { it.isNotBlank() } ?: (listOf(tv, "es", "en").filter { it.isNotBlank() }.distinct())
+    }
+
+    fun toggle(code: String) {
+        langs = if (code in langs) langs - code else langs + code
+        ctx?.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)?.edit()?.putString("subsPref", langs.joinToString(","))?.apply()
+    }
+}

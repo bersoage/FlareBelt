@@ -47,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -120,6 +122,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.flarebelt.scan.Backup.applyPending(applicationContext) // beta 61: antes de tocar ajustes o índice
         Crash.install(this)
         val tv = isTv()
         if (!tv) enableEdgeToEdge()
@@ -139,6 +142,7 @@ class MainActivity : ComponentActivity() {
         askNotifications()
         SizePref.load(this)
         app.flarebelt.ui.ViewPrefs.load(this)
+        app.flarebelt.ui.SubsPref.load(this)
         setContent {
             FlareTheme {
                 Sized(tv) {
@@ -163,6 +167,7 @@ class MainActivity : ComponentActivity() {
                             confirmButton = { TextButton(onClick = { Player.notice = null; Player.offerJust = false }, modifier = Modifier.focusRing()) { Text("Entendido") } },
                         )
                     }
+                    app.flarebelt.ui.BackupOfferDialog()
                     app.flarebelt.ui.AvisoHost()
                 }
             }
@@ -217,7 +222,13 @@ private fun rememberLib(): LibView {
     val flow = remember {
         val d = Library.dao
         val a = combine(d.sources(), d.files(), d.pcs(), d.matches(), d.titles()) { s, f, p, m, t -> Raw(s, f, p, m, t) }
-        combine(a, d.watches(), d.techs(), d.episodeInfos(), d.excluded()) { r, w, te, ep, ex -> r.copy(watches = w, techs = te, episodeInfos = ep, excluded = ex) }
+        val b = combine(a, d.watches(), d.techs(), d.episodeInfos(), d.excluded()) { r, w, te, ep, ex -> r.copy(watches = w, techs = te, episodeInfos = ep, excluded = ex) }
+        // Beta 61: póster y fondo elegidos a mano.
+        combine(b, app.flarebelt.scan.ArtRepo.flow) { r, art ->
+            if (art.isEmpty()) r else r.copy(titles = r.titles.map { t ->
+                art[t.key]?.let { x -> t.copy(poster = x.poster.ifBlank { t.poster }, backdrop = x.backdrop.ifBlank { t.backdrop }) } ?: t
+            })
+        }
             .conflate()
             .transform { r ->
                 val bases = sourceBases(ctx, r.sources, r.pcs)
@@ -430,34 +441,53 @@ private fun PickPlayer(p: Player.Pick) {
     )
 }
 
-/** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */
-private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.SAGAS, Section.INDEX, Section.AJUSTES)
+/**
+ * Teléfono (beta 61): abajo Inicio, Pelis, Series, Buscar y «Más» (Sagas, Empezadas, Próximamente, Index y Ajustes,
+ * en tarjetas grandes para el dedo). Atrás cierra la ficha, después «Más» y después vuelve a Inicio.
+ */
+private val phoneMain = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.BUSCAR)
+private val phoneMore = listOf(Section.SAGAS, Section.EMPEZADAS, Section.PROXIMAMENTE, Section.INDEX, Section.AJUSTES)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
-    val list = remember(section) { LazyListState() }
+    var more by rememberSaveable { mutableStateOf(false) }
+    val list = remember(section, more) { LazyListState() }
+    val navColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = Fb.AcentoSuave, selectedTextColor = Fb.Texto,
+        indicatorColor = Fb.AcentoSuaveFondo,
+        unselectedIconColor = Fb.Texto2, unselectedTextColor = Fb.Texto2,
+    )
     Scaffold(
         containerColor = Fb.Fondo,
         bottomBar = {
             NavigationBar(containerColor = Fb.Menu) {
-                phoneSections.forEach { s ->
+                phoneMain.forEach { s ->
                     NavigationBarItem(
-                        selected = s == section,
-                        onClick = { section = s; Nav.clear() },
+                        selected = s == section && !more,
+                        onClick = { section = s; more = false; Nav.clear() },
                         icon = { Icon(s.icon, null) },
-                        label = { Text(s.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Fb.AcentoSuave, selectedTextColor = Fb.Texto,
-                            indicatorColor = Fb.AcentoSuaveFondo,
-                            unselectedIconColor = Fb.Texto2, unselectedTextColor = Fb.Texto2,
-                        ),
+                        label = { Text(s.label, maxLines = 1) },
+                        colors = navColors,
                     )
                 }
+                NavigationBarItem(
+                    selected = more || section in phoneMore,
+                    onClick = { more = true; Nav.clear() },
+                    icon = { Icon(androidx.compose.material.icons.Icons.Outlined.MoreHoriz, null) },
+                    label = { Text("Más", maxLines = 1) },
+                    colors = navColors,
+                )
             }
         },
     ) { pad ->
-        BackHandler(enabled = Nav.stack.isNotEmpty()) { Nav.back() }
+        BackHandler(enabled = Nav.stack.isNotEmpty() || more || section != Section.INICIO) {
+            when {
+                Nav.stack.isNotEmpty() -> Nav.back()
+                more -> more = false
+                else -> section = Section.INICIO
+            }
+        }
         Box(Modifier.fillMaxSize().padding(pad)) {
             if (Nav.stack.isEmpty()) {
                 LazyColumn(
@@ -466,11 +496,27 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    item {
-                        if (section == Section.INICIO) Logo(30)
-                        else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                    if (more) {
+                        item { Text("Más", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+                        phoneMore.forEach { s ->
+                            item(key = "mas/" + s.name) {
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Fb.Superficie)
+                                        .clickable { section = s; more = false }.padding(horizontal = 18.dp, vertical = 20.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    Icon(s.icon, null, tint = if (s == section) Fb.AcentoSuave else Fb.Texto2)
+                                    Text(s.label, color = Fb.Texto, style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            if (section == Section.INICIO) Logo(30)
+                            else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                        }
+                        sectionItems(section, update, lib, compact = true, first = Modifier)
                     }
-                    sectionItems(section, update, lib, compact = true, first = Modifier)
                 }
             } else {
                 LevelScreen(lib.lib, compact = true)

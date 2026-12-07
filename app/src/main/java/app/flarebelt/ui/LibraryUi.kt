@@ -168,10 +168,11 @@ fun SagaPoster(s: app.flarebelt.scan.Saga, modifier: Modifier) {
  * Las filas van por número y cada carátula por su peli: si entra una nueva y todo se corre, el foco sigue a la
  * misma peli (FocusKeep) en vez de irse al menú (beta 21).
  */
-fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, cell: @Composable (T, Modifier) -> Unit) {
+fun <T> LazyListScope.posterGrid(list: List<T>, cols: Int, key: (T) -> String, prefix: String = "g", cell: @Composable (T, Modifier) -> Unit) {
     val keys = list.map(key)
     val rows = list.chunked(cols)
-    items(rows.size, key = { "g$it" }) { r ->
+    // Beta 61: [prefix] distinto si hay dos grillas en la misma lista (si no, las claves se repiten).
+    items(rows.size, key = { "$prefix$it" }) { r ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             rows[r].forEachIndexed { c, item ->
                 val i = r * cols + c
@@ -533,6 +534,21 @@ fun PlayerCard() {
                 "Si la dejás antes, queda «Empezada» y la próxima vez retoma donde quedó.",
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+/** Ajustes › Subtítulos (beta 61): idiomas que van primero en la ficha. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SubsPrefCard() {
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Subtítulos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text("Idiomas que van primero en la ficha (el resto queda plegado en «+N idiomas más»):", color = Fb.Texto2)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SubsPref.options.forEach { (code, label) -> ChoiceButton(label, code in SubsPref.langs) { SubsPref.toggle(code) } }
+            }
         }
     }
 }

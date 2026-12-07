@@ -46,6 +46,9 @@ interface SourceFs : Closeable {
     /** Borra el archivo del disco (beta 23). */
     fun delete(path: String): Unit = throw UnsupportedOperationException("No se puede borrar desde acá")
 
+    /** Beta 61: escribe un archivo (lo pisa si existe) creando las carpetas que falten. Para el backup en la PC. */
+    fun write(path: String, data: ByteArray): Unit = throw UnsupportedOperationException("No se puede escribir acá")
+
     /** Lee exactamente [len] bytes desde [offset]. */
     fun read(path: String, offset: Long, len: Int): ByteArray
 

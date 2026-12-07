@@ -136,10 +136,14 @@ object Library {
         get() = (lines.values.toList() + listOfNotNull(tmdbLine)).takeIf { it.isNotEmpty() }?.joinToString("\n")
 
     fun init(ctx: Context) {
+        // Beta 61: si se pidió restaurar un backup, se pone en su lugar antes de abrir el índice o los ajustes.
+        Backup.applyPending(ctx.applicationContext)
         app = ctx.applicationContext
         FolderRepo.init(app)
         WhyRepo.init(app)
         ExtSubsRepo.init(app)
+        ArtRepo.init(app)
+        Backup.load(app)
         val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
         // Antes era Automática/Manual: Automática = cada 6 h, como hacía.
         every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
@@ -165,6 +169,7 @@ object Library {
     suspend fun background(onlyLocal: Boolean) = withContext(Dispatchers.IO) {
         if (if (onlyLocal) !usbScan else !auto) return@withContext
         kickIdentify()
+        if (!onlyLocal) runCatching { Backup.autoCopy(app) }
         val sources = dao.sourcesNow().filter { !onlyLocal || it.kind != "smb" }.associateBy { it.id }
         val states = dao.scanStates().filter { it.sourceId in sources }
         val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
@@ -250,6 +255,7 @@ object Library {
      */
     suspend fun autoScan() = withContext(Dispatchers.IO) {
         kickIdentify()
+        launch { runCatching { Backup.autoCopy(app) } } // beta 61: copia del día en la PC
         val sources = dao.sourcesNow().associateBy { it.id }
         val states = dao.scanStates().filter { it.sourceId in sources }
         states.filter { it.paused }.forEach { st ->

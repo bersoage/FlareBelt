@@ -170,6 +170,18 @@ class SmbFs(host: String, private val share: String, private val root: String, u
 
     override fun delete(path: String) = disk.rm(smb(path))
 
+    override fun write(path: String, data: ByteArray) {
+        var dir = ""
+        for (part in path.split('/').dropLast(1).filter { it.isNotEmpty() }) {
+            dir = joinPath(dir, part)
+            if (!disk.folderExists(smb(dir))) disk.mkdir(smb(dir))
+        }
+        disk.openFile(
+            smb(path), EnumSet.of(AccessMask.GENERIC_WRITE), null,
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null,
+        ).use { f -> f.outputStream.use { it.write(data) } }
+    }
+
     override fun close() = c.close()
 }
 

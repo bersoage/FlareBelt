@@ -100,8 +100,8 @@ private val roadmap = listOf(
     "Simkl: login con código, sincronización y scrobble",
     "Análisis técnico (HDR, Dolby Vision, audio, subtítulos) e insignias",
     "Series: marcar en bloque y «Próximamente»",
-    "Backup y restauración (local y en red)",
-    "Interfaz para teléfono",
+    "Backup y restauración (local y en red) · hecho en la beta 61",
+    "Interfaz para teléfono · hecha en la beta 61",
 )
 
 @Composable
@@ -167,6 +167,8 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         }
         // Como el "Next" de Simkl (beta 32).
         Section.PROXIMAMENTE -> soonItems(lib.lib, first)
+        // Beta 61: buscar en lo que hay en el disco.
+        Section.BUSCAR -> searchItems(lib.lib, compact, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
         Section.INDEX -> {
             item { SimklCard() }
@@ -182,18 +184,9 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { PlayerCard() }
+            item { BackupCard(lib.sources) }
+            item { SubsPrefCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column {
-                        Text("Próximamente en Ajustes", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-                        Text(
-                            "Cuenta de Simkl, carpeta de datos y backup.",
-                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                }
-            }
         }
         Section.INICIO -> {
             val l = lib.lib
@@ -384,7 +377,7 @@ private fun SortButton(text: String, on: Boolean, me: Modifier, onClick: () -> U
 }
 
 @Composable
-private fun Header(text: String) {
+internal fun Header(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
 }
 
