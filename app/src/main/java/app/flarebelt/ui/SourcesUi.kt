@@ -570,20 +570,25 @@ fun InputDialog(i: Input, onClose: () -> Unit) {
     var v by remember { mutableStateOf(i.value) }
     val f = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } }
+    // Beta 62: al tocar «Aceptar» con el teclado de la tele abierto, quedaba pegado a un campo que ya no existe y la
+    // app parecía colgada. Ahora se cierra el teclado primero.
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val done: (String) -> Unit = { value -> kb?.hide(); i.onOk(value); onClose() }
+    val close: () -> Unit = { kb?.hide(); onClose() }
     AlertDialog(
-        onDismissRequest = onClose, containerColor = Fb.Superficie,
+        onDismissRequest = close, containerColor = Fb.Superficie,
         title = { Text(i.label) },
         text = {
             OutlinedTextField(
                 value = v, onValueChange = { v = it }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = i.type, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { i.onOk(v.trim().takeIf { !i.password } ?: v); onClose() }),
+                keyboardActions = KeyboardActions(onDone = { done(if (i.password) v else v.trim()) }),
                 visualTransformation = if (i.password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                 modifier = Modifier.fillMaxWidth().focusRequester(f),
             )
         },
-        confirmButton = { TextButton(onClick = { i.onOk(if (i.password) v else v.trim()); onClose() }, modifier = Modifier.focusRing()) { Text("Aceptar") } },
-        dismissButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = { done(if (i.password) v else v.trim()) }, modifier = Modifier.focusRing()) { Text("Aceptar") } },
+        dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cancelar") } },
     )
 }
 

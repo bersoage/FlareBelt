@@ -89,12 +89,20 @@ fun LazyListScope.searchItems(lib: Lib, compact: Boolean, first: Modifier) {
 @Composable
 private fun SearchBox(first: Modifier) {
     var edit by remember { mutableStateOf<Input?>(null) }
+    var closed by remember { mutableStateOf(0) }
+    val me = remember { androidx.compose.ui.focus.FocusRequester() }
     Box(first.keep("buscar")) {
-        ValueRow("Buscar (OK para escribir)", SearchState.query) {
+        ValueRow("Buscar (OK para escribir)", SearchState.query, me) {
             edit = Input("Buscar en la biblioteca", SearchState.query, KeyboardType.Text, false) { SearchState.query = it }
         }
     }
-    edit?.let { InputDialog(it) { edit = null } }
+    edit?.let { InputDialog(it) { edit = null; closed++ } }
+    // Beta 62: al cerrar la ventanita (con OK del teclado o con «Aceptar»), el foco vuelve al renglón de buscar.
+    androidx.compose.runtime.LaunchedEffect(closed) {
+        if (closed == 0) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+        runCatching { me.requestFocus() }
+    }
 }
 
 /** Un capítulo encontrado: imagen, serie, temporada y número, y su nombre. */
