@@ -414,7 +414,7 @@ private fun PickPlayer(p: Player.Pick) {
 }
 
 /** Teléfono: barra de abajo con lo básico (la interfaz de teléfono completa viene al final). */
-private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.INDEX, Section.AJUSTES)
+private val phoneSections = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.SAGAS, Section.INDEX, Section.AJUSTES)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {

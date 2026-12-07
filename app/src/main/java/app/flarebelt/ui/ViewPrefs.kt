@@ -27,10 +27,6 @@ object ViewPrefs {
     var showEsp by mutableStateOf(false); private set
     /** Capítulos en la ficha de la serie: del más nuevo arriba (beta 26). Vale para todas las series. */
     var episodesNewest by mutableStateOf(false); private set
-    /** Pelis agrupadas por saga (beta 35). */
-    var movieSagas by mutableStateOf(false); private set
-
-    fun toggleSagas() { movieSagas = !movieSagas; prefs.edit().putBoolean("sagas.pelis", movieSagas).apply() }
 
     fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -38,7 +34,6 @@ object ViewPrefs {
         movieSort = MovieSort.entries.firstOrNull { it.name == p.getString("orden.pelis", null) } ?: MovieSort.ESTRENO
         movieAsc = p.getBoolean("asc.pelis", false)
         movie4K = p.getBoolean("4k.pelis", false)
-        movieSagas = p.getBoolean("sagas.pelis", false)
         showSort = ShowSort.entries.firstOrNull { it.name == p.getString("orden.series", null) } ?: ShowSort.NOMBRE
         showAsc = p.getBoolean("asc.series", true)
         show4K = p.getBoolean("4k.series", false)

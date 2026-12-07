@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Movie
@@ -77,6 +78,7 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     INICIO("Inicio", Icons.Outlined.Home, "«Seguir viendo» y «Recién agregadas» aparecen cuando FlareBelt tenga fuentes para leer."),
     PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
     SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
+    SAGAS("Sagas", Icons.Outlined.CollectionsBookmark, ""),
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
     PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, ""),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
@@ -143,6 +145,22 @@ data class LibView(
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
 fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
     when (section) {
+        // Sagas (beta 36): limpia, sin filtros ni orden; todas las sagas con 2 pelis o más en el disco, por nombre.
+        Section.SAGAS -> {
+            val list = sagas(lib.lib.movies)
+            if (list.isEmpty()) item {
+                Card(first.fillMaxWidth()) {
+                    Column {
+                        Text("Todavía no hay sagas", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text("Acá aparecen las sagas de TMDb (John Wick, Harry Potter, Avengers…) con dos pelis o más en el disco.",
+                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            } else {
+                item(key = "cuenta") { Text("${list.size} sagas · ${list.sumOf { it.movies.size }} pelis", color = Fb.Texto2) }
+                posterGrid(list, if (compact) 3 else 6, { it.key }) { s, m -> SagaPoster(s, m) }
+            }
+        }
         // Como el "Next" de Simkl (beta 32).
         Section.PROXIMAMENTE -> soonItems(lib.lib, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
@@ -235,15 +253,14 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter,
                 )
                 item(key = "orden") { SortBar(series, first) }
-                // Sagas (beta 35): una carátula por saga con 2 pelis o más; las sueltas no aparecen.
-                val sagaList = if (!series && ViewPrefs.movieSagas) sagas(shown as List<Movie>) else null
+
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
                     val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
                     val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
                     val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
                     Text(
-                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else if (sagaList != null) "${sagaList.size} sagas · solo las que tienen 2 pelis o más" else "${shown.size} pelis") +
+                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else "") +
                             (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else ""),
                         color = Fb.Texto2,
@@ -251,10 +268,6 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
                 if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
                 if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
-                else if (sagaList != null) {
-                    if (sagaList.isEmpty()) item { Text("Todavía no hay sagas con dos pelis o más en el disco.", color = Fb.Texto2) }
-                    posterGrid(sagaList, cols, { it.key }) { s, m -> SagaPoster(s, m) }
-                }
                 else posterGrid(shown as List<Movie>, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
             }
         }
@@ -336,7 +349,7 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         SortButton(if (dv) "Dolby Vision  ✓" else "Dolby Vision", dv, Modifier) { ViewPrefs.toggleDV(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
         SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
-        if (!series) SortButton(if (ViewPrefs.movieSagas) "Sagas  ✓" else "Sagas", ViewPrefs.movieSagas, Modifier) { ViewPrefs.toggleSagas() }
+
     }
 }
 

@@ -56,7 +56,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 - Filtros en chips (Todas, No vistas, Empezadas) y selector de orden.
 - Grilla de 3 columnas con insignia, barra de progreso en las empezadas y fecha de estreno.
-- **Sagas** (beta 35): en Pelis, el botón «Sagas» muestra una carátula por colección de TMDb con 2 pelis o más en el disco («3 de 4 en el disco»); al abrirla, sus pelis en orden de estreno (nivel 2). Fila «Sagas» en Inicio. Marvel/DC enteros (por palabra clave de TMDb) quedan para más adelante.
+- **Sagas** (beta 35; desde la beta 36 es un ítem del menú lateral, debajo de Series, limpio: sin filtros ni orden, no le afectan vistas/4K): una carátula por colección de TMDb con 2 pelis o más en el disco («3 de 4 en el disco»); al abrirla, sus pelis en orden de estreno (nivel 2). Fila «Sagas» en Inicio. Marvel/DC enteros (por palabra clave de TMDb) quedan para más adelante.
 - Barra inferior: Inicio, Pelis, Series, Index, Ajustes.
 
 ## Navegación con el control
