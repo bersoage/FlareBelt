@@ -37,6 +37,9 @@ interface SourceFs : Closeable {
      */
     fun list(dir: String): Pair<List<String>, List<Listed>>
 
+    /** Como [list] pero con todos los archivos, no solo videos (Explorar, beta 38). */
+    fun listAll(dir: String): Pair<List<String>, List<Listed>> = list(dir)
+
     /** ¿Se puede borrar este archivo? (beta 23) Por defecto no: solo SMB lo sabe por sí mismo. */
     fun canDelete(path: String): Boolean = false
 

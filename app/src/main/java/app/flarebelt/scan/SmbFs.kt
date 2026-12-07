@@ -109,6 +109,17 @@ class SmbFs(host: String, private val share: String, private val root: String, u
         return dirs.sortedWith(collator) to files
     }
 
+    override fun listAll(dir: String): Pair<List<String>, List<Listed>> {
+        val dirs = ArrayList<String>()
+        val files = ArrayList<Listed>()
+        for (f in disk.list(smb(dir))) {
+            if (f.skip()) continue
+            val p = joinPath(dir, f.fileName)
+            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else files += Listed(p, f.endOfFile)
+        }
+        return dirs.sortedWith(collator) to files
+    }
+
     override fun read(path: String, offset: Long, len: Int): ByteArray {
         disk.openFile(
             smb(path), EnumSet.of(AccessMask.GENERIC_READ), null,

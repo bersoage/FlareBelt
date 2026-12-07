@@ -275,6 +275,10 @@ private fun SourceLine(s: SourceRow, counts: Map<Long, Int>, onRemove: () -> Uni
             Text(detalle, color = if (s.connected) Fb.Texto2 else Fb.Empezada, style = MaterialTheme.typography.bodySmall)
             if (s.lastError.isNotBlank()) Text(s.lastError, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
         }
+        TextButton(
+            onClick = { Nav.open(Level.ExploreL(s.id, s.name, ""), "src/x/${s.id}") },
+            modifier = Nav.mark("src/x/${s.id}").focusRing(btnRound),
+        ) { Text("Explorar") }
         TextButton(onClick = onRemove, modifier = Modifier.focusRing(btnRound)) { Text("Quitar") }
     }
 }

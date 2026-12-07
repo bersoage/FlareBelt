@@ -435,6 +435,36 @@ object Library {
             key
         }
 
+    /** Explorar (beta 38): una carpeta de la fuente. [offline]: no respondió y se muestra lo que sabe el índice (no se borra nada). */
+    data class Explored(val entries: List<Entry>, val offline: Boolean, val error: String = "")
+
+    suspend fun explore(sourceId: Long, dir: String): Explored = withContext(Dispatchers.IO) {
+        val files = dao.filesOf(sourceId).filter { !it.missing }
+        val indexed = files.associate { it.path to it.fingerprint }
+        val s = dao.source(sourceId) ?: return@withContext Explored(emptyList(), true, "La fuente ya no está.")
+        try {
+            val (dirs, list) = open(s).use { it.listAll(dir) }
+            Explored(exploreEntries(dirs, list, indexed), offline = false)
+        } catch (e: Exception) {
+            val (dirs, list) = fromIndex(dir, files.associate { it.path to it.size })
+            Explored(exploreEntries(dirs, list, indexed), offline = true, error = friendly(e))
+        }
+    }
+
+    /**
+     * Explorar → un video que no está en el índice: se lee su huella y entra como Otro video (sin que el identificador
+     * lo pise mientras lo buscás en TMDb). Devuelve la huella. Si ya estaba (por ruta), la de siempre.
+     */
+    suspend fun addOne(sourceId: Long, path: String, size: Long): String = withContext(Dispatchers.IO) {
+        dao.filesOf(sourceId).firstOrNull { it.path == path }?.let { return@withContext it.fingerprint }
+        val s = dao.source(sourceId) ?: throw IOException("La fuente ya no está")
+        val fp = open(s).use { fs -> Fingerprint.of(size) { o, len -> fs.read(path, o, len) } }
+        val now = System.currentTimeMillis()
+        if (dao.match(fp) == null) dao.putMatches(listOf(MatchRow(fp, "other", triedAt = now)))
+        dao.insertFiles(listOf(FileRow(sourceId = sourceId, path = path, size = size, fingerprint = fp, addedAt = dao.firstAdded(fp) ?: now, lastSeen = now)))
+        fp
+    }
+
     /** "No es peli ni serie": a Otros videos, y que TMDb no lo vuelva a buscar. */
     suspend fun markOther(fps: List<String>) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()

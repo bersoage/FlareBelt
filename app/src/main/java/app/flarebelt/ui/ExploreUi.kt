@@ -1,0 +1,234 @@
+package app.flarebelt.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.flarebelt.scan.Entry
+import app.flarebelt.scan.Guess
+import app.flarebelt.scan.Lib
+import app.flarebelt.scan.Library
+import app.flarebelt.scan.NameParser
+import app.flarebelt.scan.Remover
+import app.flarebelt.scan.cleanTitle
+import app.flarebelt.scan.humanSize
+import app.flarebelt.tmdb.Tmdb
+import coil.compose.AsyncImage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Lo que el índice sabe de un archivo: qué es, su portada y qué abre. */
+private data class Known(val label: String, val poster: String, val open: Level)
+
+private val Rojo = Color(0xFFFF5252)
+
+/** Lo último que se vio de cada carpeta: al volver se muestra al toque y se pone al día atrás. */
+private val cache = HashMap<String, Library.Explored>()
+
+/**
+ * Explorar (beta 38): recorrer una fuente por dentro con el control remoto. Carpetas primero, después archivos.
+ * Indexado → portada chiquita y abre su ficha. Video sin indexar → se agrega buscando en TMDb.
+ * Quitado → tachado con ✗ roja; al tocarlo pregunta si sacarlo de Excluidos. Lo que no es video, en gris.
+ */
+@Composable
+fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
+    val scope = rememberCoroutineScope()
+    val ck = "${l.sourceId}|${l.dir}"
+    var data by remember(ck) { mutableStateOf(cache[ck]) }
+    var excluded by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ask by remember { mutableStateOf<Entry?>(null) }
+    val listFirst = remember { FocusRequester() }
+
+    LaunchedEffect(ck, refresh) {
+        excluded = Library.dao.excluded().first().mapTo(HashSet()) { it.fingerprint }
+        val r = Library.explore(l.sourceId, l.dir)
+        val wasEmpty = data == null
+        cache[ck] = r
+        data = r
+        // Al entrar (no al volver de una ficha), el foco va a lo primero de la lista.
+        if (wasEmpty && !Nav.cameBack && r.entries.isNotEmpty()) { withFrameNanos { }; withFrameNanos { }; runCatching { listFirst.requestFocus() } }
+    }
+
+    val known = remember(lib) {
+        val m = HashMap<String, Known>()
+        lib.movies.forEach { mv ->
+            val label = mv.title + (mv.releaseDate.take(4).takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+            mv.versions.forEach { m[it.fingerprint] = Known(label, mv.poster, Level.MovieL(mv.key)) }
+        }
+        lib.shows.forEach { s ->
+            s.episodes.forEach { e ->
+                e.versions.forEach { m[it.fingerprint] = Known("${s.title} T${e.season}E${e.number}", s.poster, Level.EpisodeL(s.key, e.season, e.number)) }
+            }
+        }
+        lib.others.forEach { o -> m[o.version.fingerprint] = Known("Otro video", "", Level.OtherL(o.version.fingerprint)) }
+        m
+    }
+
+    fun addAndSearch(e: Entry) {
+        if (busy != null) return
+        busy = e.path; error = null
+        scope.launch {
+            runCatching { Library.addOne(l.sourceId, e.path, e.size) }
+                .onSuccess { fp ->
+                    refresh++
+                    // Se abre su ficha de Otro video y encima la búsqueda: al elegir, la ficha pasa a ser la peli o la serie.
+                    Nav.open(Level.OtherL(fp), "x/" + e.path)
+                    Nav.open(
+                        when (val g = NameParser.parse(e.path)) {
+                            is Guess.Episode -> Level.SearchL(listOf(fp), false, g.show, g.year, fp)
+                            is Guess.Movie -> Level.SearchL(listOf(fp), true, g.title, g.year, fp)
+                            Guess.Personal -> Level.SearchL(listOf(fp), true, cleanTitle(e.name), null, fp)
+                        },
+                    )
+                }
+                .onFailure { error = "No se pudo leer «${e.name}»: ${Library.friendly(it)}" }
+            busy = null
+        }
+    }
+
+    val entries = data?.entries.orEmpty()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Explorar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                Text("📁  " + l.name + (if (l.dir.isEmpty()) "" else " / " + l.dir.replace("/", " / ")), color = Fb.Texto2)
+                val d = data
+                when {
+                    d == null -> Text("Leyendo la carpeta…", color = Fb.Texto2)
+                    d.offline -> Text("Fuente desconectada (${d.error}). Se ve lo que sabe el índice; no se borra nada.", color = Fb.Empezada)
+                    entries.isEmpty() -> Text("Carpeta vacía.", color = Fb.Texto2)
+                    else -> {
+                        val dirs = entries.count { it.dir }
+                        val vids = entries.filter { it.video }
+                        val sin = vids.count { it.fingerprint == null }
+                        Text(
+                            listOfNotNull(
+                                if (dirs > 0) "$dirs carpetas" else null,
+                                "${vids.size} videos",
+                                if (sin > 0) "$sin sin indexar" else null,
+                            ).joinToString(" · "),
+                            color = Fb.Texto2,
+                        )
+                    }
+                }
+                error?.let { Text(it, color = Fb.Empezada) }
+                // Mientras lee, algo tiene que tener el foco.
+                if (d == null || entries.isEmpty()) Pill("Volver", me = Modifier.focusRequester(first)) { Nav.back() }
+            }
+        }
+        items(entries.size, key = { "x/" + entries[it].path }) { i ->
+            val e = entries[i]
+            val k = known[e.fingerprint]
+            val isOut = e.fingerprint != null && e.fingerprint in excluded
+            val me = Modifier.then(if (i == 0) Modifier.focusRequester(listFirst) else Modifier)
+            ExploreRow(e, k, isOut, busy == e.path, me) {
+                when {
+                    e.dir -> Nav.open(Level.ExploreL(l.sourceId, l.name, e.path), "x/" + e.path)
+                    isOut -> ask = e
+                    k != null -> Nav.open(k.open, "x/" + e.path)
+                    e.video && e.fingerprint == null -> addAndSearch(e)
+                    e.video -> refresh++ // indexado pero todavía no figura en la biblioteca: se pone al día
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    ask?.let { e ->
+        Ask(
+            "Vuelve a la biblioteca como estaba (con lo visto y todo).", "Sí", "No",
+            onYes = {
+                ask = null
+                scope.launch {
+                    e.fingerprint?.let { Remover.include(it) }
+                    Aviso.show("«${cleanTitle(e.name)}» volvió a la biblioteca")
+                    refresh++
+                }
+            },
+            onNo = { ask = null },
+            title = "¿Querés sacarlo de Excluidos?",
+        )
+    }
+}
+
+@Composable
+private fun ExploreRow(e: Entry, k: Known?, isOut: Boolean, loading: Boolean, me: Modifier, onClick: () -> Unit) {
+    val dim = !e.dir && !e.video
+    Row(
+        me.then(Nav.mark("x/" + e.path)).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
+            .background(Fb.Superficie).clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(36.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(if (k?.poster?.isNotBlank() == true) Fb.Linea else Color.Transparent)) {
+            when {
+                k != null && k.poster.isNotBlank() && !isOut ->
+                    AsyncImage(Tmdb.poster(k.poster, 92), k.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                isOut -> Text("✗", color = Rojo, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.align(Alignment.Center))
+                e.dir -> Text("📁", modifier = Modifier.align(Alignment.Center))
+                e.video -> Text("🎬", modifier = Modifier.align(Alignment.Center))
+                else -> Text("📄", color = Fb.Texto2, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                e.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = when { isOut -> Rojo; dim -> Fb.Texto2.copy(alpha = 0.6f); else -> Fb.Texto },
+                fontWeight = if (e.dir) FontWeight.SemiBold else FontWeight.Normal,
+                textDecoration = if (isOut) TextDecoration.LineThrough else null,
+            )
+            val sub = when {
+                e.dir -> null
+                loading -> "Leyendo el archivo…"
+                isOut -> "Quitado de la biblioteca · tocá para volver a mostrarlo"
+                k != null -> k.label + " · " + humanSize(e.size)
+                e.video && e.fingerprint == null -> "No está en la biblioteca · tocá para buscarlo en TMDb · " + humanSize(e.size)
+                e.video -> "Indexado, identificando… · " + humanSize(e.size)
+                else -> "No es video · " + humanSize(e.size)
+            }
+            if (sub != null) Text(
+                sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                color = when { isOut -> Rojo.copy(alpha = 0.8f); k != null -> Fb.AcentoSuave; e.video -> Fb.Empezada; else -> Fb.Texto2.copy(alpha = 0.6f) },
+            )
+        }
+    }
+}

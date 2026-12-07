@@ -99,6 +99,8 @@ sealed interface Level {
     data object OthersL : Level
     /** Index → Por confirmar: los «¿Es esta?» sin responder (beta 37). */
     data object ConfirmL : Level
+    /** Explorar una fuente por dentro (beta 38): [dir] relativo a su raíz. */
+    data class ExploreL(val sourceId: Long, val name: String, val dir: String) : Level
 }
 
 object Nav {
@@ -171,6 +173,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             is Level.SearchL -> SearchScreen(top, first)
             Level.OthersL -> OthersScreen(lib, first)
             Level.ConfirmL -> ConfirmScreen(lib, first)
+            is Level.ExploreL -> ExploreScreen(top, lib, first)
             is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
         }
     }
@@ -264,7 +267,7 @@ private fun Big(poster: String, title: String, compact: Boolean) {
 
 /** Siempre el mismo botón (si cambiara de tipo, el foco se escapa al menú): solo cambian colores y borde. */
 @Composable
-private fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false, onClick: () -> Unit) {
+internal fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = if (strong) ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White)
@@ -591,7 +594,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
  * [note] va en un renglón aparte y resaltado. [danger]: lo que no se deshace, el foco arranca en "no" (beta 27).
  */
 @Composable
-private fun Ask(
+internal fun Ask(
     text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit,
     title: String? = null, note: String? = null, danger: Boolean = false,
 ) {
@@ -886,7 +889,7 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
     }
 }
 
-private fun openSearch(v: Version) {
+internal fun openSearch(v: Version) {
     Nav.open(
         when (val g = guessOf(v.path)) {
             is Guess.Episode -> Level.SearchL(listOf(v.fingerprint), false, g.show, g.year, v.fingerprint)
