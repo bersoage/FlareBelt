@@ -25,7 +25,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 ![TV Inicio](../design/mockups/tv-inicio.png)
 
 - Menú lateral: Inicio, Pelis, Series, Empezadas, Próximamente, Buscar, **Index**, Ajustes.
-- **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Simkl (beta 34), Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos, **Por confirmar** (beta 37: los «¿Es esta?» de TMDb, con Sí / No / Ver en cada fila) y **Otros videos** (beta 29: tarjeta con «Ver (N)» que abre la lista como nivel 2; Volver sube a Index). **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor y Acerca de.
+- **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Simkl (beta 34), Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos (en Fuentes de video, cada carpeta tiene **Explorar** al lado de Quitar, ver abajo), **Por confirmar** (beta 37: los «¿Es esta?» de TMDb, con Sí / No / Ver en cada fila) y **Otros videos** (beta 29: tarjeta con «Ver (N)» que abre la lista como nivel 2; Volver sube a Index). **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor y Acerca de.
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
@@ -77,6 +77,7 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 
 - Nivel 2: ficha a pantalla completa (peli, serie u otro video), dibujada en lugar de la lista; la lista conserva su posición. Volver sube un nivel y el foco vuelve a la carátula abierta (`Nav.mark` / `Nav.returnFocus`, pedido solo después de dibujar).
 - Nivel 3: "Buscar en TMDb" (título y año editables, Peli/Serie, resultados con póster). Peli con varias versiones: "¿Todas o solo una?". "No es peli ni serie" → Otros videos.
+- **Explorar** (beta 38): nivel `ExploreL(fuente, carpeta)`; carpetas primero y después archivos, Atrás sube. Indexado → portada chiquita + qué es («Loki T1E3») y abre la ficha. Video sin indexar → se lee su huella, entra como Otro video y se abre Buscar en TMDb encima de su ficha. Quitado → tachado con ✗ roja; al tocarlo «¿Querés sacarlo de Excluidos?». Lo que no es video, en gris. Fuente que no responde → lo que sabe el índice, sin borrar nada.
 - **¿Es esta?** (beta 37): si TMDb no reconoce un video con el nombre exacto ("Piter Acending"), busca con tolerancia (nombre entero, sin la primera o la última palabra, cada palabra larga sola; gana la más parecida por ortografía, mínimo 0.7) y la ficha del Otro video pregunta «¿Es **Jupiter Ascending** (2015)?» con la carátula: Sí → Pelis/Series; No → no se pregunta más por ese archivo; Buscar otra → nivel 3. Nunca se asigna sola.
 - Corrección manual por huella (`matches.manual`): ningún escaneo la pisa; "Volver a lo automático" la borra.
 
