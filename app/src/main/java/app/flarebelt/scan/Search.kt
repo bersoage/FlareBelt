@@ -31,7 +31,8 @@ fun matchScore(q: String, text: String): Int {
     val words = q.split(' ').filter { it.isNotEmpty() }
     val tWords = t.split(' ')
     if (words.all { w -> tWords.any { it.startsWith(w) } }) return 2
-    if (words.all { w -> t.contains(w) } || glued.contains(qGlued)) return 1
+    // Beta 66: pegado sin espacios solo con 4 letras o más («asa» traía «Bellas artes» por «bellASArtes»).
+    if (words.all { w -> t.contains(w) } || (qGlued.length >= 4 && glued.contains(qGlued))) return 1
     return 0
 }
 

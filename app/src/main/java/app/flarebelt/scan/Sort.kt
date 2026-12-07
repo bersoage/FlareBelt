@@ -45,6 +45,33 @@ fun Show.subsIn(lang: String, ext: (String) -> Set<String>?): Boolean? {
 
 fun SubFilter.keeps(v: Boolean?) = when (this) { SubFilter.TODAS -> true; SubFilter.CON -> v == true; SubFilter.SIN -> v == false }
 
+/** Beta 66: calidad, HDR y formato. Cada botón pasa por sus opciones con cada OK. */
+enum class QualityFilter(val label: String) { TODAS("Todas"), K4("4K"), FHD("1080p"), HD("720p") }
+enum class HdrFilter(val label: String) { TODOS("Todos"), HDR("HDR"), HDR10("HDR10"), HDR10P("HDR10+"), DV("Dolby Vision") }
+enum class FormatFilter(val label: String) { TODOS("Todos"), MKV("MKV"), MP4("MP4") }
+
+/** ¿Esta versión cumple los tres a la vez? «HDR10» es HDR10 a secas: lo que tiene HDR10+ va en «HDR10+». */
+fun Version.keeps(q: QualityFilter, h: HdrFilter, f: FormatFilter): Boolean {
+    if (q != QualityFilter.TODAS && quality != q.label) return false
+    val v = tech?.video
+    val hdr = v?.hdr.orEmpty()
+    val dv = (v?.dvProfile ?: 0) > 0
+    val okHdr = when (h) {
+        HdrFilter.TODOS -> true
+        HdrFilter.HDR -> hdr.isNotEmpty() || dv
+        HdrFilter.HDR10 -> hdr == "HDR10"
+        HdrFilter.HDR10P -> hdr == "HDR10+"
+        HdrFilter.DV -> dv
+    }
+    if (!okHdr) return false
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return when (f) { FormatFilter.TODOS -> true; FormatFilter.MKV -> ext == "mkv"; FormatFilter.MP4 -> ext == "mp4" || ext == "m4v" }
+}
+
+/** Una peli entra si alguna versión cumple; una serie, si algún capítulo tiene una versión que cumple. */
+fun Movie.keeps(q: QualityFilter, h: HdrFilter, f: FormatFilter) = versions.any { it.keeps(q, h, f) }
+fun Show.keeps(q: QualityFilter, h: HdrFilter, f: FormatFilter) = episodes.any { e -> e.versions.any { it.keeps(q, h, f) } }
+
 enum class MovieSort(val label: String) { ESTRENO("Estreno"), NOMBRE("Nombre"), AGREGADA("Agregada"), PUNTAJE("Puntaje"), TAMANO("Tamaño") }
 
 enum class ShowSort(val label: String) { NOMBRE("Nombre"), ESTRENO("Estreno"), AGREGADA("Último en el disco"), PUNTAJE("Puntaje") }

@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.flarebelt.scan.FormatFilter
+import app.flarebelt.scan.HdrFilter
 import app.flarebelt.scan.MovieSort
+import app.flarebelt.scan.QualityFilter
 import app.flarebelt.scan.ShowSort
 import app.flarebelt.scan.SubFilter
 import app.flarebelt.scan.WatchFilter
@@ -16,14 +19,17 @@ object ViewPrefs {
 
     var movieSort by mutableStateOf(MovieSort.ESTRENO); private set
     var movieAsc by mutableStateOf(false); private set
-    var movie4K by mutableStateOf(false); private set
     var showSort by mutableStateOf(ShowSort.NOMBRE); private set
     var showAsc by mutableStateOf(true); private set
-    var show4K by mutableStateOf(false); private set
     var movieFilter by mutableStateOf(WatchFilter.TODAS); private set
     var showFilter by mutableStateOf(WatchFilter.TODAS); private set
-    var movieDV by mutableStateOf(false); private set
-    var showDV by mutableStateOf(false); private set
+    /** Beta 66: Calidad, HDR y Formato (reemplazan a «Solo 4K» y «Dolby Vision»). */
+    var movieQ by mutableStateOf(QualityFilter.TODAS); private set
+    var showQ by mutableStateOf(QualityFilter.TODAS); private set
+    var movieHdr by mutableStateOf(HdrFilter.TODOS); private set
+    var showHdr by mutableStateOf(HdrFilter.TODOS); private set
+    var movieFmt by mutableStateOf(FormatFilter.TODOS); private set
+    var showFmt by mutableStateOf(FormatFilter.TODOS); private set
     var movieEsp by mutableStateOf(false); private set
     var showEsp by mutableStateOf(false); private set
     /** Beta 55: subtítulos en el idioma de la tele: todas, con o sin. */
@@ -37,13 +43,17 @@ object ViewPrefs {
         val p = prefs
         movieSort = MovieSort.entries.firstOrNull { it.name == p.getString("orden.pelis", null) } ?: MovieSort.ESTRENO
         movieAsc = p.getBoolean("asc.pelis", false)
-        movie4K = p.getBoolean("4k.pelis", false)
         showSort = ShowSort.entries.firstOrNull { it.name == p.getString("orden.series", null) } ?: ShowSort.NOMBRE
         showAsc = p.getBoolean("asc.series", true)
-        show4K = p.getBoolean("4k.series", false)
         movieFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.pelis", null) } ?: WatchFilter.TODAS
         showFilter = WatchFilter.entries.firstOrNull { it.name == p.getString("filtro.series", null) } ?: WatchFilter.TODAS
-        movieDV = p.getBoolean("dv.pelis", false); showDV = p.getBoolean("dv.series", false)
+        // Lo que estaba prendido en «Solo 4K» y «Dolby Vision» pasa a los botones nuevos.
+        movieQ = QualityFilter.entries.firstOrNull { it.name == p.getString("calidad.pelis", null) } ?: if (p.getBoolean("4k.pelis", false)) QualityFilter.K4 else QualityFilter.TODAS
+        showQ = QualityFilter.entries.firstOrNull { it.name == p.getString("calidad.series", null) } ?: if (p.getBoolean("4k.series", false)) QualityFilter.K4 else QualityFilter.TODAS
+        movieHdr = HdrFilter.entries.firstOrNull { it.name == p.getString("hdr.pelis", null) } ?: if (p.getBoolean("dv.pelis", false)) HdrFilter.DV else HdrFilter.TODOS
+        showHdr = HdrFilter.entries.firstOrNull { it.name == p.getString("hdr.series", null) } ?: if (p.getBoolean("dv.series", false)) HdrFilter.DV else HdrFilter.TODOS
+        movieFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.pelis", null) } ?: FormatFilter.TODOS
+        showFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.series", null) } ?: FormatFilter.TODOS
         movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
         episodesNewest = p.getBoolean("capitulos.nuevos", false)
         movieSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.pelis", null) } ?: SubFilter.TODAS
@@ -71,12 +81,7 @@ object ViewPrefs {
         else { movieFilter = f; prefs.edit().putString("filtro.pelis", f.name).apply() }
     }
 
-    /** "Dolby Vision" y "Audio en español" (beta 18, con el análisis técnico). */
-    fun toggleDV(series: Boolean) {
-        if (series) { showDV = !showDV; prefs.edit().putBoolean("dv.series", showDV).apply() }
-        else { movieDV = !movieDV; prefs.edit().putBoolean("dv.pelis", movieDV).apply() }
-    }
-
+    /** "Audio en español" (beta 18, con el análisis técnico). */
     fun toggleEsp(series: Boolean) {
         if (series) { showEsp = !showEsp; prefs.edit().putBoolean("esp.series", showEsp).apply() }
         else { movieEsp = !movieEsp; prefs.edit().putBoolean("esp.pelis", movieEsp).apply() }
@@ -89,9 +94,21 @@ object ViewPrefs {
         else { movieSubs = next(movieSubs); prefs.edit().putString("subs.pelis", movieSubs.name).apply() }
     }
 
-    fun toggle4K(series: Boolean) {
-        if (series) { show4K = !show4K; prefs.edit().putBoolean("4k.series", show4K).apply() }
-        else { movie4K = !movie4K; prefs.edit().putBoolean("4k.pelis", movie4K).apply() }
+    private fun <E : Enum<E>> next(e: E, all: List<E>) = all[(e.ordinal + 1) % all.size]
+
+    fun cycleQuality(series: Boolean) {
+        if (series) { showQ = next(showQ, QualityFilter.entries); prefs.edit().putString("calidad.series", showQ.name).apply() }
+        else { movieQ = next(movieQ, QualityFilter.entries); prefs.edit().putString("calidad.pelis", movieQ.name).apply() }
+    }
+
+    fun cycleHdr(series: Boolean) {
+        if (series) { showHdr = next(showHdr, HdrFilter.entries); prefs.edit().putString("hdr.series", showHdr.name).apply() }
+        else { movieHdr = next(movieHdr, HdrFilter.entries); prefs.edit().putString("hdr.pelis", movieHdr.name).apply() }
+    }
+
+    fun cycleFormat(series: Boolean) {
+        if (series) { showFmt = next(showFmt, FormatFilter.entries); prefs.edit().putString("formato.series", showFmt.name).apply() }
+        else { movieFmt = next(movieFmt, FormatFilter.entries); prefs.edit().putString("formato.pelis", movieFmt.name).apply() }
     }
 }
 

@@ -61,7 +61,10 @@ import app.flarebelt.scan.MovieSort
 import app.flarebelt.scan.ShowSort
 import app.flarebelt.scan.WatchFilter
 import app.flarebelt.scan.is4K
-import app.flarebelt.scan.isDV
+import app.flarebelt.scan.FormatFilter
+import app.flarebelt.scan.HdrFilter
+import app.flarebelt.scan.QualityFilter
+import app.flarebelt.scan.keeps
 import app.flarebelt.scan.spanishAudio
 import app.flarebelt.scan.sortMovies
 import app.flarebelt.scan.sortShows
@@ -247,25 +250,26 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val ext = app.flarebelt.scan.ExtSubsRepo.items
                 val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { (!ViewPrefs.showDV || it.isDV) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
-                    ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K, ViewPrefs.showFilter,
+                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { (!ViewPrefs.movieDV || it.isDV) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
-                    ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter,
+                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 item(key = "orden") { SortBar(series, first) }
 
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
-                    val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
-                    val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
+                    val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
+                    val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
+                    val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
                     val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
                     val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
                     Text(
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
-                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else "") +
-                            (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else "") +
+                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
+                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") +
                             (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
                         color = Fb.Texto2,
                     )
@@ -350,10 +354,13 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
         val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
         WatchFilter.entries.forEach { o -> SortButton(o.label, o == f, Modifier) { ViewPrefs.pickFilter(series, o) } }
-        val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
-        SortButton(if (only) "Solo 4K  ✓" else "Solo 4K", only, Modifier) { ViewPrefs.toggle4K(series) }
-        val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
-        SortButton(if (dv) "Dolby Vision  ✓" else "Dolby Vision", dv, Modifier) { ViewPrefs.toggleDV(series) }
+        // Beta 66: un botón por filtro que pasa por sus opciones (siempre el mismo botón: el foco no se mueve).
+        val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
+        SortButton("Calidad: ${q.label}", q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
+        val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
+        SortButton("HDR: ${h.label}", h != HdrFilter.TODOS, Modifier) { ViewPrefs.cycleHdr(series) }
+        val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
+        SortButton("Formato: ${fm.label}", fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
         SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
         val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
