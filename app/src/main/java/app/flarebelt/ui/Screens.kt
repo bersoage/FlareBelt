@@ -1,5 +1,7 @@
 package app.flarebelt.ui
 
+import app.flarebelt.scan.Saga
+import app.flarebelt.scan.sagas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -201,6 +203,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
             posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
             posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("sagas", "Sagas", sagas(l.movies).sortedByDescending { it.addedAt }.take(cols), cols)
             item { Roadmap() }
         }
         Section.PELIS, Section.SERIES -> {
@@ -232,13 +235,15 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter,
                 )
                 item(key = "orden") { SortBar(series, first) }
+                // Sagas (beta 35): una carátula por saga con 2 pelis o más; las sueltas no aparecen.
+                val sagaList = if (!series && ViewPrefs.movieSagas) sagas(shown as List<Movie>) else null
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
                     val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
                     val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
                     val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
                     Text(
-                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
+                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else if (sagaList != null) "${sagaList.size} sagas · solo las que tienen 2 pelis o más" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else "") +
                             (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else ""),
                         color = Fb.Texto2,
@@ -246,6 +251,10 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
                 if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
                 if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
+                else if (sagaList != null) {
+                    if (sagaList.isEmpty()) item { Text("Todavía no hay sagas con dos pelis o más en el disco.", color = Fb.Texto2) }
+                    posterGrid(sagaList, cols, { it.key }) { s, m -> SagaPoster(s, m) }
+                }
                 else posterGrid(shown as List<Movie>, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
             }
         }
@@ -289,13 +298,14 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
     item(key = "r/$key") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             // Cada carátula por su peli: si entra una nueva, el foco sigue a la misma (beta 21).
-            val keys = list.map { "$key/" + if (it is Movie) it.key else (it as Show).key }
+            val keys = list.map { "$key/" + when (it) { is Movie -> it.key; is Saga -> it.key; else -> (it as Show).key } }
             list.forEachIndexed { i, it ->
                 androidx.compose.runtime.key(keys[i]) {
                     val m = Modifier.weight(1f).keep(keys[i], keys.getOrNull(i + 1), keys.getOrNull(i - 1))
                     when (it) {
                         is Movie -> MoviePoster(it, m)
                         is Show -> ShowPoster(it, m)
+                        is Saga -> SagaPoster(it, m)
                     }
                 }
             }
@@ -326,6 +336,7 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         SortButton(if (dv) "Dolby Vision  ✓" else "Dolby Vision", dv, Modifier) { ViewPrefs.toggleDV(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
         SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
+        if (!series) SortButton(if (ViewPrefs.movieSagas) "Sagas  ✓" else "Sagas", ViewPrefs.movieSagas, Modifier) { ViewPrefs.toggleSagas() }
     }
 }
 

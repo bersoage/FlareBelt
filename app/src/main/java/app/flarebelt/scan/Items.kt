@@ -52,6 +52,9 @@ data class Movie(
     val backdrop: String = "",
     /** Visto y posición (null = nunca se reprodujo). */
     val watch: WatchRow? = null,
+    /** Saga de TMDb (beta 35): 0 = ninguna. */
+    val collectionId: Long = 0,
+    val collection: String = "",
 ) {
     val year get() = releaseDate.take(4)
     val available get() = versions.any { it.available }
@@ -211,6 +214,8 @@ fun buildLib(
             manual = vs.any { match[it.fingerprint]?.manual == true },
             backdrop = t.backdrop,
             watch = seen[key],
+            collectionId = t.collectionId.coerceAtLeast(0),
+            collection = t.collection,
         )
     }
         // Por fecha de estreno exacta, la más nueva primero (docs/REQUISITOS.md §4: siempre la mundial).

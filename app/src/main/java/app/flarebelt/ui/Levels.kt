@@ -91,6 +91,8 @@ sealed interface Level {
     data class EpisodeL(val showKey: String, val season: Int, val number: Int) : Level
     /** Buscar en TMDb para [fps]. [query]/[year] arrancan con lo que dice el nombre del archivo. */
     data class SearchL(val fps: List<String>, val movie: Boolean, val query: String, val year: Int?, val from: String, val labels: List<String> = emptyList()) : Level
+    /** Una saga (beta 35): sus pelis del disco en orden de estreno. */
+    data class SagaL(val id: Long) : Level
     /** Index → Otros videos: la lista de los que no son pelis ni series (beta 29). */
     data object OthersL : Level
 }
@@ -164,6 +166,38 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             } ?: Gone(first)
             is Level.SearchL -> SearchScreen(top, first)
             Level.OthersL -> OthersScreen(lib, first)
+            is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
+        }
+    }
+}
+
+/** Una saga (nivel 2 de Pelis o Inicio, beta 35): título, cuántas hay y sus pelis en orden de estreno. */
+@Composable
+private fun SagaScreen(s: app.flarebelt.scan.Saga, first: FocusRequester, compact: Boolean) {
+    val info = app.flarebelt.scan.SagaRepo.info[s.id]
+    val n = s.movies.size
+    val cols = if (compact) 3 else 6
+    Screen(info?.backdrop.orEmpty(), scroll = false) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item { Text(s.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+            item {
+                Text(
+                    listOfNotNull(
+                        if (info != null && info.released >= n) "$n de ${info.released} en el disco" else "$n pelis en el disco",
+                        "${s.watched} vistas",
+                        "en orden de estreno",
+                    ).joinToString(" · "),
+                    color = Fb.Texto2,
+                )
+            }
+            val firstKey = s.movies.first().key
+            posterGrid(s.movies, cols, { "saga/" + it.key }) { m, mod ->
+                MoviePoster(m, mod, if (m.key == firstKey) Modifier.focusRequester(first) else Modifier)
+            }
         }
     }
 }
@@ -260,7 +294,7 @@ private fun Head(
 }
 
 @Composable
-private fun Screen(backdrop: String = "", content: @Composable () -> Unit) {
+private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         // Fondo de TMDb arriba a la derecha, fundido con el fondo de la app (docs/UI.md, ficha de película).
         if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).aspectRatio(16f / 9f)) {
@@ -271,7 +305,9 @@ private fun Screen(backdrop: String = "", content: @Composable () -> Unit) {
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Fb.Fondo, 0.45f to Fb.Fondo.copy(alpha = 0.6f), 1f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Fb.Fondo)))
         }
-        Column(
+        // Sin scroll propio cuando adentro va una lista que ya se desplaza (saga, beta 35).
+        if (!scroll) content()
+        else Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) { content() }

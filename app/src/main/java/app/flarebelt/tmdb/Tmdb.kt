@@ -34,7 +34,26 @@ object Tmdb {
         val backdrop: String,
         val rating: Double,
         val imdbId: String,
+        /** Saga (solo pelis, beta 35): 0 = ninguna. */
+        val collectionId: Long = 0,
+        val collection: String = "",
     )
+
+    /** Una saga de TMDb (beta 35): nombre, imágenes y cuántas pelis ya se estrenaron. */
+    data class Collection(val id: Long, val name: String, val poster: String, val backdrop: String, val released: Int)
+
+    fun collection(id: Long): Collection {
+        val j = get("/collection/$id", mapOf("language" to "es-AR"))
+        fun s(k: String) = j.optString(k).takeIf { it != "null" }.orEmpty()
+        val today = java.time.LocalDate.now().toString()
+        val parts = j.optJSONArray("parts")
+        var released = 0
+        if (parts != null) for (i in 0 until parts.length()) {
+            val d = parts.optJSONObject(i)?.optString("release_date").orEmpty()
+            if (d.isNotBlank() && d != "null" && d <= today) released++
+        }
+        return Collection(id, s("name"), s("poster_path"), s("backdrop_path"), released)
+    }
 
     fun poster(path: String, width: Int = 342) = if (path.isBlank()) "" else "${IMG}w$width$path"
     fun backdrop(path: String) = if (path.isBlank()) "" else "${IMG}w1280$path"
@@ -140,6 +159,8 @@ object Tmdb {
             rating = j.optDouble("vote_average", 0.0).takeIf { !it.isNaN() } ?: 0.0,
             imdbId = (j.optString("imdb_id").ifBlank { j.optJSONObject("external_ids")?.optString("imdb_id").orEmpty() })
                 .takeIf { it != "null" }.orEmpty(),
+            collectionId = j.optJSONObject("belongs_to_collection")?.optLong("id") ?: 0,
+            collection = j.optJSONObject("belongs_to_collection")?.optString("name")?.takeIf { it != "null" }.orEmpty(),
         )
     }
 

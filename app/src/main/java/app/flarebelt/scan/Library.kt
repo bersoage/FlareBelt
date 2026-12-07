@@ -702,8 +702,36 @@ object Library {
                 key = key, tmdbId = id, type = type, title = d.title, originalTitle = d.original, overview = d.overview,
                 releaseDate = d.date, poster = d.poster, backdrop = d.backdrop, rating = d.rating, imdbId = d.imdbId,
                 addedAt = added, fetchedAt = System.currentTimeMillis(),
+                collectionId = if (type == "movie") d.collectionId else 0, collection = d.collection,
             ),
         )
+    }
+
+    private var collectionsDone = false
+
+    /**
+     * Beta 35: las pelis que ya estaban antes de las sagas no saben a cuál pertenecen (-1). Se completan una vez,
+     * en segundo plano y de a pocas a la vez. Si falla alguna, queda para la próxima vez que se abra la app.
+     */
+    suspend fun fillCollections() = withContext(Dispatchers.IO) {
+        if (collectionsDone || !Tmdb.hasKey) return@withContext
+        collectionsDone = true
+        val todo = dao.titlesNow().filter { it.type == "movie" && it.collectionId < 0 }
+        val gate = kotlinx.coroutines.sync.Semaphore(3)
+        kotlinx.coroutines.coroutineScope {
+            todo.forEach { t ->
+                launch {
+                    gate.acquire()
+                    try {
+                        val d = runCatching { Tmdb.movie(t.tmdbId) }.getOrNull() ?: return@launch
+                        titleLock.withLock {
+                            val now = dao.title(t.key) ?: return@withLock
+                            dao.putTitle(now.copy(collectionId = d.collectionId, collection = d.collection))
+                        }
+                    } finally { gate.release() }
+                }
+            }
+        }
     }
 
     private suspend fun touchTitle(key: String, added: Long) = titleLock.withLock {

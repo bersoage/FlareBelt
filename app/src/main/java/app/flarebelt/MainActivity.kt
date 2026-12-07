@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
         Player.launch = { playLauncher.launch(it) }
         app.flarebelt.simkl.Simkl.init(this)
         app.flarebelt.scan.SoonRepo.init(this)
+        app.flarebelt.scan.SagaRepo.init(this)
         app.flarebelt.scan.Remover.systemAsk = { sender, done ->
             deleteDone = done
             deleteLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
@@ -141,6 +142,8 @@ class MainActivity : ComponentActivity() {
             FlareTheme {
                 Sized(tv) {
                     val lib = rememberLib()
+                    // Sagas (beta 35): carátula y cuántas pelis tiene cada una, para las que hay en el disco.
+                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }) }
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
@@ -170,6 +173,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         lifecycleScope.launch { update.checkOnStart() }
         lifecycleScope.launch { Library.autoScan() }
+        lifecycleScope.launch { Library.fillCollections() }
         // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada tanto (beta 31: lo elige el usuario).
         simklLoop?.cancel()
         simklLoop = lifecycleScope.launch {

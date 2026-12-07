@@ -97,6 +97,9 @@ data class TitleRow(
     val imdbId: String = "",
     val addedAt: Long = 0,
     val fetchedAt: Long = 0,
+    /** Saga de TMDb (beta 35): -1 = todavía no se miró, 0 = no es de ninguna. */
+    val collectionId: Long = -1,
+    val collection: String = "",
 )
 
 /**

@@ -122,7 +122,7 @@ fun Poster(
 }
 
 @Composable
-fun MoviePoster(m: Movie, modifier: Modifier) {
+fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier) {
     // Insignias de la mejor versión ("4K DV 5.1"); si no se analizó todavía, la calidad del nombre.
     val best = m.versions.first()
     val main = (best.tech?.badges()?.filter { it != "Atmos" }?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
@@ -131,7 +131,7 @@ fun MoviePoster(m: Movie, modifier: Modifier) {
         else -> main
     }
     Poster(
-        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, Nav.mark(m.key),
+        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
         seen = m.watched, progress = m.watch?.takeIf { it.started }?.let { it.percent / 100f },
     ) {
         Nav.open(Level.MovieL(m.key), m.key)
@@ -149,6 +149,18 @@ fun ShowPoster(s: Show, modifier: Modifier) {
     }
     val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
     Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
+}
+
+/** Carátula de una saga (beta 35): la de TMDb, o la de su primera peli; abajo "3 de 4 en el disco". */
+@Composable
+fun SagaPoster(s: app.flarebelt.scan.Saga, modifier: Modifier) {
+    val info = app.flarebelt.scan.SagaRepo.info[s.id]
+    val n = s.movies.size
+    val sub = if (info != null && info.released >= n) "$n de ${info.released} en el disco" else "$n pelis"
+    Poster(
+        s.name, sub, info?.poster?.ifBlank { null } ?: s.movies.first().poster, null, false, modifier, Nav.mark(s.key),
+        seen = s.watched == n, progress = if (s.watched in 1 until n) s.watched.toFloat() / n else null,
+    ) { Nav.open(Level.SagaL(s.id), s.key) }
 }
 
 /**

@@ -189,7 +189,7 @@ interface LibDao {
     suspend fun deleteExcluded(fp: String)
 }
 
-@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class, EpisodeInfoRow::class, SeasonFetchRow::class, ExcludedRow::class], version = 8, exportSchema = false)
+@Database(entities = [SourceRow::class, FileRow::class, PcRow::class, MatchRow::class, TitleRow::class, ScanStateRow::class, WatchRow::class, TechRow::class, EpisodeInfoRow::class, SeasonFetchRow::class, ExcludedRow::class], version = 9, exportSchema = false)
 abstract class LibDb : RoomDatabase() {
     abstract fun dao(): LibDao
 
@@ -284,9 +284,16 @@ abstract class LibDb : RoomDatabase() {
                 )
             }
         }
+        /** Beta 35: sagas. Las pelis que ya estaban quedan "sin mirar" (-1) y se completan solas en segundo plano. */
+        private val V8_V9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE titles ADD COLUMN collectionId INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE titles ADD COLUMN collection TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var db: LibDb? = null
         fun get(ctx: Context): LibDb = db ?: synchronized(this) {
-            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6, V6_V7, V7_V8).build().also { db = it }
+            db ?: Room.databaseBuilder(ctx.applicationContext, LibDb::class.java, NAME).addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6, V6_V7, V7_V8, V8_V9).build().also { db = it }
         }
     }
 }
