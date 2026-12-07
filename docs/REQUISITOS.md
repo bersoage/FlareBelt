@@ -35,6 +35,8 @@ Regla de oro: **"no está" no es lo mismo que "no lo puedo ver"**.
 - El índice se guarda en el dispositivo. No se recorre la red cada vez que se abre la app.
 - Escaneo automático: al abrir la app y periódicamente en segundo plano. Agrega lo nuevo.
 
+**Carpetas anidadas (beta 40):** si una carpeta indexada está adentro de otra también indexada, cada archivo cuenta una sola vez: la de afuera saltea la subcarpeta con fuente propia y los repetidos se limpian en su próximo escaneo. «Eliminar archivo» saca todas las filas del mismo archivo. Al agregar una carpeta que se pisa con otra, se avisa y se pregunta.
+
 ## 2b. Tres grupos: Pelis, Series y Otros videos
 
 Pedido de Ber (2026-12-06). **Hecho en la beta 11.**
