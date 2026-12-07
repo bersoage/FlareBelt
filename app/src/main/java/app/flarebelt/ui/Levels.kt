@@ -69,6 +69,7 @@ import app.flarebelt.scan.hdrLabel
 import app.flarebelt.scan.langName
 import app.flarebelt.scan.channelsLabel
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
 import app.flarebelt.scan.otherKey
 import app.flarebelt.scan.unwatchedAired
 import app.flarebelt.scan.unwatchedBefore
@@ -577,6 +578,8 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 }
             }
         }
+        // Próximamente (beta 41, REQUISITOS §9): con el interruptor prendido, lo que todavía no salió, apagado y en gris.
+        if (s.tmdbId > 0 && app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) UpcomingSection(s)
         Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
     askAll?.let { list ->
@@ -586,6 +589,31 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             onYes = { askAll = null; work("todo") { undo = Player.markMany(list, true) } },
             onNo = { askAll = null },
         )
+    }
+}
+
+/** Capítulos por salir: no se reproducen ni se marcan. Se pueden enfocar solo para que la lista baje hasta ellos. */
+@Composable
+private fun UpcomingSection(s: Show) {
+    val list by androidx.compose.runtime.produceState<List<app.flarebelt.data.EpisodeInfoRow>?>(null, s.key, s.episodes.size) {
+        value = runCatching { Library.upcomingFor(s) }.getOrDefault(emptyList())
+    }
+    val today = remember { java.time.LocalDate.now() }
+    Text("Próximamente", style = MaterialTheme.typography.titleLarge, color = Fb.Texto2, modifier = Modifier.padding(top = 10.dp))
+    val l = list
+    when {
+        l == null -> Text("Buscando en TMDb…", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        l.isEmpty() -> Text("TMDb todavía no anunció capítulos nuevos.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        else -> l.forEach { e ->
+            key("prox/${e.season}/${e.episode}") {
+                Text(
+                    app.flarebelt.scan.upcomingLine(e, today), color = Fb.Texto2.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Fb.Linea2, RoundedCornerShape(12.dp))
+                        .focusable().padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
     }
 }
 

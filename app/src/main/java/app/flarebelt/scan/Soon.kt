@@ -105,3 +105,33 @@ fun soonLine(u: Upcoming, now: Long, zone: ZoneId): String {
     }
     return "$ep · $day"
 }
+
+// ---------------- Próximamente en la ficha de la serie (beta 41, REQUISITOS §9) ----------------
+
+/**
+ * Los capítulos que todavía no salieron (sin fecha o con fecha después de [today]) y no están en el disco,
+ * en orden. Sin especiales. Como mucho [max].
+ */
+fun upcomingEpisodes(infos: List<app.flarebelt.data.EpisodeInfoRow>, onDisk: Set<Pair<Int, Int>>, today: String, max: Int = 30) =
+    infos.filter { it.season > 0 && (it.airDate.isBlank() || it.airDate > today) && (it.season to it.episode) !in onDisk }
+        .distinctBy { it.season to it.episode }
+        .sortedWith(compareBy({ it.season }, { it.episode }))
+        .take(max)
+
+/** «T3 E10 · La tormenta · 11 dic 2026 · en 7 días», «T3 E11 · 18 dic 2026» o «T3 E12 · Fecha a confirmar». */
+fun upcomingLine(e: app.flarebelt.data.EpisodeInfoRow, today: LocalDate): String {
+    val parts = arrayListOf("T${e.season} E${e.episode}")
+    if (e.name.isNotBlank()) parts += e.name
+    val d = runCatching { LocalDate.parse(e.airDate) }.getOrNull()
+    if (d == null) parts += "Fecha a confirmar"
+    else {
+        parts += d.format(dayMonth).replace(".", "")
+        val n = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+        parts += when {
+            n <= 0L -> "hoy"
+            n == 1L -> "mañana"
+            else -> "en $n días"
+        }
+    }
+    return parts.joinToString(" · ")
+}
