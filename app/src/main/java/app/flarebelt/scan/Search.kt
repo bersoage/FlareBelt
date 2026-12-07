@@ -58,3 +58,27 @@ fun searchLib(lib: Lib, query: String, limit: Int = 60): List<Found> {
     }
     return out.sortedByDescending { it.score }.take(limit)
 }
+
+/** Beta 63: artículos que no cuentan para la letra («El Padrino» va en la P). */
+private val ARTICLES = setOf("el", "la", "los", "las", "lo", "the", "a", "an", "un", "una")
+
+/** La letra de un título: "A".."Z", "Ñ" o "0-9" (sin artículo adelante ni signos). */
+fun letterOf(title: String): String {
+    val words = title.trim().lowercase().split(Regex("""[\s:¡¿"'.,-]+""")).filter { it.isNotEmpty() }
+    val w = (if (words.size > 1 && words[0] in ARTICLES) words.drop(1) else words).joinToString(" ")
+    val c = w.firstOrNull { it.isLetterOrDigit() } ?: return ""
+    if (c.isDigit()) return "0-9"
+    if (c == 'ñ') return "Ñ"
+    return java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD).first().uppercase()
+}
+
+/** Pelis y series que empiezan con [letter], por nombre (sin artículo). */
+fun byLetter(lib: Lib, letter: String): List<Any> {
+    val all = lib.movies.map { it.title to (it as Any) } + lib.shows.map { it.title to (it as Any) }
+    return all.filter { letterOf(it.first) == letter }.sortedBy { NameParser.normalize(it.first).removePrefixArticle() }.map { it.second }
+}
+
+private fun String.removePrefixArticle(): String {
+    val w = split(' ')
+    return if (w.size > 1 && w[0] in ARTICLES) w.drop(1).joinToString(" ") else this
+}

@@ -40,3 +40,15 @@ class SubsOrderTest {
         assertEquals(listOf(0, 4), b)
     }
 }
+
+class LetterTest {
+    @Test fun letters() {
+        assertEquals("P", app.flarebelt.scan.letterOf("El Padrino"))
+        assertEquals("M", app.flarebelt.scan.letterOf("The Matrix"))
+        assertEquals("A", app.flarebelt.scan.letterOf("Ágil"))
+        assertEquals("Ñ", app.flarebelt.scan.letterOf("Ñandú"))
+        assertEquals("0-9", app.flarebelt.scan.letterOf("300"))
+        assertEquals("A", app.flarebelt.scan.letterOf("A"))
+        assertEquals("S", app.flarebelt.scan.letterOf("¡Shazam!"))
+    }
+}
