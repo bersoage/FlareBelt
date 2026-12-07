@@ -106,6 +106,10 @@ object Player {
 
     val justInstalled get() = installed(JUST)
 
+    /** Beta 44: el número de la beta de Just instalada (su versionName es "beta 14"); null si no está, 0 si no se entiende. */
+    val justBeta: Int? get() = runCatching { app.packageManager.getPackageInfo(JUST, 0).versionName }.getOrNull()
+        ?.let { v -> Regex("beta (\\d+)").find(v)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
+
     /**
      * Reproduce [v] (la copia local si está, si no la de red). [key] es la peli, el capítulo o el otro video:
      * ahí se guarda lo visto. [fromStart] = "Desde el principio".
