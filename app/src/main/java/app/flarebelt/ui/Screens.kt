@@ -145,6 +145,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         Section.PROXIMAMENTE -> soonItems(lib.lib, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
         Section.INDEX -> {
+            item { SimklCard() }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }
@@ -156,7 +157,6 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { PlayerCard() }
-            item { SimklCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item {
                 Card(Modifier.fillMaxWidth()) {

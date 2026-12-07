@@ -25,7 +25,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 ![TV Inicio](../design/mockups/tv-inicio.png)
 
 - Menú lateral: Inicio, Pelis, Series, Empezadas, Próximamente, Buscar, **Index**, Ajustes.
-- **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos y **Otros videos** (beta 29: tarjeta con «Ver (N)» que abre la lista como nivel 2; Volver sube a Index). **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor, Simkl y Acerca de.
+- **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Simkl (beta 34), Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos y **Otros videos** (beta 29: tarjeta con «Ver (N)» que abre la lista como nivel 2; Volver sube a Index). **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor y Acerca de.
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.
