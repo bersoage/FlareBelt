@@ -514,6 +514,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     var askAll by remember(s.key) { mutableStateOf<List<String>?>(null) }
     var undo by remember(s.key) { mutableStateOf<List<WatchRow>?>(null) }
     var unassign by remember(s.key) { mutableStateOf<List<app.flarebelt.scan.FolderRule>?>(null) }
+    LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
     suspend fun watches() = Library.dao.watchesStarting("${s.key}:")
     fun work(tag: String, f: suspend () -> Unit) {
         if (busy != null) return
@@ -600,7 +601,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 eps.forEach { e ->
                     key(e.key) {
                         val i = all.indexOf(e.key)
-                        EpisodeRow(e, Modifier.keep(e.key, all.getOrNull(i + 1), all.getOrNull(i - 1)))
+                        EpisodeRow(e, Modifier.keep(e.key, all.getOrNull(i + 1), all.getOrNull(i - 1)), seasonPoster(s, e.season))
                     }
                 }
             }
@@ -655,6 +656,10 @@ private object SeasonInfos {
             .onFailure { synchronized(asked) { asked.remove(id) } }
     }
 }
+
+/** Póster de la temporada (TMDb); si no hay, el de la serie. */
+private fun seasonPoster(s: Show, season: Int): String =
+    SeasonInfos.map[s.tmdbId]?.firstOrNull { it.number == season }?.poster?.ifBlank { null } ?: s.poster
 
 private fun seasonName(n: Int, info: Tmdb.SeasonInfo?) =
     if (n == 0) "Especiales" else info?.name?.takeIf { it.isNotBlank() && !Regex("(?i)^(temporada|season) \\d+$").matches(it) }?.let { "Temporada $n · $it" } ?: "Temporada $n"
@@ -760,7 +765,7 @@ private fun SeasonScreen(s: Show, season: Int, first: FocusRequester, compact: B
             }
         }
         eps.forEachIndexed { i, e ->
-            key(e.key) { EpisodeRow(e, Modifier.keep(e.key, keys.getOrNull(i + 1), keys.getOrNull(i - 1))) }
+            key(e.key) { EpisodeRow(e, Modifier.keep(e.key, keys.getOrNull(i + 1), keys.getOrNull(i - 1)), seasonPoster(s, season)) }
         }
         Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
@@ -824,14 +829,20 @@ internal fun Ask(
 
 /** Un capítulo en la lista de la serie (nivel 2): abre el nivel 3. */
 @Composable
-private fun EpisodeRow(e: Episode, keep: Modifier) {
+private fun EpisodeRow(e: Episode, keep: Modifier, fallback: String = "") {
     val qs = e.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
     Row(
         keep.then(Nav.mark(e.key)).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
             .background(Fb.Superficie).clickable { Nav.open(Level.EpisodeL(e.key.substringBefore(':'), e.season, e.number), e.key) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Beta 50: la imagen del capítulo (TMDb); si no tiene, el póster de la temporada (o de la serie). Visto = más apagada.
+        Box(Modifier.width(128.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Fb.Linea)) {
+            val dim = if (e.watched) Modifier.alpha(0.55f) else Modifier
+            if (e.still.isNotBlank()) AsyncImage(Tmdb.poster(e.still, 300), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(dim))
+            else if (fallback.isNotBlank()) AsyncImage(Tmdb.poster(fallback, 185), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(dim))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 "Capítulo ${e.number}" + if (e.name.isNotBlank()) " · ${e.name}" else "",
@@ -855,9 +866,10 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
     val label = "T${e.season} E${e.number}"
     var pick by remember(e.key) { mutableStateOf(bestOf(e.versions).fingerprint) }
     val sel = e.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(e.versions)
+    LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
     Screen(e.still.ifBlank { s.backdrop }) {
         Head(
-            s.poster, "$label · " + e.name.ifBlank { "Capítulo ${e.number}" },
+            seasonPoster(s, e.season), "$label · " + e.name.ifBlank { "Capítulo ${e.number}" },
             listOfNotNull(s.title, "Temporada ${e.season}", if (e.airDate.isNotBlank()) "Estreno: ${dayLabel(e.airDate)}" else null),
             e.overview, compact,
             below = { VersionPicker(e.versions, sel) { pick = it.fingerprint } },
