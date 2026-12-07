@@ -949,7 +949,10 @@ fun toConfirm(lib: Lib): List<Pair<OtherVideo, Suggestion>> = lib.others.mapNotN
  * Sí → pasa a Pelis o Series. No → no se pregunta más por este archivo. En la ficha ([inFicha]), Sí abre la ficha nueva.
  */
 @Composable
-private fun SuggestBox(v: Version, s: Suggestion, first: FocusRequester?, inFicha: Boolean, me: Modifier = Modifier) {
+private fun SuggestBox(
+    v: Version, s: Suggestion, first: FocusRequester?, inFicha: Boolean, me: Modifier = Modifier,
+    onAnswer: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -977,6 +980,7 @@ private fun SuggestBox(v: Version, s: Suggestion, first: FocusRequester?, inFich
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Pill(if (busy) "Guardando…" else "Sí", me, strong = true) {
                     if (busy) return@Pill
+                    onAnswer?.invoke()
                     busy = true; error = null
                     scope.launch {
                         runCatching { Library.correct(listOf(fp), s.movie, s.id) }
@@ -989,6 +993,7 @@ private fun SuggestBox(v: Version, s: Suggestion, first: FocusRequester?, inFich
                     }
                 }
                 Pill("No") {
+                    onAnswer?.invoke()
                     SuggestRepo.refuse(fp)
                     if (first != null) scope.launch { kotlinx.coroutines.delay(80); runCatching { first.requestFocus() } }
                 }
@@ -1003,6 +1008,25 @@ private fun SuggestBox(v: Version, s: Suggestion, first: FocusRequester?, inFich
 @Composable
 private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
     val list = toConfirm(lib)
+    // Beta 47: al responder Sí o No la fila se va con el foco adentro y caía al menú. Ahora, antes de que se vaya,
+    // el foco pasa al Sí de la de abajo (o la de arriba); si era la última, a "Volver".
+    val yes = remember { HashMap<String, FocusRequester>() }
+    var emptied by remember { mutableStateOf(false) }
+    var want by remember { mutableStateOf<String?>(null) }
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(list.isEmpty()) {
+        if (list.isEmpty() && emptied) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    }
+    // Segundo intento, ya con la lista nueva: si la vecina no estaba en pantalla, se la trae y se le da el foco.
+    LaunchedEffect(list.size, want) {
+        val w = want ?: return@LaunchedEffect
+        val idx = list.indexOfFirst { it.first.version.fingerprint == w }
+        if (idx < 0) return@LaunchedEffect
+        withFrameNanos { }; withFrameNanos { }
+        if (state.layoutInfo.visibleItemsInfo.none { it.key == "c$w" }) { runCatching { state.scrollToItem(idx + 2) }; withFrameNanos { } }
+        runCatching { yes[w]?.requestFocus() }
+        want = null
+    }
     if (list.isEmpty()) {
         Column(Modifier.padding(36.dp)) {
             Text("Por confirmar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
@@ -1014,6 +1038,7 @@ private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
     }
     val firstFp = list.first().first.version.fingerprint
     androidx.compose.foundation.lazy.LazyColumn(
+        state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -1024,8 +1049,17 @@ private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
             val (o, s) = list[i]
             val fp = o.version.fingerprint
             // Al responder, la fila se va y el foco pasa a la de al lado.
-            Box(Modifier.keep("c$fp", list.getOrNull(i + 1)?.let { "c" + it.first.version.fingerprint }, list.getOrNull(i - 1)?.let { "c" + it.first.version.fingerprint })) {
-                SuggestBox(o.version, s, null, inFicha = false, me = if (fp == firstFp) Modifier.focusRequester(first) else Modifier)
+            Box(Modifier.then(Nav.mark("c$fp")).keep("c$fp", list.getOrNull(i + 1)?.let { "c" + it.first.version.fingerprint }, list.getOrNull(i - 1)?.let { "c" + it.first.version.fingerprint })) {
+                val mine = yes.getOrPut(fp) { FocusRequester() }
+                SuggestBox(
+                    o.version, s, null, inFicha = false,
+                    me = Modifier.focusRequester(mine).then(if (fp == firstFp) Modifier.focusRequester(first) else Modifier),
+                    onAnswer = {
+                        val next = (list.getOrNull(i + 1) ?: list.getOrNull(i - 1))?.first?.version?.fingerprint
+                        if (next == null) emptied = true
+                        else { runCatching { yes[next]?.requestFocus() }; want = next }
+                    },
+                )
             }
         }
     }
