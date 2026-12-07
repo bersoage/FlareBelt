@@ -938,7 +938,7 @@ object Library {
                 }
                 id?.let { touchTitle("t$it", added); MatchRow(fp, "episode", it, g.season, g.episode, triedAt = now) }
             }
-            Guess.Personal -> { why.append("El nombre parece de cámara o celular: no se busca en TMDb."); null }
+            Guess.Personal -> { why.append(NameParser.personalWhy(file.path)); null }
         } ?: MatchRow(fp, "other", triedAt = now)
         dao.putMatches(listOf(row))
         if (row.kind == "other") WhyRepo.put(fp, why.toString().ifBlank { "No se pudo leer un título del nombre del archivo." }) else WhyRepo.clear(fp)
@@ -982,27 +982,55 @@ object Library {
         return Suggestion(movie, h.id, h.title, h.original, h.date, h.poster)
     }
 
+    private fun cands(hits: List<Tmdb.Hit>) = hits.map { Candidate(it.title, it.original, it.date) }
+
     private suspend fun findMovie(g: Guess.Movie, added: Long, why: StringBuilder = StringBuilder()): Long? {
-        var hits = Tmdb.searchMovie(g.title, g.year)
-        if (hits.isEmpty() && g.year != null) hits = Tmdb.searchMovie(g.title, null)
-        var i = pickCandidate(g.title, g.year, hits.map { Candidate(it.title, it.original, it.date) })
+        val first = Tmdb.searchMovie(g.title, g.year)
+        var hits = if (first.isEmpty() && g.year != null) Tmdb.searchMovie(g.title, null) else first
+        var i = pickCandidate(g.title, g.year, cands(hits))
+        val shown = hits
+        fun take(more: List<Tmdb.Hit>, j: Int?) { if (i == null && j != null) { hits = more; i = j } }
         // Beta 53: reestreno o edición especial («Avengers Endgame Encore IMAX 2026» = «Avengers: Endgame» 2019).
         if (i == null) stripEdition(g.title)?.let { plain ->
             val more = Tmdb.searchMovie(plain, null)
-            pickRerelease(plain, g.year, more.map { Candidate(it.title, it.original, it.date) })?.let { j -> hits = more; i = j }
+            take(more, pickRerelease(plain, g.year, cands(more)))
         }
-        if (i == null) { why.append(missWhy("peli", g.title, g.year, hits.firstOrNull())); return null }
-        val id = hits[i!!].id
+        // Beta 58: con el año salió otra cosa, pero sin año está con el título casi igual («The Godfather Coda» 1990 → 2020).
+        if (i == null && g.year != null && first.isNotEmpty()) {
+            val more = Tmdb.searchMovie(g.title, null)
+            take(more, pickCandidate(g.title, g.year, cands(more)))
+        }
+        // Beta 58: el nombre está en castellano de España o en inglés («Guerra fantasma», «F1 The Movie»).
+        for (lang in listOf("es-ES", "en-US")) {
+            if (i != null) break
+            val y = Tmdb.searchMovie(g.title, g.year, lang)
+            val more = if (y.isEmpty() && g.year != null) Tmdb.searchMovie(g.title, null, lang) else y
+            take(more, pickCandidate(g.title, g.year, cands(more)))
+        }
+        val k = i ?: run { why.append(missWhy("peli", g.title, g.year, shown.firstOrNull())); return null }
+        val id = hits[k].id
         saveTitle("m$id", "movie", id, added)
         return id
     }
 
     private suspend fun findShow(g: Guess.Episode, added: Long, why: StringBuilder = StringBuilder()): Long? {
-        var hits = Tmdb.searchTv(g.show, g.year)
-        if (hits.isEmpty() && g.year != null) hits = Tmdb.searchTv(g.show, null)
-        val i = pickCandidate(g.show, g.year, hits.map { Candidate(it.title, it.original, it.date) }, show = true)
-            ?: run { why.append(missWhy("serie", g.show, g.year, hits.firstOrNull())); return null }
-        val id = hits[i].id
+        val first = Tmdb.searchTv(g.show, g.year)
+        var hits = if (first.isEmpty() && g.year != null) Tmdb.searchTv(g.show, null) else first
+        var i = pickCandidate(g.show, g.year, cands(hits), show = true)
+        val shown = hits
+        fun take(more: List<Tmdb.Hit>, j: Int?) { if (i == null && j != null) { hits = more; i = j } }
+        if (i == null && g.year != null && first.isNotEmpty()) {
+            val more = Tmdb.searchTv(g.show, null)
+            take(more, pickCandidate(g.show, g.year, cands(more), show = true))
+        }
+        for (lang in listOf("es-ES", "en-US")) {
+            if (i != null) break
+            val y = Tmdb.searchTv(g.show, g.year, lang)
+            val more = if (y.isEmpty() && g.year != null) Tmdb.searchTv(g.show, null, lang) else y
+            take(more, pickCandidate(g.show, g.year, cands(more), show = true))
+        }
+        val k = i ?: run { why.append(missWhy("serie", g.show, g.year, shown.firstOrNull())); return null }
+        val id = hits[k].id
         saveTitle("t$id", "tv", id, added)
         return id
     }

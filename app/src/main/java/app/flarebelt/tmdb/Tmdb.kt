@@ -73,14 +73,14 @@ object Tmdb {
     fun poster(path: String, width: Int = 342) = if (path.isBlank()) "" else "${IMG}w$width$path"
     fun backdrop(path: String) = if (path.isBlank()) "" else "${IMG}w1280$path"
 
-    fun searchMovie(query: String, year: Int?): List<Hit> {
-        val q = mutableMapOf("query" to query, "language" to "es-AR", "include_adult" to "false")
+    fun searchMovie(query: String, year: Int?, lang: String = "es-AR"): List<Hit> {
+        val q = mutableMapOf("query" to query, "language" to lang, "include_adult" to "false")
         if (year != null) q["year"] = year.toString()
         return get("/search/movie", q).optJSONArray("results").hits("title", "original_title", "release_date")
     }
 
-    fun searchTv(query: String, year: Int?): List<Hit> {
-        val q = mutableMapOf("query" to query, "language" to "es-AR", "include_adult" to "false")
+    fun searchTv(query: String, year: Int?, lang: String = "es-AR"): List<Hit> {
+        val q = mutableMapOf("query" to query, "language" to lang, "include_adult" to "false")
         if (year != null) q["first_air_date_year"] = year.toString()
         return get("/search/tv", q).optJSONArray("results").hits("name", "original_name", "first_air_date")
     }

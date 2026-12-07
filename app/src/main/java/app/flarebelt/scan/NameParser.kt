@@ -62,13 +62,16 @@ object NameParser {
         "VOST", "VFF", "VF2", "VFI", "VFSTFR", "SPA", "LAT", "CAST", "AMZN", "NF", "DSNP", "HMAX", "ATVP",
     ).map { Regex("[ ._-]$it(?:[ ._-]|$)") }
 
-    /** Nombres de cámaras, celulares y WhatsApp: videos personales, no se buscan en TMDb. */
+    /**
+     * Nombres de cámaras, celulares y WhatsApp: videos personales, no se buscan en TMDb.
+     * Beta 58: el número va pegado al prefijo («WA0001», «VID_2023…»); antes «Wake Up… 2025» o «War Machine 2026» caían acá.
+     */
     private val CAMERA = Regex(
-        """(?i)^(vid|img|pxl|mov|mvi|dsc|dscn|gopr|gp|dji|wa|whatsapp video|video|screenrecord|screen_recording|record|rec|grabacion|grabación|signal)[-_ ]?.*\d{4,}.*|^\d{8}[_ -]?\d{6}.*|^\d{4}[-_.]\d{2}[-_.]\d{2}.*""",
+        """(?i)^(vid|img|pxl|mov|mvi|dsc|dscn|gopr|gp|dji|wa|whatsapp video|video|screenrecord|screen_recording|record|rec|grabacion|grabación|signal)[-_ ]?\d{3,}.*|^\d{8}[_ -]?\d{6}.*|^\d{4}[-_.]\d{2}[-_.]\d{2}.*""",
     )
 
     /** Carpetas de extras de un disco: no se buscan (NOVA: NON_SCRAPABLE_FOLDER_NAMES). */
-    private val EXTRAS_FOLDERS = setOf("bonus", "bonuses", "bonus features", "extra", "extras", "featurettes", "behind the scenes", "deleted scenes")
+    private val EXTRAS_FOLDERS = setOf("bonus", "bonuses", "bonus features", "extra", "extras", "featurettes", "behind the scenes", "deleted scenes", "sample", "samples")
 
     /** Serie primero: "Show S01E02", "Show [1x02]", "Show 1x02", "Show E02". */
     private val SHOW_FIRST = listOf(
@@ -91,7 +94,8 @@ object NameParser {
         val file = parts.lastOrNull() ?: return Guess.Personal
         val folders = parts.dropLast(1)
         if (folders.any { it.replace('_', ' ').trim().lowercase(Locale.ROOT) in EXTRAS_FOLDERS }) return Guess.Personal
-        val name = VIDEO_EXT.replace(file, "")
+        if (VIDEO_EXT.replace(file, "").trim().equals("sample", ignoreCase = true)) return Guess.Personal
+        val name = cleanRaw(VIDEO_EXT.replace(file, ""))
         if (CAMERA.matches(name.trim())) return Guess.Personal
 
         parseShow(name)?.let { return it }
@@ -106,6 +110,36 @@ object NameParser {
             if (fromFolder?.year != null) movie = fromFolder
         }
         return movie ?: Guess.Personal
+    }
+
+    /** Beta 58: «[DKB] Serie…»: la etiqueta del grupo al principio no es parte del título (si no es un año). */
+    private val LEADING_GROUP = Regex("""^\s*\[(?!(?:19|20)\d{2}\])[^\]]*\]\s*""")
+
+    /**
+     * Beta 58: «Love and Monsters A.K.A Monster Problems 2020», «Thunderbolts AKA The New Avengers 2025»: el segundo
+     * título se saca hasta el año (o el SxxEyy) y se busca el primero.
+     */
+    private val AKA = Regex(
+        """(?i)(?<=[\s._-])a\.?k\.?a\.?[\s._-].*?(?=[\s._(\[-]+(?:(?:19|20)\d{2}(?!\d)|s\d{1,2}[\s._-]*e\d)|$)""",
+    )
+
+    private fun cleanRaw(name: String): String {
+        val n = LEADING_GROUP.replace(name, "")
+        val cut = AKA.replace(n, "").trim()
+        return (if (cut.length >= 2) cut else n).trim()
+    }
+
+    /** Por qué un archivo quedó como video personal (para Otros videos). */
+    fun personalWhy(path: String): String {
+        val parts = path.split('/').filter { it.isNotBlank() }
+        val file = parts.lastOrNull().orEmpty()
+        parts.dropLast(1).firstOrNull { it.replace('_', ' ').trim().lowercase(Locale.ROOT) in EXTRAS_FOLDERS }?.let {
+            return "Está en la carpeta de extras «$it»: no se busca en TMDb."
+        }
+        val name = VIDEO_EXT.replace(file, "").trim()
+        if (name.equals("sample", ignoreCase = true)) return "Es la muestra de una descarga: no se busca en TMDb."
+        if (CAMERA.matches(cleanRaw(name))) return "El nombre parece de cámara o celular: no se busca en TMDb."
+        return "No se pudo leer un título del nombre del archivo."
     }
 
     private fun parseShow(raw: String): Guess.Episode? {
@@ -253,6 +287,7 @@ object NameParser {
         java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "")
             .replace("&", " and ")
+            .replace(Regex("['’‘`´]"), "") // Beta 58: «Mandy's» = «Mandys», no «mandy s»
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
 

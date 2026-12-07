@@ -14,7 +14,7 @@ fun pickCandidate(query: String, year: Int?, list: List<Candidate>, show: Boolea
     var best: Int? = null
     var bestScore = 0.0
     list.take(10).forEachIndexed { i, c ->
-        val sim = maxOf(NameParser.similarity(query, c.title), NameParser.similarity(query, c.original))
+        var sim = maxOf(NameParser.similarity(query, c.title), NameParser.similarity(query, c.original))
         val y = c.date.take(4).toIntOrNull()
         val sameYear = year != null && y != null && (y == year || (!show && kotlin.math.abs(y - year) == 1))
         val need = when {
@@ -23,6 +23,11 @@ fun pickCandidate(query: String, year: Int?, list: List<Candidate>, show: Boolea
             year != null -> 0.9
             else -> 0.75
         }
+        // Beta 58: «Star Wars Episode IV A New Hope 1977» = «Star Wars» 1977, «F1 The Movie 2025» = «F1» 2025: con el
+        // mismo año, si el nombre del archivo empieza con el título entero de TMDb, alcanza.
+        val q = NameParser.normalize(query)
+        val starts = sameYear && listOf(c.title, c.original).any { t -> NameParser.normalize(t).let { it.isNotEmpty() && q.startsWith("$it ") } }
+        if (starts) sim = maxOf(sim, 0.8)
         val score = sim + (if (sameYear) 0.2 else 0.0)
         if (sim >= need && score > bestScore) { best = i; bestScore = score }
     }
