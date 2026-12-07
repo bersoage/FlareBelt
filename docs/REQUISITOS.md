@@ -41,7 +41,7 @@ Pedido de Ber (2026-12-06). **Hecho en la beta 11.**
 
 - **Pelis:** lo que TMDb reconoce como película.
 - **Series:** lo que TMDb reconoce como capítulo de una serie.
-- **Otros videos:** lo que no está en ninguna base de datos (videos del perro, personales, etc.). Tienen **sección propia en el menú**, ordenados por carpeta y fecha, y se pueden pasar a mano a Peli o Serie si TMDb no los reconoció.
+- **Otros videos:** lo que no está en ninguna base de datos (videos del perro, personales, etc.). Tienen **sección propia en el menú**, ordenados por carpeta y fecha, y se pueden pasar a mano a Peli o Serie si TMDb no los reconoció. Si TMDb encuentra algo parecido, pregunta «¿Es esta?» (beta 37); nunca lo asigna solo.
 
 ## 2c. Indexación en paralelo, pausable (beta 12)
 
