@@ -200,6 +200,11 @@ fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
                 listOf(humanSize(v.size), v.sources.joinToString(" y "), "agregado " + dia.format(Date(v.addedAt))).joinToString(" · "),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
+            // Beta 56: el nombre exacto del archivo y por qué no se reconoció (para verlos todos en una captura).
+            Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (!o.manual && !o.pending) app.flarebelt.scan.WhyRepo.items[v.fingerprint]?.let {
+                Text(it, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
             if (o.pending) Text("Todavía sin buscar en TMDb", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
             suggestionOf(o)?.let { Text("¿Es ${it.title}?", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
             if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
