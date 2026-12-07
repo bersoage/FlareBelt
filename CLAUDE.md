@@ -48,6 +48,7 @@ Tests JVM de la lógica pura: [`tools/jvmtest/`](tools/jvmtest/README.md).
 - **Primero se guarda local, después se sincroniza.** Los cambios sin conexión van a una cola.
 - **Secretos fuera del repo y fuera del APK:** clave de TMDb en `local.properties` (en `.gitignore`), y el `client_secret` de Simkl nunca en el APK. Usar un flujo que no lo necesite.
 - Respetar los límites y la atribución de la API de Simkl.
+- **Foco del control remoto (pedido de Ber):** en toda pantalla o botón nuevo, antes de publicar, revisar y arreglar el foco: al abrir, al volver con Atrás y cuando lo enfocado desaparece. Nunca tiene que irse al menú lateral solo. Ver `docs/UI.md`, sección "Foco".
 - La biblioteca muestra **solo lo que está en el disco**, salvo "Próximamente" de las series que lo tengan prendido.
 
 ## Orden sugerido de trabajo (proponérselo a Ber)

@@ -275,9 +275,13 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     val scope = rememberCoroutineScope()
     // Red de seguridad (beta 21): si el contenido pierde el foco y nadie lo tiene (lo enfocado desapareció),
     // se devuelve a lo mismo o a una vecina; si no hay, al contenido. Si el usuario fue al menú, no se toca.
-    fun rescue() = scope.launch {
+    // Beta 46: ¿fue el usuario al menú (← o Volver)? Si el foco cae en el menú sin eso, fue Android que lo tiró ahí
+    // porque lo enfocado desapareció (por ejemplo, al responder en «Por confirmar»): se devuelve al contenido.
+    val userToMenu = remember { booleanArrayOf(false) }
+    val contentLostAt = remember { longArrayOf(0L) }
+    fun rescue(fromMenu: Boolean = false) = scope.launch {
         withFrameNanos { }; withFrameNanos { }
-        if (inContent || inMenu) return@launch
+        if (inContent || (inMenu && !fromMenu)) return@launch
         for (r in FocusKeep.candidates()) {
             runCatching { r.requestFocus() }
             withFrameNanos { }
@@ -297,7 +301,16 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .width(220.dp)
                 .fillMaxHeight()
                 .background(Fb.Menu)
-                .onFocusChanged { inMenu = it.hasFocus }
+                .onFocusChanged {
+                    val was = inMenu
+                    inMenu = it.hasFocus
+                    // Llegó al menú sin que el usuario fuera: lo enfocado en el contenido se borró. Se devuelve.
+                    if (it.hasFocus && !was && !userToMenu[0] && System.currentTimeMillis() - contentLostAt[0] < 1_000) {
+                        movingInMenu[0] = false
+                        rescue(fromMenu = true)
+                    }
+                    if (!it.hasFocus) userToMenu[0] = false
+                }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 22.dp),
@@ -340,21 +353,21 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .onFocusChanged {
                     val had = inContent
                     inContent = it.hasFocus
-                    if (it.hasFocus) movingInMenu[0] = false
-                    else if (had) rescue()
+                    if (it.hasFocus) { movingInMenu[0] = false; userToMenu[0] = false }
+                    else if (had) { contentLostAt[0] = System.currentTimeMillis(); rescue() }
                 }
                 // Volver: sube un nivel (ficha → lista → menú). En la lista (nivel 1) va al menú, al ítem de esta sección.
                 // Con un cartel abierto, Volver lo cierra el cartel.
                 .onPreviewKeyEvent { e ->
                     if (e.key != Key.Back || !inContent) return@onPreviewKeyEvent false
                     if (e.type == KeyEventType.KeyUp) {
-                        if (!Nav.back()) runCatching { menu.getValue(section).requestFocus() }
+                        if (!Nav.back()) { userToMenu[0] = true; runCatching { menu.getValue(section).requestFocus() } }
                     }
                     true
                 }
                 // ← sin nada más a la izquierda: al menú, al ítem de esta sección. ↑ ↓ → en el borde: se queda.
                 .focusProperties {
-                    exit = { dir -> if (dir == FocusDirection.Left) menu.getValue(section) else FocusRequester.Cancel }
+                    exit = { dir -> if (dir == FocusDirection.Left) { userToMenu[0] = true; menu.getValue(section) } else FocusRequester.Cancel }
                 }
                 .focusRequester(content)
                 // Sin "plan B" a un elemento puntual: si no hay a quién volver, entra al primero que exista

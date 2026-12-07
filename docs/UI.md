@@ -106,6 +106,8 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 - **Red de seguridad:** si lo que tiene el foco desaparece (una fila que se rearma porque entró una peli nueva, un botón de Indexación que se va al terminar, un video que pasa de "Otros" a Pelis) y el usuario no fue al menú, el foco vuelve a la misma cosa aunque se haya movido de lugar, o si ya no está a una vecina (`ui/FocusKeep.kt`, `Modifier.keep`).
 - Carátulas, capítulos y videos van identificados por su peli, capítulo o huella (no por posición): si se corren, el foco los sigue.
 - Botones que cambian de aspecto siguen siendo el mismo botón (`Pill` cambia solo color y borde). Los renglones que se reemplazan solos (como "Todavía sin analizar") no toman foco.
+- **Beta 46:** si Android tira el foco al menú lateral sin que el usuario haya ido (← o Volver), se devuelve al contenido (`userToMenu`, `contentLostAt` en `MainActivity`). Pasaba en «Por confirmar» al responder.
+- **Regla (pedido de Ber, beta 46):** toda pantalla o botón nuevo se revisa antes de publicar: al abrir, ¿dónde cae el foco?; al volver de un nivel de abajo, ¿vuelve a lo elegido?; si lo enfocado desaparece (responder, quitar, terminar de cargar), ¿va a una vecina y nunca al menú? Una lista larga (LazyColumn) arranca en la fila elegida al volver (si no, la fila no existe y el foco se escapa).
 
 ## Series: fecha del último capítulo (beta 21)
 
