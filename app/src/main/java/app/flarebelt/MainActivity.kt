@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 Sized(tv) {
                     val lib = rememberLib()
                     // Sagas (beta 35): carátula y cuántas pelis tiene cada una, para las que hay en el disco.
-                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }) }
+                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }); app.flarebelt.scan.SagaRepo.fillUniverses() }
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()

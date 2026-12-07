@@ -175,7 +175,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             Level.OthersL -> OthersScreen(lib, first)
             Level.ConfirmL -> ConfirmScreen(lib, first)
             is Level.ExploreL -> ExploreScreen(top, lib, first)
-            is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
+            is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies, app.flarebelt.scan.SagaRepo.universes).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
         }
     }
 }

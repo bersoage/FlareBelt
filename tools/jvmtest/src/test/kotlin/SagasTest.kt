@@ -29,4 +29,21 @@ class SagasTest {
         assertEquals(listOf("Avatar", "John Wick"), s.map { it.name })
         assertEquals(listOf("John Wick", "John Wick 4"), s[1].movies.map { it.title })
     }
+
+    @Test fun universos() {
+        val l = listOf(
+            m(1726, "Iron Man", "2008-04-30", 131292, "Iron Man - Colección"),
+            m(10138, "Iron Man 2", "2010-04-28", 131292, "Iron Man - Colección"),
+            m(299534, "Avengers: Endgame", "2019-04-24", 86311),
+            m(209112, "Batman v Superman", "2016-03-23", 0),
+            m(3, "Suelta", "2020-01-01", 0),
+        )
+        val u = mapOf(-1L to setOf(1726L, 10138L, 299534L, 999L), -2L to setOf(209112L))
+        val s = sagas(l, u)
+        // Marvel primero (3 en el disco, en orden de estreno); DC con una sola no va; la colección de Iron Man sigue.
+        assertEquals(listOf("Universo Marvel", "Iron Man"), s.map { it.name })
+        assertEquals(-1L, s[0].id)
+        assertEquals(listOf("Iron Man", "Iron Man 2", "Avengers: Endgame"), s[0].movies.map { it.title })
+        assertEquals(listOf("Iron Man"), sagas(l).map { it.name })
+    }
 }

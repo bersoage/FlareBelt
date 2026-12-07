@@ -147,12 +147,12 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
     when (section) {
         // Sagas (beta 36): limpia, sin filtros ni orden; todas las sagas con 2 pelis o más en el disco, por nombre.
         Section.SAGAS -> {
-            val list = sagas(lib.lib.movies)
+            val list = sagas(lib.lib.movies, app.flarebelt.scan.SagaRepo.universes)
             if (list.isEmpty()) item {
                 Card(first.fillMaxWidth()) {
                     Column {
                         Text("Todavía no hay sagas", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                        Text("Acá aparecen las sagas de TMDb (John Wick, Harry Potter, Avengers…) con dos pelis o más en el disco.",
+                        Text("Acá aparecen las sagas de TMDb (John Wick, Harry Potter, Avengers…) y los universos Marvel y DC, con dos pelis o más en el disco.",
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
@@ -222,7 +222,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
             posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
             posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
-            posterRow("sagas", "Sagas", sagas(l.movies).sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("sagas", "Sagas", sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.take(cols), cols)
             item { Roadmap() }
         }
         Section.PELIS, Section.SERIES -> {

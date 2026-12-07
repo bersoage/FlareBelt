@@ -42,6 +42,21 @@ object Tmdb {
     /** Una saga de TMDb (beta 35): nombre, imágenes y cuántas pelis ya se estrenaron. */
     data class Collection(val id: Long, val name: String, val poster: String, val backdrop: String, val released: Int)
 
+    /** Beta 45: las pelis de TMDb con alguna de estas palabras clave (todas las páginas, como mucho 10). */
+    fun moviesWithKeywords(keywords: List<Long>): Set<Long> {
+        val out = HashSet<Long>()
+        var page = 1
+        var pages = 1
+        while (page <= pages && page <= 10) {
+            val j = get("/discover/movie", mapOf("with_keywords" to keywords.joinToString("|"), "include_adult" to "false", "page" to page.toString()))
+            pages = j.optInt("total_pages", 1)
+            val r = j.optJSONArray("results")
+            if (r != null) for (i in 0 until r.length()) r.optJSONObject(i)?.optLong("id")?.takeIf { it > 0 }?.let { out += it }
+            page++
+        }
+        return out
+    }
+
     fun collection(id: Long): Collection {
         val j = get("/collection/$id", mapOf("language" to "es-AR"))
         fun s(k: String) = j.optString(k).takeIf { it != "null" }.orEmpty()

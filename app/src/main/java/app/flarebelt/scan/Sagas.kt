@@ -25,9 +25,28 @@ fun sagaName(raw: String): String {
     return s.ifBlank { raw.trim() }
 }
 
-/** Las sagas con dos pelis o más en el disco, ordenadas por nombre. */
-fun sagas(movies: List<Movie>): List<Saga> =
-    movies.filter { it.collectionId > 0 }.groupBy { it.collectionId }
+/**
+ * Universos (beta 45): más grandes que una colección de TMDb, por palabra clave. Id negativo para no chocar con las
+ * colecciones. Palabras clave verificadas en themoviedb.org (dic 2026): MCU 180547, DCEU 229266, DCU 312528.
+ */
+data class Universe(val id: Long, val name: String, val keywords: List<Long>)
+
+val UNIVERSES = listOf(
+    Universe(-1, "Universo Marvel", listOf(180547)),
+    Universe(-2, "Universo DC", listOf(229266, 312528)),
+)
+
+/**
+ * Las sagas con dos pelis o más en el disco: primero los universos ([universes]: id → pelis de TMDb que lo forman),
+ * después las colecciones, por nombre.
+ */
+fun sagas(movies: List<Movie>, universes: Map<Long, Set<Long>> = emptyMap()): List<Saga> =
+    UNIVERSES.mapNotNull { u ->
+        val ids = universes[u.id] ?: return@mapNotNull null
+        val list = movies.filter { it.tmdbId in ids }
+        if (list.size < 2) null
+        else Saga(u.id, u.name, list.sortedWith(compareBy<Movie>({ it.releaseDate.ifBlank { "9999" } }, { it.title })))
+    } + movies.filter { it.collectionId > 0 }.groupBy { it.collectionId }
         .filter { it.value.size >= 2 }
         .map { (id, list) ->
             Saga(id, sagaName(list.firstOrNull { it.collection.isNotBlank() }?.collection.orEmpty()).ifBlank { list.first().title },
