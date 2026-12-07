@@ -65,6 +65,10 @@ import app.flarebelt.scan.isDV
 import app.flarebelt.scan.spanishAudio
 import app.flarebelt.scan.sortMovies
 import app.flarebelt.scan.sortShows
+import app.flarebelt.scan.SubFilter
+import app.flarebelt.scan.keeps
+import app.flarebelt.scan.subsIn
+import app.flarebelt.scan.langBase
 import androidx.compose.material3.OutlinedButton
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -245,12 +249,16 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
             } else {
                 val cols = if (compact) 3 else 6
+                // Beta 55: subtítulos en el idioma de la tele (los externos, según lo que ya se miró de cada carpeta).
+                val lang = tvLang()
+                val ext = app.flarebelt.scan.ExtSubsRepo.items
+                val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { (!ViewPrefs.showDV || it.isDV) && (!ViewPrefs.showEsp || it.spanishAudio) },
+                    l.shows.filter { (!ViewPrefs.showDV || it.isDV) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.showSort, ViewPrefs.showAsc, ViewPrefs.show4K, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { (!ViewPrefs.movieDV || it.isDV) && (!ViewPrefs.movieEsp || it.spanishAudio) },
+                    l.movies.filter { (!ViewPrefs.movieDV || it.isDV) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, ViewPrefs.movie4K, ViewPrefs.movieFilter,
                 )
                 item(key = "orden") { SortBar(series, first) }
@@ -260,10 +268,12 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     val only = if (series) ViewPrefs.show4K else ViewPrefs.movie4K
                     val dv = if (series) ViewPrefs.showDV else ViewPrefs.movieDV
                     val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
+                    val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
                     Text(
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (only) " · solo 4K" else "") +
-                            (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else ""),
+                            (if (dv) " · Dolby Vision" else "") + (if (esp) " · audio en español" else "") +
+                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
                         color = Fb.Texto2,
                     )
                 }
@@ -328,6 +338,9 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
     }
 }
 
+/** Idioma de la tele (Android): el de los subtítulos del filtro. */
+private fun tvLang(): String = java.util.Locale.getDefault().language
+
 /** Orden (tocar el elegido lo da vuelta) y "Solo 4K". Se guarda (ViewPrefs). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -350,6 +363,9 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         SortButton(if (dv) "Dolby Vision  ✓" else "Dolby Vision", dv, Modifier) { ViewPrefs.toggleDV(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
         SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
+        val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
+        val name = langBase(tvLang()).lowercase().ifBlank { "tu idioma" }
+        SortButton("Subtítulos en $name: ${subs.label}", subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
 
     }
 }

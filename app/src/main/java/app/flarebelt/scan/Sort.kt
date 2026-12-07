@@ -10,6 +10,41 @@ import java.util.Locale
 
 enum class WatchFilter(val label: String) { TODAS("Todas"), NO_VISTAS("No vistas"), EMPEZADAS("Empezadas") }
 
+/** Beta 55: subtítulos en el idioma de la tele (Android). */
+enum class SubFilter(val label: String) { TODAS("todas"), CON("con"), SIN("sin") }
+
+/**
+ * ¿Esta versión tiene subtítulos (no forzados) en el idioma [lang]? Cuentan los de adentro del archivo y los
+ * externos ([ext], códigos de idioma). null = todavía no se sabe (sin analizar o sin mirar la carpeta).
+ */
+fun Version.subsIn(lang: String, ext: Set<String>?): Boolean? {
+    val want = langBase(lang)
+    if (want.isEmpty()) return null
+    val inside = tech?.subs?.any { !it.forced && langBase(it.lang) == want }
+    val outside = ext?.any { langBase(it) == want }
+    return when {
+        inside == true || outside == true -> true
+        inside == null || outside == null -> null
+        else -> false
+    }
+}
+
+private fun anyVersion(vs: List<Version>, lang: String, ext: (String) -> Set<String>?): Boolean? {
+    val r = vs.map { it.subsIn(lang, ext(it.fingerprint)) }
+    return when { r.any { it == true } -> true; r.isNotEmpty() && r.all { it == false } -> false; else -> null }
+}
+
+/** Una peli tiene subtítulos si alguna versión los tiene. */
+fun Movie.subsIn(lang: String, ext: (String) -> Set<String>?): Boolean? = anyVersion(versions, lang, ext)
+
+/** Una serie: «con» si todos sus capítulos del disco los tienen; «sin» si a alguno le faltan. */
+fun Show.subsIn(lang: String, ext: (String) -> Set<String>?): Boolean? {
+    val r = episodes.map { anyVersion(it.versions, lang, ext) }
+    return when { r.any { it == false } -> false; r.isNotEmpty() && r.all { it == true } -> true; else -> null }
+}
+
+fun SubFilter.keeps(v: Boolean?) = when (this) { SubFilter.TODAS -> true; SubFilter.CON -> v == true; SubFilter.SIN -> v == false }
+
 enum class MovieSort(val label: String) { ESTRENO("Estreno"), NOMBRE("Nombre"), AGREGADA("Agregada"), PUNTAJE("Puntaje"), TAMANO("Tamaño") }
 
 enum class ShowSort(val label: String) { NOMBRE("Nombre"), ESTRENO("Estreno"), AGREGADA("Último en el disco"), PUNTAJE("Puntaje") }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.flarebelt.scan.MovieSort
 import app.flarebelt.scan.ShowSort
+import app.flarebelt.scan.SubFilter
 import app.flarebelt.scan.WatchFilter
 
 /** Orden y filtro de Pelis y Series: se guardan y no se pierden al reiniciar (docs/REQUISITOS.md §6). */
@@ -25,6 +26,9 @@ object ViewPrefs {
     var showDV by mutableStateOf(false); private set
     var movieEsp by mutableStateOf(false); private set
     var showEsp by mutableStateOf(false); private set
+    /** Beta 55: subtítulos en el idioma de la tele: todas, con o sin. */
+    var movieSubs by mutableStateOf(SubFilter.TODAS); private set
+    var showSubs by mutableStateOf(SubFilter.TODAS); private set
     /** Capítulos en la ficha de la serie: del más nuevo arriba (beta 26). Vale para todas las series. */
     var episodesNewest by mutableStateOf(false); private set
 
@@ -42,6 +46,8 @@ object ViewPrefs {
         movieDV = p.getBoolean("dv.pelis", false); showDV = p.getBoolean("dv.series", false)
         movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
         episodesNewest = p.getBoolean("capitulos.nuevos", false)
+        movieSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.pelis", null) } ?: SubFilter.TODAS
+        showSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.series", null) } ?: SubFilter.TODAS
     }
 
     /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */
@@ -74,6 +80,13 @@ object ViewPrefs {
     fun toggleEsp(series: Boolean) {
         if (series) { showEsp = !showEsp; prefs.edit().putBoolean("esp.series", showEsp).apply() }
         else { movieEsp = !movieEsp; prefs.edit().putBoolean("esp.pelis", movieEsp).apply() }
+    }
+
+    /** Un solo botón que pasa por todas → con → sin (siempre el mismo botón: el foco no se mueve). */
+    fun cycleSubs(series: Boolean) {
+        fun next(f: SubFilter) = SubFilter.entries[(f.ordinal + 1) % SubFilter.entries.size]
+        if (series) { showSubs = next(showSubs); prefs.edit().putString("subs.series", showSubs.name).apply() }
+        else { movieSubs = next(movieSubs); prefs.edit().putString("subs.pelis", movieSubs.name).apply() }
     }
 
     fun toggle4K(series: Boolean) {

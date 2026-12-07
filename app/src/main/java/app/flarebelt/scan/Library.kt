@@ -137,6 +137,7 @@ object Library {
         app = ctx.applicationContext
         FolderRepo.init(app)
         WhyRepo.init(app)
+        ExtSubsRepo.init(app)
         val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
         // Antes era Automática/Manual: Automática = cada 6 h, como hacía.
         every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
@@ -600,7 +601,7 @@ object Library {
     /** Avisa que puede haber archivos sin analizar. */
     fun kickAnalyze() {
         synchronized(analyzeKick) {
-            if (analyzer == null) analyzer = scope.launch { for (k in analyzeKick) analyzePending() }
+            if (analyzer == null) analyzer = scope.launch { for (k in analyzeKick) { analyzePending(); runCatching { scanExternalSubs() } } }
         }
         analyzeKick.trySend(Unit)
     }
@@ -806,9 +807,33 @@ object Library {
             val list = runCatching { open(s).use { it.listAll(f.path.substringBeforeLast('/', "")) } }.getOrNull() ?: continue
             val out = externalSubs(f.path.substringAfterLast('/'), list.second.map { it.path.substringAfterLast('/') })
             subsCache[fp] = out
+            ExtSubsRepo.putAll(mapOf(fp to out.map { it.lang }.filter { it.isNotBlank() }.toSet()))
             return@withContext out
         }
         emptyList()
+    }
+
+    /**
+     * Beta 55: subtítulos externos de lo que todavía no se miró, para el filtro. Una lectura por carpeta; las fuentes
+     * desconectadas quedan para la próxima (no se guarda nada de ellas).
+     */
+    private suspend fun scanExternalSubs() {
+        val sources = dao.sourcesNow().filter { it.connected }.associateBy { it.id }
+        val todo = dao.filesNow().filter { !it.missing && it.sourceId in sources && ExtSubsRepo.langs(it.fingerprint) == null }
+            .distinctBy { it.fingerprint }
+        if (todo.isEmpty()) return
+        for ((sid, files) in todo.groupBy { it.sourceId }) {
+            val fs = runCatching { open(sources.getValue(sid)) }.getOrNull() ?: continue
+            try {
+                for ((dir, inDir) in files.groupBy { it.path.substringBeforeLast('/', "") }) {
+                    if (analysisPaused) return
+                    val names = runCatching { fs.listAll(dir).second.map { it.path.substringAfterLast('/') } }.getOrNull() ?: continue
+                    ExtSubsRepo.putAll(inDir.associate { f ->
+                        f.fingerprint to externalSubs(f.path.substringAfterLast('/'), names).map { it.lang }.filter { it.isNotBlank() }.toSet()
+                    })
+                }
+            } finally { runCatching { fs.close() } }
+        }
     }
 
     /** Identifica una huella y lo guarda. Devuelve el tipo ("movie", "episode" u "other"). */
