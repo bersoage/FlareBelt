@@ -72,7 +72,13 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<Entry?>(null) }
-    val listFirst = remember { FocusRequester() }
+    // Al volver de una subcarpeta o una ficha, la lista arranca donde estaba lo elegido (si no, esa fila no existe
+    // todavía y el foco se escapa al menú).
+    val state = remember(ck) {
+        val back = Nav.returnKey?.takeIf { Nav.cameBack && it.startsWith("x/") }
+        val i = back?.let { k -> data?.entries?.indexOfFirst { "x/" + it.path == k } } ?: -1
+        androidx.compose.foundation.lazy.LazyListState(firstVisibleItemIndex = if (i >= 0) i + 1 else 0)
+    }
 
     LaunchedEffect(ck, refresh) {
         excluded = Library.dao.excluded().first().mapTo(HashSet()) { it.fingerprint }
@@ -81,7 +87,7 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
         cache[ck] = r
         data = r
         // Al entrar (no al volver de una ficha), el foco va a lo primero de la lista.
-        if (wasEmpty && !Nav.cameBack && r.entries.isNotEmpty()) { withFrameNanos { }; withFrameNanos { }; runCatching { listFirst.requestFocus() } }
+        if (wasEmpty && r.entries.isNotEmpty()) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
     }
 
     val known = remember(lib) {
@@ -123,6 +129,7 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
 
     val entries = data?.entries.orEmpty()
     LazyColumn(
+        state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -159,7 +166,8 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
             val e = entries[i]
             val k = known[e.fingerprint]
             val isOut = e.fingerprint != null && e.fingerprint in excluded
-            val me = Modifier.then(if (i == 0) Modifier.focusRequester(listFirst) else Modifier)
+            // La primera fila es "lo primero" del nivel: si no se puede volver a lo elegido, el foco cae acá (nunca al menú).
+            val me = Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier)
             ExploreRow(e, k, isOut, busy == e.path, me) {
                 when {
                     e.dir -> Nav.open(Level.ExploreL(l.sourceId, l.name, e.path), "x/" + e.path)
