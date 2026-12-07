@@ -11,7 +11,7 @@ import java.io.IOException
  * - Audio por pista: códec, canales, idioma, nombre, por defecto y Atmos (MP4: bandera JOC de la caja dec3;
  *   MKV: si el nombre de la pista lo dice, porque detectarlo de verdad exige leer los cuadros de audio).
  * - Subtítulos internos: formato, idioma, forzados.
- * - HDR10+ no se detecta todavía (va dentro de los cuadros de video, no en el encabezado).
+ * - HDR10+ (beta 64): en MKV con HEVC, se busca en el primer pedazo del video (va en los cuadros, no en el encabezado).
  */
 
 data class VideoInfo(
@@ -20,7 +20,7 @@ data class VideoInfo(
     val height: Int,
     val bits: Int = 0,
     val fps: Double = 0.0,
-    /** "HDR10", "HLG" o "" (SDR). */
+    /** "HDR10", "HDR10+", "HLG" o "" (SDR). */
     val hdr: String = "",
     /** Perfil de Dolby Vision (5, 7, 8…) o 0 si no tiene. */
     val dvProfile: Int = 0,
@@ -75,7 +75,7 @@ private class Src(private val read: ReadAt, val size: Long) {
 
 // ---------------------------------------------------------------------------------------------- MKV
 
-private class Mkv(read: ReadAt, size: Long) {
+private class Mkv(private val read: ReadAt, size: Long) {
     private val s = Src(read, size)
 
     private class El(val id: Long, val dataPos: Long, val size: Long) { val end get() = dataPos + size }
@@ -130,15 +130,15 @@ private class Mkv(read: ReadAt, size: Long) {
         var tracks: El? = null
         var info: El? = null
         var tracksAt = -1L
+        var clusterAt = -1L
         var scanned = 0
         for (e in children(segment)) {
             when (e.id) {
                 0x1654AE6BL -> tracks = e
                 0x1549A966L -> info = e
                 0x114D9B74L -> tracksAt = seekTo(e, 0x1654AE6BL, segment.dataPos)
-                0x1F43B675L -> break // primer Cluster: lo que sigue son los cuadros
+                0x1F43B675L -> { clusterAt = e.dataPos; break } // primer Cluster: lo que sigue son los cuadros
             }
-            if (tracks != null && info != null) break
             if (++scanned > 64) break
         }
         if (tracks == null && tracksAt >= 0) tracks = el(tracksAt, s.size).takeIf { it.id == 0x1654AE6BL }
@@ -190,12 +190,21 @@ private class Mkv(read: ReadAt, size: Long) {
             // Si el nombre de la pista dice otro idioma ("Español Latino"), gana el nombre. "und" marcado = sin idioma.
             val language = trackLang(bcp.ifBlank { lang }, name, untagged = if (lang.isEmpty() && bcp.isEmpty()) "eng" else "")
             when (type) {
-                1L -> if (video == null) video = VideoInfo(
-                    codec = videoCodec(codec), width = w, height = h,
-                    bits = bits.takeIf { it > 0 } ?: priv?.let { hvccBits(codec, it) } ?: 0,
-                    fps = if (frameNs > 0) 1e9 / frameNs else 0.0,
-                    hdr = hdrOf(transfer), dvProfile = dv, dvCompat = dvCompat,
-                )
+                1L -> if (video == null) {
+                    // Beta 64: si el MKV no lo anota, lo que dice el video (SPS del HEVC).
+                    val sps = if (codec.contains("HEVC")) priv?.let { hvccSps(it) }?.let { hevcSps(it) } else null
+                    var hdr = hdrOf(transfer.takeIf { it > 0 } ?: sps?.transfer?.toLong() ?: 0L)
+                    // HDR10+ va en los cuadros: se mira el primer pedazo del video (solo si es HEVC con PQ).
+                    if (hdr == "HDR10" && clusterAt > 0) runCatching {
+                        if (hasHdr10Plus(read(clusterAt, minOf(3L shl 20, s.size - clusterAt).toInt()))) hdr = "HDR10+"
+                    }
+                    video = VideoInfo(
+                        codec = videoCodec(codec), width = w, height = h,
+                        bits = bits.takeIf { it > 0 } ?: sps?.bits?.takeIf { it in 8..16 } ?: priv?.let { hvccBits(codec, it) } ?: 0,
+                        fps = if (frameNs > 0) 1e9 / frameNs else 0.0,
+                        hdr = hdr, dvProfile = dv, dvCompat = dvCompat,
+                    )
+                }
                 2L -> audio += AudioTrack(audioCodec(codec), channels, language, name, def, name.contains("atmos", true))
                 17L -> subs += SubTrack(subFormat(codec), language, name, forced || forcedByName(name), def)
             }
@@ -452,7 +461,7 @@ fun channelsLabel(c: Int) = when (c) { 1 -> "1.0"; 2 -> "2.0"; 3 -> "2.1"; 6 -> 
 
 /** "Dolby Vision 8.1", "HDR10", "HLG" o "" (SDR). */
 fun hdrLabel(v: VideoInfo) = when {
-    v.dvProfile > 0 -> "Dolby Vision ${v.dvProfile}" + if (v.dvCompat > 0) ".${v.dvCompat}" else ""
+    v.dvProfile > 0 -> "Dolby Vision ${v.dvProfile}" + (if (v.dvCompat > 0) ".${v.dvCompat}" else "") + (if (v.hdr == "HDR10+") " + HDR10+" else "")
     else -> v.hdr
 }
 
@@ -530,7 +539,7 @@ fun Tech.hasSpanishAudio() = audio.any { langBase(it.lang) == "Español" }
 // ------------------------------------------------------------------------------------- Guardar y leer
 
 /** Versión del lector: si cambia, se vuelve a analizar lo que falló. */
-const val TECH_PARSER = 3 // 2 (beta 19): idioma por el nombre de la pista. 3 (beta 20): MKV sin marca = inglés, todos los idiomas
+const val TECH_PARSER = 4 // 4 (beta 64): HDR leído del video HEVC y HDR10+. 2 (beta 19): idioma por el nombre de la pista. 3 (beta 20): MKV sin marca = inglés, todos los idiomas
 
 private fun clean(s: String) = s.replace('|', '/').replace('\n', ' ')
 
