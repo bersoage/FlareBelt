@@ -744,6 +744,25 @@ object Library {
         upcomingEpisodes(nums.flatMap { dao.episodeInfosOf(s.tmdbId, it) }, s.episodes.map { it.season to it.number }.toSet(), java.time.LocalDate.now().toString())
     }
 
+    private val subsCache = java.util.concurrent.ConcurrentHashMap<String, List<ExternalSub>>()
+
+    /**
+     * Beta 43: subtítulos en archivos aparte, al lado del video (se mira la carpeta en el momento, la copia local primero).
+     * Si ninguna fuente responde, lista vacía (no se guarda: se vuelve a mirar la próxima vez).
+     */
+    suspend fun externalSubsOf(fp: String): List<ExternalSub> = withContext(Dispatchers.IO) {
+        subsCache[fp]?.let { return@withContext it }
+        val sources = dao.sourcesNow().associateBy { it.id }
+        for (f in dao.filesWith(fp).filter { !it.missing }.sortedBy { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }) {
+            val s = sources[f.sourceId] ?: continue
+            val list = runCatching { open(s).use { it.listAll(f.path.substringBeforeLast('/', "")) } }.getOrNull() ?: continue
+            val out = externalSubs(f.path.substringAfterLast('/'), list.second.map { it.path.substringAfterLast('/') })
+            subsCache[fp] = out
+            return@withContext out
+        }
+        emptyList()
+    }
+
     /** Identifica una huella y lo guarda. Devuelve el tipo ("movie", "episode" u "other"). */
     private suspend fun identifyOne(fp: String): String {
         val copies = dao.filesWith(fp)

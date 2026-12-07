@@ -408,8 +408,19 @@ private fun TechPanel(v: Version) {
             },
         )
     }
-    if (t != null) InfoBox("Subtítulos (${t.subs.size})") {
-        if (t.subs.isEmpty()) InfoLine("Internos", "No tiene")
+    val ext by androidx.compose.runtime.produceState<List<app.flarebelt.scan.ExternalSub>>(emptyList(), v.fingerprint) {
+        value = runCatching { Library.externalSubsOf(v.fingerprint) }.getOrDefault(emptyList())
+    }
+    if (t != null || ext.isNotEmpty()) InfoBox("Subtítulos (${(t?.subs?.size ?: 0) + ext.size})") {
+        // Externos (beta 43): «Peli.es.srt» al lado del video.
+        if (ext.isNotEmpty()) InfoLine(
+            "Externos",
+            ext.joinToString(" · ") { x ->
+                langName(x.lang).ifEmpty { "Sin idioma" } + (if (x.forced) " forzados" else "") + " (.${x.format})"
+            },
+        )
+        if (t == null) Unit
+        else if (t.subs.isEmpty()) InfoLine("Internos", "No tiene")
         else {
             // Solo el idioma, en 3 columnas llenadas de arriba abajo (beta 22): la lista queda tres veces más corta.
             val cells = t.subs.map { x ->
