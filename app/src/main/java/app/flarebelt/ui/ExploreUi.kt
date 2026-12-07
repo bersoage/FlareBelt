@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.flarebelt.scan.Entry
+import app.flarebelt.scan.FolderRepo
+import app.flarebelt.scan.FolderRule
 import app.flarebelt.scan.Guess
 import app.flarebelt.scan.Lib
 import app.flarebelt.scan.Library
@@ -158,6 +160,26 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                     }
                 }
                 error?.let { Text(it, color = Fb.Empezada) }
+                // Carpeta → serie (beta 48): esta carpeta (o una de arriba) asignada, o el botón para asignarla.
+                if (l.dir.isNotEmpty()) {
+                    val r = FolderRepo.ruleFor(l.sourceId, l.dir + "/x")
+                    if (r != null) {
+                        Text("📺 Asignada a ${r.title}" + (if (r.dir != l.dir) " (desde «${r.dir.substringAfterLast('/')}»)" else ""), color = Fb.AcentoSuave)
+                        if (r.dir == l.dir) Pill("Revisar asignación", me = Nav.mark("x/serie")) { Nav.open(Level.FolderL(r), "x/serie") }
+                    } else {
+                        Pill("Es una serie", me = Nav.mark("x/serie")) {
+                            val folder = l.dir.substringAfterLast('/')
+                            val year = Regex("""(?<!\d)((?:19|20)\d{2})(?!\d)""").find(folder)?.groupValues?.get(1)?.toIntOrNull()
+                            Nav.open(
+                                Level.SearchL(
+                                    emptyList(), false, folderQuery(folder).ifBlank { folder }, year, "x/serie",
+                                    folder = FolderRule(l.sourceId, l.name, l.dir, 0, ""),
+                                ),
+                                "x/serie",
+                            )
+                        }
+                    }
+                }
                 // Mientras lee, algo tiene que tener el foco.
                 if (d == null || entries.isEmpty()) Pill("Volver", me = Modifier.focusRequester(first)) { Nav.back() }
             }
@@ -240,3 +262,11 @@ private fun ExploreRow(e: Entry, k: Known?, isOut: Boolean, loading: Boolean, me
         }
     }
 }
+
+/** Lo que se busca en TMDb a partir del nombre de la carpeta: sin corchetes, año, puntos ni «Temporadas 1-30» / «Complete». */
+private fun folderQuery(folder: String): String =
+    folder.replace(Regex("""[\[(][^\])]*[\])]"""), " ")
+        .replace(Regex("[._]+"), " ")
+        .replace(Regex("""(?i)(?<![\p{L}\d])(?:s\d{1,2}(?:\s*-\s*s?\d{1,2})?|seasons?|temporadas?|complete|completa|1080p|720p|2160p|4k)(?![\p{L}\d]).*$"""), " ")
+        .replace(Regex("""(?<!\d)(?:19|20)\d{2}(?!\d)"""), " ")
+        .replace(Regex("""\s+"""), " ").trim()

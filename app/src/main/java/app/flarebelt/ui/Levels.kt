@@ -93,7 +93,13 @@ sealed interface Level {
     /** Nivel 3: un capítulo de la serie [showKey]. */
     data class EpisodeL(val showKey: String, val season: Int, val number: Int) : Level
     /** Buscar en TMDb para [fps]. [query]/[year] arrancan con lo que dice el nombre del archivo. */
-    data class SearchL(val fps: List<String>, val movie: Boolean, val query: String, val year: Int?, val from: String, val labels: List<String> = emptyList()) : Level
+    data class SearchL(
+        val fps: List<String>, val movie: Boolean, val query: String, val year: Int?, val from: String, val labels: List<String> = emptyList(),
+        /** Beta 48: se busca la serie para asignarle esta carpeta (sin serie elegida todavía). */
+        val folder: app.flarebelt.scan.FolderRule? = null,
+    ) : Level
+    /** Carpeta → serie (beta 48): vista previa de qué temporada y capítulo es cada archivo, y Aplicar. */
+    data class FolderL(val rule: app.flarebelt.scan.FolderRule) : Level
     /** Una saga (beta 35): sus pelis del disco en orden de estreno. */
     data class SagaL(val id: Long) : Level
     /** Index → Otros videos: la lista de los que no son pelis ni series (beta 29). */
@@ -172,6 +178,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
                 s.episodes.firstOrNull { it.season == top.season && it.number == top.number }?.let { EpisodeScreen(s, it, first, compact) }
             } ?: Gone(first)
             is Level.SearchL -> SearchScreen(top, first)
+            is Level.FolderL -> FolderScreen(top, first)
             Level.OthersL -> OthersScreen(lib, first)
             Level.ConfirmL -> ConfirmScreen(lib, first)
             is Level.ExploreL -> ExploreScreen(top, lib, first)
@@ -501,6 +508,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     var busy by remember(s.key) { mutableStateOf<String?>(null) }
     var askAll by remember(s.key) { mutableStateOf<List<String>?>(null) }
     var undo by remember(s.key) { mutableStateOf<List<WatchRow>?>(null) }
+    var unassign by remember(s.key) { mutableStateOf<List<app.flarebelt.scan.FolderRule>?>(null) }
     suspend fun watches() = Library.dao.watchesStarting("${s.key}:")
     fun work(tag: String, f: suspend () -> Unit) {
         if (busy != null) return
@@ -591,7 +599,32 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         }
         // Próximamente (beta 41, REQUISITOS §9): con el interruptor prendido, lo que todavía no salió, apagado y en gris.
         if (s.tmdbId > 0 && app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) UpcomingSection(s)
+        // Carpeta asignada (beta 48): de dónde salen los capítulos, y cómo deshacerlo.
+        val rules = app.flarebelt.scan.FolderRepo.forShow(s.tmdbId)
+        if (rules.isNotEmpty()) InfoBox("Carpeta asignada") {
+            rules.forEach { r ->
+                Text("📁 ${r.sourceName}" + (if (r.dir.isEmpty()) "" else " / " + r.dir.replace("/", " / ")), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("Lo que entre en esa carpeta pasa solo a esta serie.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Pill("Quitar asignación", Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
+        }
         Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+    }
+    unassign?.let { rules ->
+        Ask(
+            "Los capítulos de esa carpeta vuelven a identificarse solos por el nombre del archivo. Lo visto no se pierde.",
+            "Sí", "No",
+            title = "¿Quitar la asignación de carpeta?",
+            onYes = {
+                unassign = null
+                scope.launch {
+                    rules.forEach { Library.unassignFolder(it) }
+                    Aviso.show("Asignación quitada: «${s.title}» vuelve a lo automático")
+                    Nav.back()
+                }
+            },
+            onNo = { unassign = null },
+        )
     }
     askAll?.let { list ->
         Ask(
@@ -1091,6 +1124,12 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
     LaunchedEffect(l) { if (Tmdb.hasKey && query.isNotBlank()) run() }
 
     fun choose(h: Tmdb.Hit, fps: List<String>) {
+        // Asignar carpeta: la búsqueda se cambia por la vista previa (Volver desde ahí vuelve a Explorar).
+        l.folder?.let { r ->
+            val name = h.title + if (h.date.length >= 4) " (${h.date.take(4)})" else ""
+            Nav.stack[Nav.stack.lastIndex] = Level.FolderL(r.copy(tmdbId = h.id, title = name))
+            return
+        }
         if (applying) return
         applying = true
         scope.launch {
@@ -1107,7 +1146,15 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
 
     Screen {
         Text("Buscar en TMDb", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-        Text(if (l.fps.size == 1) "Para 1 archivo." else "Para ${l.fps.size} archivos.", color = Fb.Texto2)
+        val f = l.folder
+        Text(
+            when {
+                f != null -> "Qué serie es la carpeta «${f.dir.substringAfterLast('/').ifEmpty { f.sourceName }}»."
+                l.fps.size == 1 -> "Para 1 archivo."
+                else -> "Para ${l.fps.size} archivos."
+            },
+            color = Fb.Texto2,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ValueRow("Título", query, first) { edit = Input("Título", query, KeyboardType.Text, false) { query = it; run() } }
@@ -1117,11 +1164,11 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(true to "Peli", false to "Serie").forEach { (v, label) ->
+            if (f == null) listOf(true to "Peli", false to "Serie").forEach { (v, label) ->
                 Pill(if (movie == v) "✓ $label" else label, strong = movie == v) { if (movie != v) { movie = v; hits = null; run() } }
             }
             Pill(if (busy) "Buscando…" else "Buscar") { run() }
-            Pill("No es peli ni serie") { scope.launch { Library.markOther(l.fps); Nav.back(); Nav.back() } }
+            if (f == null) Pill("No es peli ni serie") { scope.launch { Library.markOther(l.fps); Nav.back(); Nav.back() } }
         }
         if (!Tmdb.hasKey) Text("Esta compilación no tiene clave de TMDb.", color = Fb.Empezada)
         error?.let { Text(it, color = Fb.Empezada) }
@@ -1150,6 +1197,85 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
             dismissButton = { TextButton(onClick = { scopeAsk = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
         )
     }
+}
+
+/**
+ * Carpeta → serie (beta 48): qué temporada y capítulo sale de cada archivo, antes de cambiar nada.
+ * Las subcarpetas sin número se resuelven acá (una temporada o Ignorar). Aplicar guarda la regla para siempre.
+ */
+@Composable
+private fun FolderScreen(l: Level.FolderL, first: FocusRequester) {
+    val scope = rememberCoroutineScope()
+    var rule by remember(l) { mutableStateOf(l.rule) }
+    var plan by remember(l) { mutableStateOf<List<Library.Planned>?>(null) }
+    var applying by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf<Input?>(null) }
+    LaunchedEffect(rule) { plan = Library.folderPlan(rule) }
+    // Al resolver una subcarpeta su fila se va: el foco vuelve a Aplicar (nunca al menú).
+    fun refocus() = scope.launch { withFrameNanos { }; withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    val p = plan
+    val ok = p.orEmpty().filter { it.item.season != null && it.item.episode != null }
+    val pending = p?.let { app.flarebelt.scan.unresolvedSubs(rule, it.map { x -> x.item }) }.orEmpty()
+    val noNumber = p.orEmpty().filter { it.item.season != null && it.item.episode == null || (it.item.season == null && it.item.sub.isEmpty()) }
+    val ignored = p.orEmpty().filter { rule.seasons[it.item.sub] == -1 }
+
+    Screen {
+        Text("Asignar carpeta", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        Text("📁 ${rule.sourceName}" + (if (rule.dir.isEmpty()) "" else " / " + rule.dir.replace("/", " / ")) + "  →  " + rule.title, color = Fb.Texto2)
+        when {
+            p == null -> Text("Leyendo la carpeta…", color = Fb.Texto2)
+            p.isEmpty() -> Text("No hay videos indexados en esta carpeta. Escaneá la fuente y volvé a probar.", color = Fb.Empezada)
+            else -> Text("${ok.size} capítulos en ${ok.map { it.item.season }.distinct().size} temporadas" +
+                (if (pending.isNotEmpty()) " · ${pending.size} carpetas sin temporada" else "") +
+                (if (noNumber.isNotEmpty()) " · ${noNumber.size} sin número" else ""), color = Fb.Texto)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ok.isNotEmpty()) Pill(if (applying) "Aplicando…" else "Aplicar (${ok.size} capítulos)", Modifier.focusRequester(first), strong = true) {
+                if (applying) return@Pill
+                applying = true
+                scope.launch {
+                    runCatching { Library.assignFolder(rule) }
+                        .onSuccess { n -> Aviso.show("Listo: $n capítulos pasaron a ${rule.title}"); Nav.back() }
+                        .onFailure { Aviso.show("No se pudo: ${Library.friendly(it)}") }
+                    applying = false
+                }
+            }
+            Pill("Cancelar", if (ok.isEmpty()) Modifier.focusRequester(first) else Modifier) { Nav.back() }
+        }
+        if (pending.isNotEmpty()) InfoBox("Carpetas sin número de temporada") {
+            pending.forEach { sub ->
+                key(sub) {
+                    val n = p.orEmpty().count { it.item.sub == sub }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("📁 $sub · $n archivos", color = Fb.Texto, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Pill("Es la temporada…") {
+                            edit = Input("Temporada de «$sub» (0 = especiales)", "", KeyboardType.Number, false) { v ->
+                                v.trim().toIntOrNull()?.takeIf { it in 0..99 }?.let { rule = rule.copy(seasons = rule.seasons + (sub to it)); refocus() }
+                            }
+                        }
+                        Pill("Ignorar") { rule = rule.copy(seasons = rule.seasons + (sub to -1)); refocus() }
+                    }
+                }
+            }
+        }
+        if (ok.isNotEmpty()) InfoBox("Lo que va a quedar") {
+            ok.groupBy { it.item.season!! }.toSortedMap().forEach { (season, l) ->
+                val eps = l.map { it.item.episode!! }
+                val dup = eps.size - eps.distinct().size
+                Text(
+                    (if (season == 0) "Especiales" else "Temporada $season") + ": ${eps.distinct().size} caps (${eps.min()}–${eps.max()})" +
+                        (if (dup > 0) " · $dup repetidos (quedan como versiones)" else ""),
+                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (noNumber.isNotEmpty()) InfoBox("Sin número de capítulo (quedan como están)") {
+            noNumber.take(12).forEach { Text(it.item.path.substringAfterLast('/'), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (noNumber.size > 12) Text("y ${noNumber.size - 12} más", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
+        if (ignored.isNotEmpty()) Text("Se ignoran ${ignored.size} archivos de carpetas marcadas «Ignorar».", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+    }
+    edit?.let { InputDialog(it) { edit = null; refocus() } }
 }
 
 /** Un resultado de TMDb: póster chico, título, año, título original y el principio del argumento. */

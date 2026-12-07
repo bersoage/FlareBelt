@@ -135,6 +135,7 @@ object Library {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        FolderRepo.init(app)
         val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
         // Antes era Automática/Manual: Automática = cada 6 h, como hacía.
         every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
@@ -502,6 +503,43 @@ object Library {
         fp
     }
 
+    /** Carpeta → serie (beta 48): un archivo de la carpeta con su huella y lo que se leyó. */
+    data class Planned(val item: FolderItem, val fingerprint: String)
+
+    /** Qué pasaría con cada video indexado de la carpeta de la regla (vista previa; no cambia nada). */
+    suspend fun folderPlan(rule: FolderRule): List<Planned> = withContext(Dispatchers.IO) {
+        val s = dao.source(rule.sourceId) ?: return@withContext emptyList()
+        indexedPaths(s, dao.filesOf(s.id).filter { !it.missing })
+            .filterKeys { insideDir(rule.dir, it) }
+            .map { (path, fp) -> Planned(folderItem(rule, path), fp) }
+            .distinctBy { it.fingerprint }
+            .sortedWith(compareBy({ it.item.season ?: 999 }, { it.item.episode ?: 999 }, { it.item.path }))
+    }
+
+    /** Guarda la regla y pasa a la serie todo lo que tiene temporada y capítulo. Lo visto no se toca (va por serie y capítulo). */
+    suspend fun assignFolder(rule: FolderRule): Int = withContext(Dispatchers.IO) {
+        val plan = folderPlan(rule).filter { it.item.season != null && it.item.episode != null }
+        FolderRepo.put(rule)
+        if (plan.isEmpty()) return@withContext 0
+        val added = plan.flatMap { dao.filesWith(it.fingerprint) }.minOfOrNull { it.addedAt } ?: System.currentTimeMillis()
+        saveTitle("t${rule.tmdbId}", "tv", rule.tmdbId, added)
+        val now = System.currentTimeMillis()
+        dao.putMatches(plan.map { MatchRow(it.fingerprint, "episode", rule.tmdbId, it.item.season!!, it.item.episode!!, manual = true, triedAt = now) })
+        plan.forEach { SuggestRepo.done(it.fingerprint) }
+        kickIdentify() // trae los nombres de los capítulos
+        plan.size
+    }
+
+    /** «Quitar asignación»: la carpeta vuelve a lo automático (lo que la regla puso en la serie se busca de nuevo). */
+    suspend fun unassignFolder(rule: FolderRule) = withContext(Dispatchers.IO) {
+        val fps = folderPlan(rule).map { it.fingerprint }
+        FolderRepo.remove(rule)
+        val mine = fps.filter { fp -> dao.match(fp)?.let { it.kind == "episode" && it.tmdbId == rule.tmdbId } == true }
+        if (mine.isNotEmpty()) dao.deleteMatches(mine)
+        showIds.clear()
+        kickIdentify()
+    }
+
     /** "No es peli ni serie": a Otros videos, y que TMDb no lo vuelva a buscar. */
     suspend fun markOther(fps: List<String>) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
@@ -769,6 +807,15 @@ object Library {
         val file = copies.firstOrNull() ?: return "other"
         val now = System.currentTimeMillis()
         val added = copies.minOf { it.addedAt }
+        // Carpeta asignada a una serie (beta 48): manda sobre el nombre del archivo.
+        for (c in copies) {
+            val r = FolderRepo.ruleFor(c.sourceId, c.path) ?: continue
+            val it = folderItem(r, c.path)
+            if (it.season == null || it.episode == null) continue
+            touchTitle("t${r.tmdbId}", added)
+            dao.putMatches(listOf(MatchRow(fp, "episode", r.tmdbId, it.season, it.episode, triedAt = now)))
+            return "episode"
+        }
         val row = when (val g = NameParser.parse(file.path)) {
             is Guess.Movie -> findMovie(g, added)?.let { MatchRow(fp, "movie", it, triedAt = now) }
             is Guess.Episode -> {
