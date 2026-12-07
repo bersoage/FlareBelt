@@ -201,7 +201,28 @@ fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
             if (o.pending) Text("Todavía sin buscar en TMDb", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+            suggestionOf(o)?.let { Text("¿Es ${it.title}?", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
             if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Index → Por confirmar (beta 37): los «¿Es esta?» sin responder. */
+@Composable
+fun ConfirmCard(lib: app.flarebelt.scan.Lib) {
+    val n = toConfirm(lib).size
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Por confirmar", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(
+                if (n == 0) "Nada por ahora. Si TMDb no reconoce un video pero encuentra algo parecido («Piter Acending» → Jupiter Ascending), te lo pregunta acá."
+                else "$n videos con un «¿Es esta?» de TMDb. Respondé Sí y pasan a Pelis o Series; No y no se pregunta más.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(
+                onClick = { Nav.open(Level.ConfirmL, "idx/confirmar") },
+                modifier = Nav.mark("idx/confirmar").focusRing(RoundedCornerShape(50)),
+            ) { Text(if (n == 0) "Ver" else "Ver ($n)") }
         }
     }
 }

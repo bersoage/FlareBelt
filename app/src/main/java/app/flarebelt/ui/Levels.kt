@@ -53,6 +53,8 @@ import app.flarebelt.scan.Library
 import app.flarebelt.scan.Movie
 import app.flarebelt.scan.NameParser
 import app.flarebelt.scan.OtherVideo
+import app.flarebelt.scan.Suggestion
+import app.flarebelt.scan.SuggestRepo
 import app.flarebelt.scan.Show
 import app.flarebelt.scan.Version
 import app.flarebelt.scan.cleanTitle
@@ -95,6 +97,8 @@ sealed interface Level {
     data class SagaL(val id: Long) : Level
     /** Index → Otros videos: la lista de los que no son pelis ni series (beta 29). */
     data object OthersL : Level
+    /** Index → Por confirmar: los «¿Es esta?» sin responder (beta 37). */
+    data object ConfirmL : Level
 }
 
 object Nav {
@@ -166,6 +170,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             } ?: Gone(first)
             is Level.SearchL -> SearchScreen(top, first)
             Level.OthersL -> OthersScreen(lib, first)
+            Level.ConfirmL -> ConfirmScreen(lib, first)
             is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
         }
     }
@@ -857,26 +862,20 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
     Screen {
         Text(cleanTitle(v.fileName), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
         Text("Carpeta: " + o.folder.ifEmpty { "(raíz de la fuente)" }, color = Fb.Texto2)
+        val sug = suggestionOf(o)
         Text(
             when {
                 o.pending -> "Todavía no se buscó en TMDb."
                 o.manual -> "Lo marcaste como «no es peli ni serie»."
+                sug != null -> "TMDb no lo encontró con el nombre exacto, pero hay algo parecido."
                 else -> "TMDb no lo reconoció. Si es una peli o una serie, buscala."
             },
             color = Fb.Texto2,
         )
+        if (sug != null) SuggestBox(v, sug, first, inFicha = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PlayButtons(v, o.watch, otherKey(v.fingerprint), cleanTitle(v.fileName), first, scope)
-            Pill("Buscar en TMDb") {
-                val g = guessOf(v.path)
-                Nav.open(
-                    when (g) {
-                        is Guess.Episode -> Level.SearchL(listOf(v.fingerprint), false, g.show, g.year, v.fingerprint)
-                        is Guess.Movie -> Level.SearchL(listOf(v.fingerprint), true, g.title, g.year, v.fingerprint)
-                        Guess.Personal -> Level.SearchL(listOf(v.fingerprint), true, cleanTitle(v.fileName), null, v.fingerprint)
-                    },
-                )
-            }
+            Pill("Buscar en TMDb") { openSearch(v) }
             if (o.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(listOf(v.fingerprint)) } }
             val k = otherKey(v.fingerprint)
             Pill(if (o.watch?.watched == true) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(k, o.watch?.watched != true) } }
@@ -884,6 +883,109 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
         watchLine(o.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(v)
         RemoveBox(v, last = true, notVideo = null)
+    }
+}
+
+private fun openSearch(v: Version) {
+    Nav.open(
+        when (val g = guessOf(v.path)) {
+            is Guess.Episode -> Level.SearchL(listOf(v.fingerprint), false, g.show, g.year, v.fingerprint)
+            is Guess.Movie -> Level.SearchL(listOf(v.fingerprint), true, g.title, g.year, v.fingerprint)
+            Guess.Personal -> Level.SearchL(listOf(v.fingerprint), true, cleanTitle(v.fileName), null, v.fingerprint)
+        },
+    )
+}
+
+/** La sugerencia de TMDb para un Otro video, si hay y no se respondió (beta 37). */
+fun suggestionOf(o: OtherVideo): Suggestion? = if (o.manual || o.pending) null else SuggestRepo.items[o.version.fingerprint]
+
+/** Los Otros videos con «¿Es esta?» sin responder. */
+fun toConfirm(lib: Lib): List<Pair<OtherVideo, Suggestion>> = lib.others.mapNotNull { o -> suggestionOf(o)?.let { o to it } }
+
+/**
+ * «¿Es **X** (Original, año)?» con su carátula y Sí / No / Buscar otra (beta 37).
+ * Sí → pasa a Pelis o Series. No → no se pregunta más por este archivo. En la ficha ([inFicha]), Sí abre la ficha nueva.
+ */
+@Composable
+private fun SuggestBox(v: Version, s: Suggestion, first: FocusRequester?, inFicha: Boolean, me: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val fp = v.fingerprint
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(Fb.Superficie).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(70.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Fb.Linea)) {
+            if (s.poster.isNotBlank()) AsyncImage(Tmdb.poster(s.poster, 185), s.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!inFicha) Text(cleanTitle(v.fileName), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val extra = listOfNotNull(s.original.takeIf { it.isNotBlank() && it != s.title }, s.date.take(4).ifBlank { null }).joinToString(", ")
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append("¿Es ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)); append(s.title); pop()
+                    if (extra.isNotEmpty()) append(" ($extra)")
+                    append(if (s.movie) "?" else "? (serie)")
+                },
+                color = Fb.Texto, style = MaterialTheme.typography.titleMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Pill(if (busy) "Guardando…" else "Sí", me, strong = true) {
+                    if (busy) return@Pill
+                    busy = true; error = null
+                    scope.launch {
+                        runCatching { Library.correct(listOf(fp), s.movie, s.id) }
+                            .onSuccess { key ->
+                                if (inFicha && Nav.stack.isNotEmpty()) Nav.stack[Nav.stack.lastIndex] = if (s.movie) Level.MovieL(key) else Level.ShowL(key)
+                                Aviso.show("Listo: ${s.title} pasó a ${if (s.movie) "Pelis" else "Series"}")
+                            }
+                            .onFailure { error = Library.friendly(it) }
+                        busy = false
+                    }
+                }
+                Pill("No") {
+                    SuggestRepo.refuse(fp)
+                    if (first != null) scope.launch { kotlinx.coroutines.delay(80); runCatching { first.requestFocus() } }
+                }
+                Pill(if (inFicha) "Buscar otra" else "Ver") { if (inFicha) openSearch(v) else Nav.open(Level.OtherL(fp), "c$fp") }
+            }
+            error?.let { Text(it, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+/** Index → Por confirmar (beta 37): todos los «¿Es esta?» juntos. */
+@Composable
+private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
+    val list = toConfirm(lib)
+    if (list.isEmpty()) {
+        Column(Modifier.padding(36.dp)) {
+            Text("Por confirmar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+            Text("Nada para confirmar. Cuando TMDb no reconoce un video pero encuentra algo parecido, te lo pregunta acá.",
+                color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+            OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text("Volver") }
+        }
+        return
+    }
+    val firstFp = list.first().first.version.fingerprint
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { Text("Por confirmar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text("${list.size} videos que TMDb no reconoció con el nombre exacto, pero encontró algo parecido.", color = Fb.Texto2) }
+        items(list.size, key = { "c" + list[it].first.version.fingerprint }) { i ->
+            val (o, s) = list[i]
+            val fp = o.version.fingerprint
+            // Al responder, la fila se va y el foco pasa a la de al lado.
+            Box(Modifier.keep("c$fp", list.getOrNull(i + 1)?.let { "c" + it.first.version.fingerprint }, list.getOrNull(i - 1)?.let { "c" + it.first.version.fingerprint })) {
+                SuggestBox(o.version, s, null, inFicha = false, me = if (fp == firstFp) Modifier.focusRequester(first) else Modifier)
+            }
+        }
     }
 }
 

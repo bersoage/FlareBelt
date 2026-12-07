@@ -171,6 +171,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { TmdbCard(lib.lib) }
             item { TechCard() }
             item { ExcludedCard(lib.excluded) }
+            item { ConfirmCard(lib.lib) }
             item { OthersCard(lib.lib) }
         }
         Section.AJUSTES -> {

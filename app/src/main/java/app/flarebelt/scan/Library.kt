@@ -422,6 +422,7 @@ object Library {
             val key = (if (movie) "m" else "t") + tmdbId
             saveTitle(key, if (movie) "movie" else "tv", tmdbId, added)
             val now = System.currentTimeMillis()
+            fps.forEach { SuggestRepo.done(it) }
             dao.putMatches(fps.mapIndexed { i, fp ->
                 if (movie) MatchRow(fp, "movie", tmdbId, manual = true, triedAt = now)
                 else {
@@ -438,6 +439,7 @@ object Library {
     suspend fun markOther(fps: List<String>) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         dao.putMatches(fps.map { MatchRow(it, "other", manual = true, triedAt = now) })
+        fps.forEach { SuggestRepo.done(it) }
     }
 
     /** Corregir temporada y capítulo de un archivo de serie. */
@@ -585,6 +587,7 @@ object Library {
             }
             if (done.get() > 0) tmdbLine = "TMDb: ${movies.get()} pelis, ${episodes.get()} capítulos y ${others.get()} otros videos identificados."
             fetchSeasons()
+            suggestPending()
         } catch (e: Tmdb.BadKey) {
             tmdbLine = "TMDb no acepta la clave de esta compilación: no se identificó nada."
         } catch (e: Exception) {
@@ -669,6 +672,42 @@ object Library {
         } ?: MatchRow(fp, "other", triedAt = now)
         dao.putMatches(listOf(row))
         return row.kind
+    }
+
+    /**
+     * «¿Es esta?» (beta 37): para lo que quedó en Otros videos sin que nadie lo marque, busca con tolerancia
+     * (variantes del nombre, parecido por ortografía) y guarda la mejor sugerencia. Nunca asigna nada sola.
+     */
+    private suspend fun suggestPending() {
+        val todo = dao.matchesNow().filter { it.kind == "other" && !it.manual && SuggestRepo.needs(it.fingerprint) }
+        if (todo.isEmpty()) return
+        val done = AtomicInteger()
+        val sem = Semaphore(3)
+        coroutineScope {
+            todo.map { m ->
+                async {
+                    sem.withPermit {
+                        val file = dao.filesWith(m.fingerprint).firstOrNull()
+                        val s = when (val g = file?.let { NameParser.parse(it.path) }) {
+                            is Guess.Movie -> suggest(g.title, g.year, true)
+                            is Guess.Episode -> suggest(g.show, g.year, false)
+                            else -> null
+                        }
+                        SuggestRepo.put(m.fingerprint, s)
+                        tmdb = "Buscando parecidos en TMDb: ${n(done.incrementAndGet())} de ${n(todo.size)}"
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private fun suggest(query: String, year: Int?, movie: Boolean): Suggestion? {
+        val hits = LinkedHashMap<Long, Tmdb.Hit>()
+        for (q in queryVariants(query)) (if (movie) Tmdb.searchMovie(q, null) else Tmdb.searchTv(q, null)).forEach { hits.putIfAbsent(it.id, it) }
+        val list = hits.values.toList()
+        val i = pickSuggestion(query, year, list.map { Candidate(it.title, it.original, it.date) }) ?: return null
+        val h = list[i]
+        return Suggestion(movie, h.id, h.title, h.original, h.date, h.poster)
     }
 
     private suspend fun findMovie(g: Guess.Movie, added: Long): Long? {
