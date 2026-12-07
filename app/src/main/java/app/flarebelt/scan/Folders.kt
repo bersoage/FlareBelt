@@ -84,7 +84,8 @@ fun folderItem(rule: FolderRule, path: String): FolderItem {
     if (folderSeason == -1) return FolderItem(path, sub, null, null)
     val (s, e) = episodeOfName(file, folderSeason)
     // Si la carpeta dice la temporada, manda la carpeta (el archivo puede traer «1x03» de otra numeración).
-    val season = folderSeason ?: s
+    // Beta 52: capítulos sueltos en la carpeta de la serie, sin temporada en el nombre («Serie - 01 [2022].mkv»): temporada 1.
+    val season = folderSeason ?: s ?: if (sub.isEmpty() && e != null) 1 else null
     return FolderItem(path, sub, season, e)
 }
 

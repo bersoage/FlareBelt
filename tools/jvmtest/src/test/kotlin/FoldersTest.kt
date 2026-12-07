@@ -58,5 +58,11 @@ class FoldersTest {
         val r2 = rule.copy(seasons = mapOf("Pelicula" to -1))
         assertEquals(null to null, folderItem(r2, e.path).let { it.season to it.episode })
         assertEquals(emptyList(), unresolvedSubs(r2, listOf(folderItem(r2, e.path))))
+        // Sueltos en la raíz, sin temporada en el nombre: temporada 1 (beta 52).
+        val tb = FolderRule(1, "Disco", "03 - Series/Three Body Problem (San Ti)", 2, "x")
+        val f = folderItem(tb, "03 - Series/Three Body Problem (San Ti)/The Three Body Problem (三体无水印版) - 07 [2022.4K.HEVC.8bit.AAC].mkv")
+        assertEquals(1 to 7, f.season to f.episode)
+        val g = folderItem(tb, "03 - Series/Three Body Problem (San Ti)/The Three Body Problem (三体无水印版) - 14 [2022 4K HEVC 8bit AAC].mkv")
+        assertEquals(1 to 14, g.season to g.episode)
     }
 }
