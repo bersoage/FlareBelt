@@ -77,3 +77,35 @@ fun pickSuggestion(query: String, year: Int?, list: List<Candidate>): Int? {
     }
     return best
 }
+
+
+// ---------------- Ediciones y reestrenos (beta 53) ----------------
+
+/** Palabras de edición que no son parte del título en TMDb («Avengers Endgame Encore IMAX» = «Avengers: Endgame»). */
+private val EDITION = Regex(
+    """(?i)(?<![\p{L}\d])(?:encore|imax(?:\s+enhanced)?|extended(?:\s+(?:cut|edition))?|director'?s\s+cut|directors\s+cut|theatrical(?:\s+cut)?|unrated|""" +
+        """remaster(?:ed)?|anniversary(?:\s+edition)?|\d{1,3}(?:th|st|nd|rd)\s+anniversary|open\s+matte|special\s+edition|ultimate\s+(?:cut|edition)|""" +
+        """collector'?s\s+edition|criterion|final\s+cut|redux|re-?release|reestreno|versi[oó]n\s+extendida|edici[oó]n\s+especial)(?![\p{L}\d])""",
+)
+
+/** El título sin palabras de edición, o null si no tenía ninguna (o si no queda nada). */
+fun stripEdition(title: String): String? {
+    val t = EDITION.replace(title, " ").replace(Regex("""\s+"""), " ").trim()
+    return t.takeIf { it != title.trim() && it.length >= 2 }
+}
+
+/**
+ * Reestreno o edición especial: con el título ya sin palabras de edición, tiene que ser casi igual (0.9) y el año de
+ * TMDb no puede ser posterior al del archivo (el reestreno trae su año: Endgame 2019, «Encore» 2026).
+ */
+fun pickRerelease(query: String, year: Int?, list: List<Candidate>): Int? {
+    var best: Int? = null
+    var bestScore = 0.0
+    list.take(10).forEachIndexed { i, c ->
+        val sim = maxOf(NameParser.similarity(query, c.title), NameParser.similarity(query, c.original))
+        val y = c.date.take(4).toIntOrNull()
+        if (year != null && y != null && y > year) return@forEachIndexed
+        if (sim >= 0.9 && sim > bestScore) { best = i; bestScore = sim }
+    }
+    return best
+}

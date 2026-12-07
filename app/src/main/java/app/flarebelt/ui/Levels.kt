@@ -1099,6 +1099,10 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
             },
             color = Fb.Texto2,
         )
+        // Beta 53: por qué no se reconoció (cómo se buscó y qué contestó TMDb).
+        if (!o.manual && !o.pending) app.flarebelt.scan.WhyRepo.items[v.fingerprint]?.let {
+            Text(it, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
         if (sug != null) SuggestBox(v, sug, first, inFicha = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PlayButtons(v, o.watch, otherKey(v.fingerprint), cleanTitle(v.fileName), first, scope)

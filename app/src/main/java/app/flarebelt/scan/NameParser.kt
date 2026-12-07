@@ -96,6 +96,7 @@ object NameParser {
 
         parseShow(name)?.let { return it }
         parseShowFromFolders(name, folders)?.let { return it }
+        parseDashEpisode(name)?.let { return it }
 
         var movie = parseMovie(name)
         // "Título (Año)/archivo-raro.mkv": NOVA usa la carpeta si el archivo no dice nada útil (MoviePathMatcher).
@@ -142,6 +143,21 @@ object NameParser {
             ?: return null
         val (show, year) = parseMovie(showFolder)?.let { it.title to it.year } ?: return null
         return Guess.Episode(show, season, ep, year)
+    }
+
+    /**
+     * Beta 52: «Serie (algo) - 07 [2022 4K HEVC].mkv» (estilo anime / descargas asiáticas): el número suelto después
+     * del guion, y después nada o solo corchetes, es el capítulo (temporada 1). El año, si está en los corchetes.
+     */
+    private val DASH_EPISODE = Regex("""^(.+?)\s+-\s+(\d{1,3})(?:v\d)?\s*((?:[\[(][^\])]*[\])]\s*)*)$""", RegexOption.IGNORE_CASE)
+
+    private fun parseDashEpisode(name: String): Guess.Episode? {
+        val m = DASH_EPISODE.matchEntire(name.trim()) ?: return null
+        val show = cleanUpName(BRACKETS.replace(m.groupValues[1], " ")).trim()
+        if (show.length < 2 || show.all { it.isDigit() || it == ' ' }) return null
+        val ep = m.groupValues[2].toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val year = YEAR_ANYWHERE.find(m.groupValues[3])?.groupValues?.get(1)?.takeIf { validYear(it) }?.toInt()
+        return Guess.Episode(show, 1, ep, year)
     }
 
     private fun parseMovie(input: String): Guess.Movie? {

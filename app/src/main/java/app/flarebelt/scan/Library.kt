@@ -136,6 +136,7 @@ object Library {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         FolderRepo.init(app)
+        WhyRepo.init(app)
         val p = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
         // Antes era Automática/Manual: Automática = cada 6 h, como hacía.
         every = p.getInt("reindexEvery", if (p.getBoolean("reindexAuto", true)) 360 else EVERY_MANUAL)
@@ -572,6 +573,15 @@ object Library {
     private val showLock = Mutex()
     private val titleLock = Mutex()
     private val showIds = HashMap<String, Long?>()
+    private val showWhy = HashMap<String, String>()
+
+    /** Beta 53: cómo se buscó y qué contestó TMDb, para la ficha del Otro video. */
+    private fun missWhy(kind: String, title: String, year: Int?, top: Tmdb.Hit?): String {
+        val asked = "Se buscó como $kind «$title»" + (year?.let { " ($it)" } ?: "") + ". "
+        return asked + if (top == null) "TMDb no encontró nada."
+        else "Lo más parecido fue «${top.title}»" + (top.date.take(4).ifBlank { null }?.let { " ($it)" } ?: "") +
+            ", pero no se parece lo suficiente (título o año distintos)."
+    }
 
     /** Avisa que puede haber videos nuevos para identificar (arranca el identificador si hace falta). */
     fun kickIdentify() {
@@ -816,16 +826,21 @@ object Library {
             dao.putMatches(listOf(MatchRow(fp, "episode", r.tmdbId, it.season, it.episode, triedAt = now)))
             return "episode"
         }
+        val why = StringBuilder()
         val row = when (val g = NameParser.parse(file.path)) {
-            is Guess.Movie -> findMovie(g, added)?.let { MatchRow(fp, "movie", it, triedAt = now) }
+            is Guess.Movie -> findMovie(g, added, why)?.let { MatchRow(fp, "movie", it, triedAt = now) }
             is Guess.Episode -> {
                 val key = NameParser.normalize(g.show) + "|" + (g.year ?: "")
-                val id = showLock.withLock { if (key in showIds) showIds[key] else findShow(g, added).also { showIds[key] = it } }
+                val id = showLock.withLock {
+                    if (key in showIds) showIds[key].also { if (it == null) why.append(showWhy[key].orEmpty()) }
+                    else findShow(g, added, why).also { showIds[key] = it; showWhy[key] = why.toString() }
+                }
                 id?.let { touchTitle("t$it", added); MatchRow(fp, "episode", it, g.season, g.episode, triedAt = now) }
             }
-            Guess.Personal -> null
+            Guess.Personal -> { why.append("El nombre parece de cámara o celular: no se busca en TMDb."); null }
         } ?: MatchRow(fp, "other", triedAt = now)
         dao.putMatches(listOf(row))
+        if (row.kind == "other") WhyRepo.put(fp, why.toString().ifBlank { "No se pudo leer un título del nombre del archivo." }) else WhyRepo.clear(fp)
         return row.kind
     }
 
@@ -849,6 +864,7 @@ object Library {
                             else -> null
                         }
                         SuggestRepo.put(m.fingerprint, s)
+                        if (s == null) WhyRepo.append(m.fingerprint, "Tampoco encontré algo parecido para preguntarte.")
                         tmdb = "Buscando parecidos en TMDb: ${n(done.incrementAndGet())} de ${n(todo.size)}"
                     }
                 }
@@ -865,19 +881,26 @@ object Library {
         return Suggestion(movie, h.id, h.title, h.original, h.date, h.poster)
     }
 
-    private suspend fun findMovie(g: Guess.Movie, added: Long): Long? {
+    private suspend fun findMovie(g: Guess.Movie, added: Long, why: StringBuilder = StringBuilder()): Long? {
         var hits = Tmdb.searchMovie(g.title, g.year)
         if (hits.isEmpty() && g.year != null) hits = Tmdb.searchMovie(g.title, null)
-        val i = pickCandidate(g.title, g.year, hits.map { Candidate(it.title, it.original, it.date) }) ?: return null
-        val id = hits[i].id
+        var i = pickCandidate(g.title, g.year, hits.map { Candidate(it.title, it.original, it.date) })
+        // Beta 53: reestreno o edición especial («Avengers Endgame Encore IMAX 2026» = «Avengers: Endgame» 2019).
+        if (i == null) stripEdition(g.title)?.let { plain ->
+            val more = Tmdb.searchMovie(plain, null)
+            pickRerelease(plain, g.year, more.map { Candidate(it.title, it.original, it.date) })?.let { j -> hits = more; i = j }
+        }
+        if (i == null) { why.append(missWhy("peli", g.title, g.year, hits.firstOrNull())); return null }
+        val id = hits[i!!].id
         saveTitle("m$id", "movie", id, added)
         return id
     }
 
-    private suspend fun findShow(g: Guess.Episode, added: Long): Long? {
+    private suspend fun findShow(g: Guess.Episode, added: Long, why: StringBuilder = StringBuilder()): Long? {
         var hits = Tmdb.searchTv(g.show, g.year)
         if (hits.isEmpty() && g.year != null) hits = Tmdb.searchTv(g.show, null)
-        val i = pickCandidate(g.show, g.year, hits.map { Candidate(it.title, it.original, it.date) }, show = true) ?: return null
+        val i = pickCandidate(g.show, g.year, hits.map { Candidate(it.title, it.original, it.date) }, show = true)
+            ?: run { why.append(missWhy("serie", g.show, g.year, hits.firstOrNull())); return null }
         val id = hits[i].id
         saveTitle("t$id", "tv", id, added)
         return id
