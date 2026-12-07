@@ -23,6 +23,15 @@ class EditionTest {
         assertEquals(null, pickRerelease("Avengers", 2026, c))
     }
 
+    @Test fun hyphens() {
+        assertEquals(1.0, NameParser.similarity("SpiderMan 3", "Spider-Man 3"))
+        assertEquals(0, app.flarebelt.scan.pickCandidate("SpiderMan 3", 2007, listOf(Candidate("Spider-Man 3", "Spider-Man 3", "2007-05-01"))))
+        assertEquals(1.0, NameParser.similarity("Spiderman Far From Home", "Spider-Man: Far From Home"))
+        assertEquals(1.0, NameParser.similarity("X Men", "X-Men"))
+        // Que no se pegue cualquier cosa: «Spider-Man 2» no es «Spider-Man 3».
+        assertEquals(null, app.flarebelt.scan.pickCandidate("SpiderMan 3", 2007, listOf(Candidate("Spider-Man 2", "Spider-Man 2", "2004-06-25"))))
+    }
+
     @Test fun dashEpisode() {
         assertEquals(
             Guess.Episode("The Three Body Problem", 1, 7, 2022),

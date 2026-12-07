@@ -261,6 +261,13 @@ object NameParser {
      * Las palabras sueltas como "the", "el" o "la" cuentan, pero que estén todas las palabras buscadas pesa mucho.
      */
     fun similarity(query: String, title: String): Double {
+        // Beta 54: «SpiderMan» = «Spider-Man», «X Men» = «X-Men»: pegado o con guion es lo mismo.
+        if (normalize(query).replace(" ", "") == normalize(title).replace(" ", "")) return 1.0
+        val glued = { s: String -> s.replace(Regex("""(?<=\p{L})-(?=\p{L})"""), "") }
+        return maxOf(words(query, title), words(glued(query), glued(title)))
+    }
+
+    private fun words(query: String, title: String): Double {
         val q = normalize(query).split(' ').filter { it.isNotEmpty() }.toSet()
         val t = normalize(title).split(' ').filter { it.isNotEmpty() }.toSet()
         if (q.isEmpty() || t.isEmpty()) return 0.0
