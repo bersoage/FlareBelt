@@ -569,6 +569,7 @@ fun ValueRow(label: String, value: String, me: FocusRequester? = null, onClick: 
 fun InputDialog(i: Input, onClose: () -> Unit) {
     var v by remember { mutableStateOf(i.value) }
     val f = remember { FocusRequester() }
+    val ok = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } }
     // Beta 62: al tocar «Aceptar» con el teclado de la tele abierto, quedaba pegado a un campo que ya no existe y la
     // app parecía colgada. Ahora se cierra el teclado primero.
@@ -584,10 +585,19 @@ fun InputDialog(i: Input, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = i.type, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { done(if (i.password) v else v.trim()) }),
                 visualTransformation = if (i.password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                modifier = Modifier.fillMaxWidth().focusRequester(f),
+                // Beta 65: con el teclado cerrado, el campo se quedaba con todas las teclas y no se podía salir.
+                // Abajo va a «Aceptar», OK vuelve a abrir el teclado y Atrás cierra la ventanita.
+                modifier = Modifier.fillMaxWidth().focusRequester(f).onPreviewKeyEvent { e ->
+                    when (e.key) {
+                        Key.DirectionDown -> { if (e.type == KeyEventType.KeyDown) runCatching { ok.requestFocus() }; true }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) kb?.show(); true }
+                        Key.Back, Key.Escape -> { if (e.type == KeyEventType.KeyUp) close(); true }
+                        else -> false
+                    }
+                },
             )
         },
-        confirmButton = { TextButton(onClick = { done(if (i.password) v else v.trim()) }, modifier = Modifier.focusRing()) { Text("Aceptar") } },
+        confirmButton = { TextButton(onClick = { done(if (i.password) v else v.trim()) }, modifier = Modifier.focusRequester(ok).focusRing()) { Text("Aceptar") } },
         dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cancelar") } },
     )
 }
