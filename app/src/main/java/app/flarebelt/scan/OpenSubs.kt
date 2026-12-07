@@ -206,17 +206,33 @@ object OpenSubs {
                     fs.read(path, 0, minOf(bytes.size, 64)).size == minOf(bytes.size, 64)
                 }
             }.getOrDefault(false)
-            if (ok) { Library.forgetSubs(fp); saves++; return "${s.name}: $path" }
+            if (ok) { Library.forgetSubs(fp); saves++; return "Listo, se guardó junto al video:\n$name" }
         }
+        // Beta 70: la carpeta del video no dejó. Documentos (directo o por la vía de Android para archivos) y, si
+        // tampoco, la carpeta propia de FlareBelt, que siempre deja: la descarga ya se gastó, no se puede perder.
         val video = copies.firstOrNull()?.path?.substringAfterLast('/') ?: "video.mkv"
-        val dir = File(Backup.localDir(), "Subtitulos").apply { mkdirs() }
-        val file = File(dir, sidecarName(video, lang))
-        try { file.writeBytes(bytes) } catch (e: Exception) { throw Failure("No se pudo guardar en Documentos: ${e.message}") }
-        val list = (saved.getString(fp, "") ?: "").split('\n').filter { it.isNotBlank() && !it.startsWith(file.name + "|") }
-        saved.edit().putString(fp, (list + "${file.name}|$lang").joinToString("\n")).apply()
+        val name = sidecarName(video, lang)
+        val docs = File(Backup.localDir(), "Subtitulos")
+        val (file, where) = runCatching { docs.mkdirs(); File(docs, name).also { it.writeBytes(bytes) } to "Documentos/FlareBelt/Subtitulos" }
+            .recoverCatching { File(docs, name).also { writeByMediaStore(name, bytes); check(it.isFile) } to "Documentos/FlareBelt/Subtitulos" }
+            .recoverCatching { File(app.getExternalFilesDir(null), "Subtitulos").apply { mkdirs() }.let { File(it, name) }.also { it.writeBytes(bytes) } to "la memoria de FlareBelt" }
+            .getOrElse { throw Failure("No se pudo guardar el subtítulo en ningún lado (${it.message}).") }
+        val list = (saved.getString(fp, "") ?: "").split('\n').filter { it.isNotBlank() && it.substringBefore('|').substringAfterLast('/') != name }
+        saved.edit().putString(fp, (list + "${file.absolutePath}|$lang").joinToString("\n")).apply()
         ExtSubsRepo.putAll(mapOf(fp to ((ExtSubsRepo.langs(fp) ?: emptySet()) + lang)))
         Library.forgetSubs(fp); saves++
-        return "Documentos/FlareBelt/Subtitulos/${file.name} (la carpeta del video no deja escribir)"
+        return "Listo, se guardó en $where\n(la carpeta del video no deja escribir)."
+    }
+
+    /** Android 10+ sin permiso de «todos los archivos»: se crea el archivo por MediaStore en Documentos/FlareBelt/Subtitulos. */
+    private fun writeByMediaStore(name: String, bytes: ByteArray) {
+        val v = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/FlareBelt/Subtitulos/")
+        }
+        val uri = app.contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external"), v) ?: throw IOException("Android no creó el archivo")
+        app.contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) } ?: throw IOException("Android no dejó escribir")
     }
 
     /** Los subtítulos guardados en Documentos para [fp] que siguen ahí: archivo e idioma. */
@@ -224,7 +240,8 @@ object OpenSubs {
         if (!::app.isInitialized) return emptyList()
         val dir = File(Backup.localDir(), "Subtitulos")
         return (saved.getString(fp, "") ?: "").split('\n').filter { it.isNotBlank() }.mapNotNull { e ->
-            val f = File(dir, e.substringBefore('|'))
+            val p = e.substringBefore('|')
+            val f = if (p.startsWith("/")) File(p) else File(dir, p)
             if (f.isFile) f to e.substringAfter('|', "") else null
         }
     }

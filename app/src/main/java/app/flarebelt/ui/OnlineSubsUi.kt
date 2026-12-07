@@ -50,7 +50,7 @@ fun OnlineSubsDialog(v: Version, onClose: () -> Unit) {
         busy = true
         msg = "Bajando ${langName(r.lang).ifEmpty { r.lang }}…"
         scope.launch {
-            msg = runCatching { "Listo. Quedó en:\n" + OpenSubs.download(v.fingerprint, r) + "\n\nAl reproducir, Just lo recibe solo." }
+            msg = runCatching { OpenSubs.download(v.fingerprint, r) + "\n\nAl reproducir, Just lo recibe solo." }
                 .getOrElse { it.message ?: "No se pudo bajar." }
             results = emptyList()
             busy = false
