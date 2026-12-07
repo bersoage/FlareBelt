@@ -540,6 +540,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     var askAll by remember(s.key) { mutableStateOf<List<String>?>(null) }
     var undo by remember(s.key) { mutableStateOf<List<WatchRow>?>(null) }
     var unassign by remember(s.key) { mutableStateOf<List<app.flarebelt.scan.FolderRule>?>(null) }
+    var quitShow by remember(s.key) { mutableStateOf(false) }
     LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
     suspend fun watches() = Library.dao.watchesStarting("${s.key}:")
     fun work(tag: String, f: suspend () -> Unit) {
@@ -643,8 +644,29 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             Text("Lo que entre en esa carpeta pasa solo a esta serie.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             Pill("Quitar asignación", Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
         }
+        // Beta 60: quitar la serie entera (opción A de Ber): solo de FlareBelt, sin tocar archivos ni Simkl.
+        InfoBox("Quitar serie") {
+            Text("Saca de la biblioteca los ${s.fingerprints.size} archivos de esta serie. Los archivos quedan en el disco y Simkl no se toca. " +
+                "Un capítulo nuevo que aparezca después entra solo.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Pill("Quitar la serie de la biblioteca", Modifier.padding(top = 6.dp).keep("serie/quitar", "serie/carpeta", all.lastOrNull(), "serie/orden")) { quitShow = true }
+        }
         Text(if (multi) "OK sobre una temporada: ver sus capítulos." else "OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
+    if (quitShow) Ask(
+        "Se sacan los ${s.fingerprints.size} archivos de «${s.title}». Quedan en el disco y Simkl no se toca.",
+        "Sí, quitar", "No",
+        title = "¿Quitar la serie de la biblioteca?",
+        note = "Para volver a mostrarla: Index → Excluidos.",
+        danger = true,
+        onYes = {
+            quitShow = false
+            val fps = s.fingerprints
+            val title = s.title
+            Nav.back()
+            app.flarebelt.scan.Remover.excludeShow(fps, title) { Aviso.show("Serie quitada · Volvé a mostrarla en Index → Excluidos") }
+        },
+        onNo = { quitShow = false },
+    )
     unassign?.let { rules ->
         Ask(
             "Los capítulos de esa carpeta vuelven a identificarse solos por el nombre del archivo. Lo visto no se pierde.",

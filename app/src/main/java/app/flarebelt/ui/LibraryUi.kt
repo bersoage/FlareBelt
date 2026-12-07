@@ -325,14 +325,16 @@ fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
                 else "Quitados de la biblioteca: el archivo sigue en el disco. «Volver a mostrar» lo devuelve.",
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
-            // Si se vuelve a mostrar el que tenía el foco, el foco pasa al de al lado (beta 21).
-            list.forEachIndexed { i, e ->
-                androidx.compose.runtime.key(e.fingerprint) {
+            // Beta 60: agrupado por nombre (una serie quitada entera es un solo renglón). Si se vuelve a mostrar el que
+            // tenía el foco, el foco pasa al de al lado (beta 21).
+            val groups = list.groupBy { it.name.ifBlank { it.fingerprint.take(12) } }.entries.toList()
+            groups.forEachIndexed { i, (name, rows) ->
+                androidx.compose.runtime.key(name) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(e.name.ifBlank { e.fingerprint.take(12) }, color = Fb.Texto, modifier = Modifier.weight(1f))
+                        Text(name + if (rows.size > 1) " · ${rows.size} archivos" else "", color = Fb.Texto, modifier = Modifier.weight(1f))
                         OutlinedButton(
-                            onClick = { scope.launch { app.flarebelt.scan.Remover.include(e.fingerprint) } },
-                            modifier = Modifier.keep("ex/" + e.fingerprint, list.getOrNull(i + 1)?.let { "ex/" + it.fingerprint }, list.getOrNull(i - 1)?.let { "ex/" + it.fingerprint })
+                            onClick = { scope.launch { app.flarebelt.scan.Remover.includeAll(rows.map { it.fingerprint }) } },
+                            modifier = Modifier.keep("ex/" + name, groups.getOrNull(i + 1)?.let { "ex/" + it.key }, groups.getOrNull(i - 1)?.let { "ex/" + it.key })
                                 .focusRing(RoundedCornerShape(50)),
                         ) { Text("Volver a mostrar") }
                     }

@@ -138,9 +138,9 @@ fun JustInstallButton(modifier: Modifier = Modifier) {
         msg?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
         Text(
             when {
-                l == null -> "Es el reproductor recomendado (del mismo autor). También se baja de ${JustInstall.PAGE}"
+                l == null -> "Es el reproductor recomendado (del mismo autor). Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro del archivo. También se baja de ${JustInstall.PAGE}"
                 r != null && r > l -> "Tenés la beta $l. También se baja de ${JustInstall.PAGE}"
-                else -> "Just también se actualiza solo desde su propio menú."
+                else -> "Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro del archivo. Just también se actualiza solo desde su propio menú."
             },
             color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
         )

@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import app.flarebelt.data.ExcludedRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,6 +33,23 @@ object Remover {
     }
 
     suspend fun include(fp: String) = withContext(Dispatchers.IO) { Library.dao.deleteExcluded(fp) }
+
+    /** Beta 60: «Volver a mostrar» de un grupo (una serie entera). */
+    suspend fun includeAll(fps: List<String>) = withContext(Dispatchers.IO) { fps.forEach { Library.dao.deleteExcluded(it) } }
+
+    private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Beta 60: quitar una serie entera. Se quita un instante después de volver a la lista: así el foco ya está en su
+     * carátula cuando desaparece y pasa a la de al lado (si se quitara antes, el foco no tendría a dónde volver).
+     */
+    fun excludeShow(fps: List<String>, title: String, done: () -> Unit) {
+        bg.launch {
+            kotlinx.coroutines.delay(400)
+            exclude(fps, "Serie «$title»")
+            withContext(Dispatchers.Main) { done() }
+        }
+    }
 
     /** Las copias de esta versión y si cada una se puede borrar (se pregunta a la fuente en el momento). */
     suspend fun copies(fp: String): List<Copy> = withContext(Dispatchers.IO) {

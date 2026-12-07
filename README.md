@@ -2,7 +2,7 @@
 
 *Your cinematic universe: movies · series · episodes*
 
-Biblioteca de videos locales para **Android TV y teléfonos**, sincronizada con **Simkl**. Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)**, aunque se puede elegir otro.
+Biblioteca de videos locales para **Android TV y teléfonos**, sincronizada con **Simkl**. Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)** (si el video no trae subtítulos en tu idioma, traduce los que vienen adentro del archivo), aunque se puede elegir otro.
 
 > Estado: **requisitos y diseño**. Todavía no hay código.
 
