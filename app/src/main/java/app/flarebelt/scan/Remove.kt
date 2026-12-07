@@ -36,7 +36,14 @@ object Remover {
     /** Las copias de esta versión y si cada una se puede borrar (se pregunta a la fuente en el momento). */
     suspend fun copies(fp: String): List<Copy> = withContext(Dispatchers.IO) {
         val sources = Library.dao.sourcesNow().associateBy { it.id }
-        Library.dao.filesWith(fp).filter { !it.missing }.mapNotNull { f ->
+        // Beta 40: el mismo archivo visto desde dos carpetas anidadas es una sola copia.
+        val seen = ArrayList<app.flarebelt.data.FileRow>()
+        Library.dao.filesWith(fp).filter { !it.missing }.filter { f ->
+            val s = sources[f.sourceId] ?: return@filter false
+            val dup = seen.any { o -> sources[o.sourceId]?.let { samePlace(it, o.path, s, f.path) } == true }
+            if (!dup) seen += f
+            !dup
+        }.mapNotNull { f ->
             val s = sources[f.sourceId] ?: return@mapNotNull null
             val where = "${s.name}: ${f.path}"
             if (s.kind == "smb") {
@@ -85,7 +92,14 @@ object Remover {
                 if (!ok) "No se borró nada." else null
             }
         }
-        if (err == null) withContext(Dispatchers.IO) { Library.dao.deleteFiles(listOf(f.id)) }
+        if (err == null) withContext(Dispatchers.IO) {
+            // Beta 40: también las otras filas del mismo archivo (carpetas anidadas); si no, sigue visible sin estar en el disco.
+            val sources = Library.dao.sourcesNow().associateBy { it.id }
+            val same = Library.dao.filesWith(f.fingerprint).filter { o ->
+                o.id == f.id || sources[o.sourceId]?.let { samePlace(s, f.path, it, o.path) } == true
+            }
+            Library.dao.deleteFiles(same.map { it.id }.ifEmpty { listOf(f.id) })
+        }
         return err
     }
 

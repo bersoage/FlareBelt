@@ -323,9 +323,12 @@ object Library {
                 if (known.isNotEmpty()) ask(s, known, wholeFolder = true)
                 return "${s.name}: la carpeta no está. Te pregunto antes de sacar algo."
             }
+            // Beta 40: las subcarpetas que son fuente propia las escanea esa fuente (cada archivo, una sola vez).
+            val skip = skipDirs(s, dao.sourcesNow())
+            if (skip.isNotEmpty()) dropNested(s, skip)
             val st = (saved?.copy(paused = false) ?: newPass(s.id, now, clean)).also { dao.saveScanState(it) }
             TimedHasher(fs).use { hasher ->
-                val out = runPass(fs, st, store, ctl, hasher) { p ->
+                val out = runPass(if (skip.isEmpty()) fs else SkipFs(fs, s, skip), st, storeSkipping(s, skip), ctl, hasher) { p ->
                     runs[s.id] = SourceRun(
                         s.name,
                         (if (p.reading != null) "leyendo ${p.reading.substringAfterLast('/')}" else "recorriendo carpetas") +
@@ -344,6 +347,40 @@ object Library {
                 }
             }
         }
+    }
+
+    /** El índice sin lo que está en las subcarpetas [skip] (para el escaneo de [s], eso no existe: ni falta ni se mueve). */
+    private fun storeSkipping(s: SourceRow, skip: Set<String>): ScanStore = if (skip.isEmpty()) store else object : ScanStore by store {
+        override suspend fun filesOf(sourceId: Long) = store.filesOf(sourceId).filter { !underSkip(s, it.path, skip) }
+    }
+
+    /**
+     * Carpetas anidadas (beta 40): saca de [s] las filas repetidas que la fuente de adentro ya tiene (mismo archivo del disco).
+     * Las que la de adentro todavía no tiene se dejan: se limpian en el próximo escaneo, cuando ya estén.
+     */
+    private suspend fun dropNested(s: SourceRow, skip: Set<String>) {
+        val mine = dao.filesOf(s.id).filter { underSkip(s, it.path, skip) }
+        if (mine.isEmpty()) return
+        val inner = dao.sourcesNow().filter { (insideOf(it, s) ?: "").isNotEmpty() }
+        val there = inner.flatMap { o -> dao.filesOf(o.id).map { pathKey(o, joinPath(o.root, it.path)) } }.toHashSet()
+        val dup = mine.filter { pathKey(s, joinPath(s.root, it.path)) in there }
+        if (dup.isNotEmpty()) dao.deleteFiles(dup.map { it.id })
+    }
+
+    /**
+     * Explorar: ruta (relativa a [s]) → huella de lo indexado, contando lo que indexan las carpetas anidadas
+     * (la subcarpeta con fuente propia se ve indexada aunque la de afuera la saltee).
+     */
+    private suspend fun indexedPaths(s: SourceRow, files: List<FileRow>): Map<String, String> {
+        val out = HashMap<String, String>()
+        files.forEach { out[it.path] = it.fingerprint }
+        for (o in dao.sourcesNow()) {
+            val rel = insideOf(o, s)?.takeIf { it.isNotEmpty() } ?: continue
+            // [rel] viene de pathKey (en la PC, en minúsculas): se arma con la ruta real de la fuente de adentro.
+            val real = o.root.trim('/').takeLast(rel.length).takeIf { it.equals(rel, ignoreCase = true) } ?: rel
+            dao.filesOf(o.id).filter { !it.missing }.forEach { out[joinPath(real, it.path)] = it.fingerprint }
+        }
+        return out
     }
 
     /** Pasada completa: recién ahora se puede decir que algo falta. */
@@ -440,8 +477,8 @@ object Library {
 
     suspend fun explore(sourceId: Long, dir: String): Explored = withContext(Dispatchers.IO) {
         val files = dao.filesOf(sourceId).filter { !it.missing }
-        val indexed = files.associate { it.path to it.fingerprint }
         val s = dao.source(sourceId) ?: return@withContext Explored(emptyList(), true, "La fuente ya no está.")
+        val indexed = indexedPaths(s, files)
         try {
             val (dirs, list) = open(s).use { it.listAll(dir) }
             Explored(exploreEntries(dirs, list, indexed), offline = false)
@@ -456,8 +493,8 @@ object Library {
      * lo pise mientras lo buscás en TMDb). Devuelve la huella. Si ya estaba (por ruta), la de siempre.
      */
     suspend fun addOne(sourceId: Long, path: String, size: Long): String = withContext(Dispatchers.IO) {
-        dao.filesOf(sourceId).firstOrNull { it.path == path }?.let { return@withContext it.fingerprint }
         val s = dao.source(sourceId) ?: throw IOException("La fuente ya no está")
+        indexedPaths(s, dao.filesOf(sourceId).filter { !it.missing })[path]?.let { return@withContext it }
         val fp = open(s).use { fs -> Fingerprint.of(size) { o, len -> fs.read(path, o, len) } }
         val now = System.currentTimeMillis()
         if (dao.match(fp) == null) dao.putMatches(listOf(MatchRow(fp, "other", triedAt = now)))

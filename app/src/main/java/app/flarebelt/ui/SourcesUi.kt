@@ -66,6 +66,7 @@ import app.flarebelt.scan.SourceFs
 import app.flarebelt.scan.Volume
 import app.flarebelt.scan.Volumes
 import app.flarebelt.scan.joinPath
+import app.flarebelt.scan.overlapping
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +86,8 @@ private sealed interface Dlg {
     data class Remove(val s: SourceRow) : Dlg
     data class RemovePc(val pc: PcRow, val folders: Int) : Dlg
     data object Clean : Dlg
+    /** La carpeta [row] se pisa con [other]: [inside] = queda adentro de esa. */
+    data class Nested(val row: SourceRow, val other: SourceRow, val inside: Boolean) : Dlg
 }
 
 private val fecha = SimpleDateFormat("dd/MM HH:mm", Locale("es"))
@@ -105,6 +108,12 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
     val smb = sources.filter { it.kind == "smb" }
     val orphans = smb.filter { s -> pcs.none { it.id == s.pcId } }
     val close: () -> Unit = { dlg = null }
+    // Beta 40: si la carpeta nueva se pisa con una ya indexada (adentro o afuera), primero se avisa.
+    val add: (SourceRow) -> Unit = { row ->
+        val o = overlapping(row, sources)
+        if (o != null) dlg = Dlg.Nested(row, o.first, o.second)
+        else scope.launch { Library.scanAll(clean = false, only = Library.addSource(row)) }
+    }
 
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -198,16 +207,13 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             onCancel = close,
             onPick = { rel ->
                 close()
-                scope.launch {
-                    val id = Library.addSource(
-                        SourceRow(
-                            kind = if (d.vol.usb) "usb" else "local",
-                            name = d.vol.name + " · " + rel.ifEmpty { "todo" }.substringAfterLast('/'),
-                            volume = d.vol.id, root = rel,
-                        ),
-                    )
-                    Library.scanAll(clean = false, only = id)
-                }
+                add(
+                    SourceRow(
+                        kind = if (d.vol.usb) "usb" else "local",
+                        name = d.vol.name + " · " + rel.ifEmpty { "todo" }.substringAfterLast('/'),
+                        volume = d.vol.id, root = rel,
+                    ),
+                )
             },
         )
         Dlg.Discover -> DiscoverDialog(
@@ -230,19 +236,25 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             onCancel = close,
             onPick = { rel ->
                 close()
-                scope.launch {
-                    val share = rel.substringBefore('/')
-                    val root = rel.substringAfter('/', "")
-                    val id = Library.addSource(
-                        SourceRow(
-                            kind = "smb", pcId = d.pc.id,
-                            name = share + if (root.isEmpty()) "" else " · " + root.substringAfterLast('/'),
-                            host = d.pc.host, user = d.pc.user, password = d.pc.password, share = share, root = root,
-                        ),
-                    )
-                    Library.scanAll(clean = false, only = id)
-                }
+                val share = rel.substringBefore('/')
+                val root = rel.substringAfter('/', "")
+                add(
+                    SourceRow(
+                        kind = "smb", pcId = d.pc.id,
+                        name = share + if (root.isEmpty()) "" else " · " + root.substringAfterLast('/'),
+                        host = d.pc.host, user = d.pc.user, password = d.pc.password, share = share, root = root,
+                    ),
+                )
             },
+        )
+        is Dlg.Nested -> SimpleDialog(
+            if (d.inside) "Ya está incluida en «${d.other.name}»" else "Adentro tiene «${d.other.name}»",
+            (if (d.inside) "Esa carpeta ya se indexa como parte de «${d.other.name}»."
+            else "Esa carpeta contiene «${d.other.name}», que ya está indexada.") +
+                " Si la agregás igual, cada video cuenta una sola vez (manda la carpeta de adentro). ¿La agrego igual?",
+            ok = "Agregar igual",
+            onOk = { val row = d.row; close(); scope.launch { Library.scanAll(clean = false, only = Library.addSource(row)) } },
+            onCancel = close,
         )
         is Dlg.Error -> SimpleDialog("No se pudo conectar", d.msg, ok = "Entendido", onOk = close, onCancel = null)
         is Dlg.Remove -> SimpleDialog(
