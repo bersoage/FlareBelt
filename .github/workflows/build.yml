@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Una compilación por vez: si dos pushes corren juntos, las dos calculan el mismo número de beta y una pisa a la otra (pasó con la 34 y la 35).
+concurrency:
+  group: compilar-beta
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
