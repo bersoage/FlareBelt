@@ -114,6 +114,25 @@ object Tmdb {
         return (0 until a.length()).map { a.getJSONObject(it).optInt("season_number") }.filter { it > 0 }.distinct().sorted()
     }
 
+    /** Una temporada según TMDb (beta 49): nombre, resumen, póster y estreno. */
+    data class SeasonInfo(val number: Int, val name: String, val overview: String, val poster: String, val airDate: String)
+
+    /** Todas las temporadas de una serie en una consulta. Resumen en es-AR; si falta, es-ES. */
+    fun seasonsInfo(id: Long): List<SeasonInfo> {
+        fun fetch(lang: String) = get("/tv/$id", mapOf("language" to lang)).optJSONArray("seasons")
+        fun parse(a: org.json.JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            SeasonInfo(
+                o.optInt("season_number"), o.optString("name").takeIf { it != "null" }.orEmpty(), o.optString("overview").takeIf { it != "null" }.orEmpty(),
+                o.optString("poster_path").takeIf { it != "null" }.orEmpty(), o.optString("air_date").takeIf { it != "null" }.orEmpty(),
+            )
+        }
+        val base = parse(fetch("es-AR"))
+        if (base.none { it.overview.isBlank() }) return base
+        val es = parse(fetch("es-ES")).associateBy { it.number }
+        return base.map { b -> if (b.overview.isBlank()) b.copy(overview = es[b.number]?.overview.orEmpty()) else b }
+    }
+
     data class Ep(val number: Int, val name: String, val airDate: String, val still: String, val overview: String)
 
     /**

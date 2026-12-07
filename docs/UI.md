@@ -84,7 +84,7 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 
 ## Navegación (beta 17)
 
-- **Serie → capítulo es un nivel más:** nivel 2 la serie (temporadas y un renglón por capítulo con calidad y Vista/Empezado), nivel 3 el capítulo (Reproducir/Retomar, Desde el principio, Marcar visto, versiones y Corregir temporada y capítulo).
+- **Serie → temporada → capítulo** (beta 49, pedido de Ber): nivel 2 la serie (cabecera, botones y **tarjetas de temporada** con póster de TMDb, «N caps · M vistos», barra de lo visto y ✓ si está vista), nivel 3 la temporada (`SeasonL`: nombre, año y resumen de TMDb; Reproducir/Retomar el siguiente de esa temporada, Marcar temporada vista/no vista, Orden y un renglón por capítulo), nivel 4 el capítulo (Reproducir/Retomar, Desde el principio, Marcar visto, versiones y Corregir temporada y capítulo). **Series de una sola temporada:** sin nivel de temporada, los capítulos van directo en la serie. Foco: al volver de una temporada, su tarjeta; de un capítulo, ese capítulo.
 - **Volver** sube un nivel y deja el foco en lo que se había elegido, en cualquier nivel (carátula, capítulo).
 - **Tocar una sección del menú** lleva siempre a su nivel 1, aunque sea la misma sección en la que estabas.
 - **Al volver del reproductor** el foco queda en el botón de reproducir de la ficha.

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -90,6 +91,8 @@ sealed interface Level {
     data class MovieL(val key: String) : Level
     data class ShowL(val key: String) : Level
     data class OtherL(val fingerprint: String) : Level
+    /** Nivel 3 (beta 49): una temporada de la serie [showKey], con sus capítulos. */
+    data class SeasonL(val showKey: String, val season: Int) : Level
     /** Nivel 3: un capítulo de la serie [showKey]. */
     data class EpisodeL(val showKey: String, val season: Int, val number: Int) : Level
     /** Buscar en TMDb para [fps]. [query]/[year] arrancan con lo que dice el nombre del archivo. */
@@ -174,6 +177,8 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
                 ?: lib.movies.firstOrNull { m -> m.versions.any { it.fingerprint == top.fingerprint } }?.let { MovieScreen(it, first, compact) }
                 ?: lib.shows.firstOrNull { s -> top.fingerprint in s.fingerprints }?.let { ShowScreen(it, first, compact) }
                 ?: Gone(first)
+            is Level.SeasonL -> lib.shows.firstOrNull { it.key == top.showKey }?.takeIf { s -> s.episodes.any { it.season == top.season } }
+                ?.let { SeasonScreen(it, top.season, first, compact) } ?: Gone(first)
             is Level.EpisodeL -> lib.shows.firstOrNull { it.key == top.showKey }?.let { s ->
                 s.episodes.firstOrNull { it.season == top.season && it.number == top.number }?.let { EpisodeScreen(s, it, first, compact) }
             } ?: Gone(first)
@@ -561,19 +566,22 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
             SimklLink(s.tmdbId, show = true)
         }
+        // Beta 49: con más de una temporada, acá van las tarjetas de temporada (nivel 3 = la temporada). Con una sola, los capítulos directo.
+        val multi = s.seasons.size > 1
+        if (multi) SeasonCards(s)
         // Orden de los capítulos (beta 26): del primero o del más nuevo arriba. Vale para todas las series.
         val newest = ViewPrefs.episodesNewest
         val groups = s.episodes.groupBy { it.season }.toSortedMap().entries.map { it.key to it.value }
             .let { g -> if (newest) g.reversed().map { (n, l) -> n to l.reversed() } else g }
         // Cada temporada y capítulo por su número: si entra uno nuevo, el foco sigue en el mismo (beta 21).
-        val all = groups.flatMap { (_, l) -> l.map { it.key } }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val all = if (multi) emptyList() else groups.flatMap { (_, l) -> l.map { it.key } }
+        if (!multi) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Capítulos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("serie/orden", "serie/aldia", all.firstOrNull())) {
                 ViewPrefs.toggleEpisodeOrder()
             }
         }
-        groups.forEach { (season, eps) ->
+        if (!multi) groups.forEach { (season, eps) ->
             key("T$season") {
                 val seen = eps.all { it.watched }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -608,7 +616,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             Text("Lo que entre en esa carpeta pasa solo a esta serie.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             Pill("Quitar asignación", Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
         }
-        Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        Text(if (multi) "OK sobre una temporada: ver sus capítulos." else "OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
     unassign?.let { rules ->
         Ask(
@@ -633,6 +641,128 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             onYes = { askAll = null; work("todo") { undo = Player.markMany(list, true) } },
             onNo = { askAll = null },
         )
+    }
+}
+
+/** Temporadas según TMDb (beta 49), en memoria: una consulta por serie mientras la app está abierta. */
+private object SeasonInfos {
+    val map = androidx.compose.runtime.mutableStateMapOf<Long, List<Tmdb.SeasonInfo>>()
+    private val asked = HashSet<Long>()
+    suspend fun load(id: Long) {
+        if (id <= 0 || !Tmdb.hasKey || !synchronized(asked) { asked.add(id) }) return
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tmdb.seasonsInfo(id) } }
+            .onSuccess { map[id] = it }
+            .onFailure { synchronized(asked) { asked.remove(id) } }
+    }
+}
+
+private fun seasonName(n: Int, info: Tmdb.SeasonInfo?) =
+    if (n == 0) "Especiales" else info?.name?.takeIf { it.isNotBlank() && !Regex("(?i)^(temporada|season) \\d+$").matches(it) }?.let { "Temporada $n · $it" } ?: "Temporada $n"
+
+/** Nivel 2 de la serie (beta 49): una tarjeta por temporada con su póster y cuánto se vio. OK abre la temporada. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SeasonCards(s: Show) {
+    LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
+    val infos = SeasonInfos.map[s.tmdbId].orEmpty().associateBy { it.number }
+    val newest = ViewPrefs.episodesNewest
+    val seasons = s.seasons.let { if (newest) it.reversed() else it }
+    val keys = seasons.map { "T$it" }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Temporadas", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+        Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("serie/orden", "serie/aldia", keys.firstOrNull())) {
+            ViewPrefs.toggleEpisodeOrder()
+        }
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        seasons.forEachIndexed { i, n ->
+            key("T$n") {
+                val eps = s.episodes.filter { it.season == n }
+                val seen = eps.count { it.watched }
+                val info = infos[n]
+                Column(
+                    Modifier.width(150.dp).then(Nav.mark("T$n")).keep("T$n", keys.getOrNull(i + 1), keys.getOrNull(i - 1))
+                        .focusRing(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(10.dp)).background(Fb.Superficie)
+                        .clickable { Nav.open(Level.SeasonL(s.key, n), "T$n") },
+                ) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Fb.Linea)) {
+                        val p = info?.poster?.ifBlank { null } ?: s.poster
+                        if (p.isNotBlank()) AsyncImage(Tmdb.poster(p, 185), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        if (eps.isNotEmpty() && seen == eps.size) Text(
+                            "✓", color = Color.White, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Fb.Acento).padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    // Barra de lo visto.
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(Fb.Linea)) {
+                        if (seen > 0) Box(Modifier.fillMaxWidth(seen.toFloat() / eps.size.coerceAtLeast(1)).height(4.dp).background(Fb.Acento))
+                    }
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Text(if (n == 0) "Especiales" else "Temporada $n", color = Fb.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(
+                            "${eps.size} caps · " + if (seen == eps.size) "vista" else "$seen vistos",
+                            color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Nivel 3 (beta 49): una temporada. Seguir con el siguiente de esta temporada, marcarla y sus capítulos del disco. */
+@Composable
+private fun SeasonScreen(s: Show, season: Int, first: FocusRequester, compact: Boolean) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(s.key, season) { mutableStateOf(false) }
+    LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
+    val info = SeasonInfos.map[s.tmdbId]?.firstOrNull { it.number == season }
+    val newest = ViewPrefs.episodesNewest
+    val eps = s.episodes.filter { it.season == season }.let { if (newest) it.reversed() else it }
+    val keys = eps.map { it.key }
+    val seen = eps.all { it.watched }
+    Screen(s.backdrop) {
+        Head(
+            info?.poster?.ifBlank { null } ?: s.poster, s.title + " · " + seasonName(season, info),
+            listOfNotNull(
+                info?.airDate?.take(4)?.ifBlank { null },
+                "${eps.size} capítulos en el disco · " + if (seen) "Vista" else "${eps.count { it.watched }} vistos",
+            ),
+            info?.overview.orEmpty(), compact,
+        ) {
+            val next = eps.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 }
+                ?: eps.sortedBy { it.number }.firstOrNull { !it.watched }
+            if (next != null) {
+                val label = "T${next.season} E${next.number}"
+                val v = bestOf(next.versions)
+                val q = qualityLabel(v)?.let { " · $it" } ?: ""
+                Pill(if (next.started) "Retomar $label$q desde ${clock(next.watch!!.position)}" else "Reproducir $label$q", Modifier.focusRequester(first), strong = true) {
+                    scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
+                }
+            }
+            // Mismo botón para marcar y desmarcar: el foco no se mueve.
+            Pill(
+                when { busy -> "Marcando…"; seen -> "Marcar temporada no vista"; else -> "Marcar temporada vista" },
+                (if (next == null) Modifier.focusRequester(first) else Modifier).keep("temp/marcar", "temp/orden"),
+            ) {
+                if (busy) return@Pill
+                busy = true
+                scope.launch {
+                    try {
+                        val w = Library.dao.watchesStarting("${s.key}:")
+                        if (seen) Player.markMany(watchedInSeason(s.key, season, w), false)
+                        else Player.markMany(unwatchedInSeason(s.key, season, Library.episodesFor(s) { it == season }, w.associateBy { it.key }), true)
+                    } finally { busy = false }
+                }
+            }
+            Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("temp/orden", "temp/marcar", keys.firstOrNull())) {
+                ViewPrefs.toggleEpisodeOrder()
+            }
+        }
+        eps.forEachIndexed { i, e ->
+            key(e.key) { EpisodeRow(e, Modifier.keep(e.key, keys.getOrNull(i + 1), keys.getOrNull(i - 1))) }
+        }
+        Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
 }
 
