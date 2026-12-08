@@ -243,6 +243,8 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
+                // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
+                if (!series) pelisTop(l.movies, compact)
                 item(key = "orden") { SortBar(series, first) }
 
                 item(key = "cuenta") {

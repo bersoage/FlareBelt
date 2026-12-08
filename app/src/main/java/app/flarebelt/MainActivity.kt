@@ -407,7 +407,9 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+                    // En Pelis el título lo pone el destacado (beta 75).
+                    if (section != Section.PELIS || app.flarebelt.ui.heroMovies(lib.lib.movies).isEmpty())
+                        item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
                     sectionItems(section, update, lib, compact = false, first = Modifier)
                 }
             } else {

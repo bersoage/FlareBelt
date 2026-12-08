@@ -116,6 +116,8 @@ sealed interface Level {
     data class ImagesL(val key: String, val tmdbId: Long, val movie: Boolean, val backdrop: Boolean, val title: String) : Level
     /** Beta 61: una persona del reparto y lo suyo que está en el disco. */
     data class PersonL(val id: Long, val name: String, val photo: String) : Level
+    /** Beta 75: «Ver todas» de Recientes (Pelis): las agregadas en el último año. */
+    data object RecentL : Level
 }
 
 object Nav {
@@ -204,7 +206,28 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             is Level.ExploreL -> ExploreScreen(top, lib, first)
             is Level.ImagesL -> ImagesScreen(top, first)
             is Level.PersonL -> PersonScreen(top, lib, first, compact)
+            Level.RecentL -> RecentScreen(lib, first, compact)
             is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies, app.flarebelt.scan.SagaRepo.universes).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
+        }
+    }
+}
+
+/** Recientes del último año (beta 75): la más nueva primero. */
+@Composable
+private fun RecentScreen(lib: Lib, first: FocusRequester, compact: Boolean) {
+    val list = recentYear(lib.movies)
+    val cols = if (compact) 3 else 6
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize().fadeEdges(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { Text("Recientes", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text("${list.size} pelis agregadas en el último año · la más nueva primero", color = Fb.Texto2) }
+        if (list.isEmpty()) item { Gone(first) }
+        val firstKey = list.firstOrNull()?.key
+        posterGrid(list, cols, { "reciente/" + it.key }) { m, mod ->
+            MoviePoster(m, mod, if (m.key == firstKey) Modifier.focusRequester(first) else Modifier)
         }
     }
 }
