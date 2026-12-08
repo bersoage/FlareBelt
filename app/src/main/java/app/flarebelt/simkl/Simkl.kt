@@ -3,6 +3,8 @@ package app.flarebelt.simkl
 import kotlinx.coroutines.flow.first
 import app.flarebelt.ui.Aviso
 import android.content.Context
+import app.flarebelt.widget.Board
+import app.flarebelt.widget.Widgets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -40,6 +42,7 @@ object Simkl {
     val hasId get() = clientId.isNotBlank()
 
     private lateinit var app: Context
+    val ready get() = ::app.isInitialized
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs get() = app.getSharedPreferences("simkl", Context.MODE_PRIVATE)
     private val syncLock = Mutex()
@@ -191,6 +194,7 @@ object Simkl {
                         if (!pj.optString("scope").contains("media:write")) status = "Ojo: Simkl dio permiso solo para leer; lo que marques acá no se va a subir."
                         prefs.edit().remove("snapshot").apply()
                         login = null
+                        runCatching { Widgets.updateAll(app) }
                         sync(force = true)
                         return@launch
                     }
@@ -216,6 +220,7 @@ object Simkl {
         connected = false
         lastSync = 0
         status = "Desconectado de Simkl. Lo visto queda en FlareBelt."
+        runCatching { Widgets.updateAll(app) }
     }
 
     // ------------------------------------------------------------------ Cola y subida
@@ -380,6 +385,9 @@ object Simkl {
                 merge(remote, local, pending, first = false, present = present).forEach { Library.dao.putWatch(it) }
             }
             runCatching { addMissing(movieImdb, showImdb) }
+            // Widgets del teléfono (beta 86): solo si Simkl avisó cambios (o cada 12 h).
+            val changed = prev == null || act.optString("all") != prev.optString("all")
+            runCatching { Board.pull(app, changed) { path, q -> authed("GET", path, q).json() } }
             runCatching { pullPlayback(movieImdb, showImdb) }
             prefs.edit().putString("snapshot", act.toString()).putLong("lastSync", System.currentTimeMillis()).apply()
             lastSync = System.currentTimeMillis()

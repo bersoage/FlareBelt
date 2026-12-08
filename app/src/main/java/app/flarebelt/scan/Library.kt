@@ -78,6 +78,7 @@ data class SourceRun(val name: String, val detail: String, val running: Boolean,
 object Library {
     lateinit var app: Context
         private set
+    val ready get() = ::app.isInitialized
     val dao: LibDao get() = LibDb.get(app).dao()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

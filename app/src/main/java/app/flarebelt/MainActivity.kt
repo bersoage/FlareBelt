@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
         app.flarebelt.ui.ViewPrefs.load(this)
         app.flarebelt.ui.SubsPref.load(this)
         app.flarebelt.ui.HeroPref.load(this)
+        app.flarebelt.widget.WidgetNav.take(intent)
         setContent {
             FlareTheme {
                 Sized(tv) {
@@ -199,7 +200,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         simklLoop?.cancel(); simklLoop = null
+        // Widgets del teléfono (beta 86): al salir quedan con lo último (pelis nuevas, lo marcado).
+        app.flarebelt.widget.Widgets.updateAll(this)
         super.onStop()
+    }
+
+    /** Beta 86: tocaron algo en un widget con la app ya abierta. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        app.flarebelt.widget.WidgetNav.take(intent)
     }
 
     /** Android 13+: el aviso de "indexando" necesita permiso. Se pide una sola vez. */
@@ -500,6 +509,21 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
             }
         },
     ) { pad ->
+        // Beta 86: lo que se tocó en un widget (ficha o conectar con Simkl).
+        val fromWidget = app.flarebelt.widget.WidgetNav.pending
+        LaunchedEffect(fromWidget) {
+            val w = fromWidget ?: return@LaunchedEffect
+            app.flarebelt.widget.WidgetNav.pending = null
+            more = false
+            when {
+                w == app.flarebelt.widget.WidgetNav.LOGIN -> {
+                    Nav.clear(); section = Section.AJUSTES
+                    if (!app.flarebelt.simkl.Simkl.connected) app.flarebelt.simkl.Simkl.startLogin()
+                }
+                w.startsWith("m") -> { Nav.clear(); Nav.open(app.flarebelt.ui.Level.MovieL(w)) }
+                w.startsWith("t") -> { Nav.clear(); Nav.open(app.flarebelt.ui.Level.ShowL(w)) }
+            }
+        }
         BackHandler(enabled = Nav.stack.isNotEmpty() || more || section != Section.INICIO) {
             when {
                 Nav.stack.isNotEmpty() -> Nav.back()

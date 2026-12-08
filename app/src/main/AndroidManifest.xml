@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -73,6 +73,55 @@
                 <data android:scheme="file" />
             </intent-filter>
         </receiver>
+
+        <!-- Widgets del teléfono (beta 86) -->
+        <receiver
+            android:name=".widget.NextWidget"
+            android:label="@string/widget_name_next"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next" />
+        </receiver>
+        <receiver
+            android:name=".widget.SoonWidget"
+            android:label="@string/widget_name_soon"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_soon" />
+        </receiver>
+        <receiver
+            android:name=".widget.MoviesWidget"
+            android:label="@string/widget_name_movies"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_movies" />
+        </receiver>
+        <receiver
+            android:name=".widget.ComingWidget"
+            android:label="@string/widget_name_coming"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_coming" />
+        </receiver>
+        <service
+            android:name=".widget.BoardService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <activity
+            android:name=".widget.WidgetActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Le pasa al instalador de Android el APK de la beta nueva -->
         <provider

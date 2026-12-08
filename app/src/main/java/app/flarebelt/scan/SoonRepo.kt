@@ -1,6 +1,7 @@
 package app.flarebelt.scan
 
 import android.content.Context
+import app.flarebelt.widget.Widgets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import java.net.URL
  */
 object SoonRepo {
     private lateinit var app: Context
+    val ready get() = ::app.isInitialized
     private val prefs get() = app.getSharedPreferences("proximamente", Context.MODE_PRIVATE)
 
     var items by mutableStateOf<List<Upcoming>>(emptyList()); private set
@@ -100,6 +102,7 @@ object SoonRepo {
         items = list
         fetchedAt = System.currentTimeMillis()
         prefs.edit().putString("items", toJson(list).toString()).putLong("fetchedAt", fetchedAt).apply()
+        runCatching { Widgets.updateAll(app) }
     }
 
     /** Calendario público de Simkl (~33 días, con hora). Es grande (~2 MB): una vez cada 3 horas como mucho. */
