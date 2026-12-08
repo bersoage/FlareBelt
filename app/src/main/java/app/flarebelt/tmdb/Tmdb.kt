@@ -76,8 +76,8 @@ object Tmdb {
     fun backdropSmall(path: String) = if (path.isBlank()) "" else "${IMG}w300$path"
 
     /** Beta 76: los géneros de una peli (ids de TMDb). Si TMDb no contesta, tira la excepción. */
-    fun movieGenres(id: Long): List<Int> {
-        val j = get("/movie/$id", emptyMap())
+    fun movieGenres(id: Long, tv: Boolean = false): List<Int> {
+        val j = get(if (tv) "/tv/$id" else "/movie/$id", emptyMap())
         val a = j.optJSONArray("genres") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it).optInt("id") }.filter { it > 0 }
     }

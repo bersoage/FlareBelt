@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flarebelt.play.Player
 import app.flarebelt.scan.Movie
+import app.flarebelt.scan.Show
 import app.flarebelt.scan.badges
 import app.flarebelt.scan.clock
 import app.flarebelt.tmdb.Tmdb
@@ -81,15 +82,14 @@ import kotlinx.coroutines.launch
  * (se frena mientras el foco está adentro) y la fila «Recientes» con 10 pelis y «Ver todas».
  * Los botones están FUERA del fundido: si se cambiaran al rotar, el foco se escaparía al menú.
  */
-
-/** Cuál destacado se ve. Fuera de la pantalla, para que al volver de una ficha siga el mismo (y su botón reciba el foco). */
+/** Cuál destacado se ve en cada sección. Fuera de la pantalla, para que al volver de una ficha siga el mismo. */
 private object HeroState {
-    var index by mutableIntStateOf(0)
+    val index = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     /** Se reprodujo desde el destacado: al volver del reproductor, el foco vuelve a Reproducir. */
     var playedHere = false
     /** Dónde quedó la fila Recientes: al volver de «Ver todas» o de una ficha, la tarjeta sigue ahí y recibe el foco. */
     val recentRow = androidx.compose.foundation.lazy.LazyListState()
-    val genreRow = androidx.compose.foundation.lazy.LazyListState()
+    val genreRows = HashMap<Boolean, androidx.compose.foundation.lazy.LazyListState>()
     /** Beta 81: versión elegida con «+» en cada peli (índice en sus versiones). */
     val pick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     /** Última tecla del control adentro del destacado: mientras se usa, no rota. */
@@ -109,9 +109,35 @@ private fun looksSpanish(t: String): Boolean {
     return es >= en
 }
 
+/** Beta 82: lo que muestra un destacado: una peli, una serie o una saga. */
+class HeroItem(val key: String, val title: String, val backdrop: String, val year: String, val overview: String,
+    val movie: Movie? = null, val show: Show? = null, val saga: app.flarebelt.scan.Saga? = null)
+
+private fun firstGenre(ids: List<Int>?) = ids?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }
+
+fun Movie.hero() = HeroItem(key, title, backdrop, year, overview, movie = this)
+fun Show.hero() = HeroItem(key, title, backdrop, year, overview, show = this)
+
 /** Las pelis del destacado: las últimas que entraron, con fondo de TMDb. */
-fun heroMovies(all: List<Movie>): List<Movie> =
-    all.filter { it.backdrop.isNotBlank() && it.available }.sortedByDescending { it.addedAt }.take(6)
+fun heroMovies(all: List<Movie>): List<HeroItem> =
+    all.filter { it.backdrop.isNotBlank() && it.available }.sortedByDescending { it.addedAt }.take(6).map { it.hero() }
+
+/** El destacado de cada sección (vacío = sin destacado; entonces va el título de la sección). */
+fun heroFor(section: Section, l: app.flarebelt.scan.Lib): List<HeroItem> = when (section) {
+    Section.PELIS -> heroMovies(l.movies)
+    Section.SERIES -> l.shows.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.addedAt }.take(6).map { it.hero() }
+    // Inicio: lo último que entró, pelis y series mezcladas.
+    Section.INICIO -> (l.movies.filter { it.backdrop.isNotBlank() && it.available }.map { it.addedAt to it.hero() } +
+        l.shows.filter { it.backdrop.isNotBlank() }.map { it.addedAt to it.hero() }).sortedByDescending { it.first }.take(6).map { it.second }
+    Section.EMPEZADAS -> (l.movies.filter { it.started && it.backdrop.isNotBlank() }.map { (it.watch?.lastPlayed ?: 0) to it.hero() } +
+        l.shows.filter { it.started && it.backdrop.isNotBlank() }.map { it.lastPlayed to it.hero() }).sortedByDescending { it.first }.take(6).map { it.second }
+    Section.SAGAS -> app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
+        val info = app.flarebelt.scan.SagaRepo.info[s.id]
+        val art = info?.backdrop?.ifBlank { null } ?: s.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop ?: return@mapNotNull null
+        HeroItem(s.key, s.name, art, "${s.movies.size} pelis", "", saga = s)
+    }.take(6)
+    else -> emptyList()
+}
 
 /** Ensancha [extra] a cada lado (hasta el borde de la lista, sobre su margen). */
 fun Modifier.bleed(extra: Dp): Modifier = layout { m, c ->
@@ -121,89 +147,107 @@ fun Modifier.bleed(extra: Dp): Modifier = layout { m, c ->
     layout(c.maxWidth, p.height) { p.place(-e, 0) }
 }
 
+/** El destacado de una sección, como ítem de la lista. */
+fun LazyListScope.heroItem(section: Section, l: app.flarebelt.scan.Lib, compact: Boolean) {
+    val list = heroFor(section, l)
+    if (list.isNotEmpty()) item(key = "destacado") { Hero(section.name, list, compact) }
+}
+
 /** Los ítems de arriba de Pelis: destacado y Recientes. */
-fun LazyListScope.pelisTop(all: List<Movie>, compact: Boolean) {
-    val hero = heroMovies(all)
-    if (hero.isNotEmpty()) item(key = "destacado") { Hero(hero, compact) }
+fun LazyListScope.pelisTop(l: app.flarebelt.scan.Lib, compact: Boolean) {
+    val all = l.movies
+    heroItem(Section.PELIS, l, compact)
     val recent = all.sortedByDescending { it.addedAt }
     if (recent.size >= 2) {
         item(key = "h/recientes") { Header("Recientes") }
         item(key = "r/recientes") { RecentRow(recent.take(10), recent.size, compact) }
     }
-    // Beta 76: Géneros (los que hay en el disco, el que más pelis tiene primero).
-    val genres = genresOf(all)
-    if (genres.isNotEmpty()) {
-        item(key = "h/generos") { Header("Géneros") }
-        item(key = "r/generos") { GenreRow(genres, compact) }
-    }
+    genreItems(genresOf(all), false, compact)
 }
 
-/** Un género con sus pelis del disco (la más nueva primero). */
-class GenreGroup(val id: Int, val name: String, val movies: List<Movie>, var art: String = "")
+/** Beta 82: arriba de Series, destacado y Géneros. */
+fun LazyListScope.seriesTop(l: app.flarebelt.scan.Lib, compact: Boolean) {
+    heroItem(Section.SERIES, l, compact)
+    genreItems(showGenresOf(l.shows), true, compact)
+}
 
-fun genresOf(all: List<Movie>): List<GenreGroup> {
-    val by = app.flarebelt.scan.GenreRepo.byMovie
-    if (by.isEmpty()) return emptyList()
-    val out = HashMap<Int, MutableList<Movie>>()
-    all.forEach { m -> by[m.tmdbId]?.forEach { g -> out.getOrPut(g) { ArrayList() } += m } }
+private fun LazyListScope.genreItems(genres: List<GenreGroup>, series: Boolean, compact: Boolean) {
+    if (genres.isEmpty()) return
+    item(key = "h/generos") { Header("Géneros") }
+    item(key = "r/generos") { GenreRow(genres, series, compact) }
+}
+
+/** Un género con sus pelis o series del disco (la más nueva primero). */
+class GenreGroup(val id: Int, val name: String, val items: List<Any>, var art: String = "")
+
+private fun group(pairs: List<Pair<Any, List<Int>?>>, added: (Any) -> Long, art: (Any) -> String): List<GenreGroup> {
+    val out = HashMap<Int, MutableList<Any>>()
+    pairs.forEach { (x, gs) -> gs?.forEach { g -> out.getOrPut(g) { ArrayList() } += x } }
     return out.entries.filter { it.key in app.flarebelt.scan.GenreRepo.names }
-        .map { (g, l) -> GenreGroup(g, app.flarebelt.scan.GenreRepo.names.getValue(g), l.sortedByDescending { it.addedAt }) }
-        .sortedByDescending { it.movies.size }
+        .map { (g, l) -> GenreGroup(g, app.flarebelt.scan.GenreRepo.names.getValue(g), l.sortedByDescending(added)) }
+        .sortedByDescending { it.items.size }
         .also { gs ->
-            // Una imagen distinta para cada género (si alcanza): la primera de sus pelis que no usó otro.
+            // Una imagen distinta para cada género (si alcanza): la primera de los suyos que no usó otro.
             val used = HashSet<String>()
             gs.forEach { g ->
-                val pick = g.movies.firstOrNull { it.backdrop.isNotBlank() && it.backdrop !in used } ?: g.movies.firstOrNull { it.backdrop.isNotBlank() }
-                g.art = pick?.backdrop.orEmpty(); used += g.art
+                val pick = g.items.map(art).firstOrNull { it.isNotBlank() && it !in used } ?: g.items.map(art).firstOrNull { it.isNotBlank() }
+                g.art = pick.orEmpty(); used += g.art
             }
         }
 }
 
+fun genresOf(all: List<Movie>): List<GenreGroup> =
+    group(all.map { it to app.flarebelt.scan.GenreRepo.byMovie[it.tmdbId] }, { (it as Movie).addedAt }, { (it as Movie).backdrop })
+
+fun showGenresOf(all: List<Show>): List<GenreGroup> =
+    group(all.map { it to app.flarebelt.scan.GenreRepo.byShow[it.tmdbId] }, { (it as Show).addedAt }, { (it as Show).backdrop })
+
 private fun genreIcon(id: Int): androidx.compose.ui.graphics.vector.ImageVector = when (id) {
-    28 -> Icons.Outlined.LocalFireDepartment
+    28, 10759 -> Icons.Outlined.LocalFireDepartment
     12 -> Icons.Outlined.Explore
     16 -> Icons.Outlined.Animation
     35 -> Icons.Outlined.SentimentVerySatisfied
     80 -> Icons.Outlined.Gavel
-    99 -> Icons.Outlined.Videocam
+    99, 10764 -> Icons.Outlined.Videocam
     18 -> Icons.Outlined.TheaterComedy
-    10751 -> Icons.Outlined.FamilyRestroom
+    10751, 10762 -> Icons.Outlined.FamilyRestroom
     14 -> Icons.Outlined.AutoAwesome
     36 -> Icons.Outlined.AccountBalance
     27 -> Icons.Outlined.Dangerous
     10402 -> Icons.Outlined.MusicNote
     9648 -> Icons.Outlined.Psychology
-    10749 -> Icons.Outlined.FavoriteBorder
-    878 -> Icons.Outlined.RocketLaunch
-    10770 -> Icons.Outlined.Tv
+    10749, 10766 -> Icons.Outlined.FavoriteBorder
+    878, 10765 -> Icons.Outlined.RocketLaunch
+    10770, 10763 -> Icons.Outlined.Tv
     53 -> Icons.Outlined.Visibility
-    10752 -> Icons.Outlined.MilitaryTech
+    10752, 10768 -> Icons.Outlined.MilitaryTech
     37 -> Icons.Outlined.Landscape
+    10767 -> Icons.Outlined.Mic
     else -> Icons.Outlined.Movie
 }
 
-/** Fila de géneros: tarjetas con el fondo de una peli suyo, borroso y oscuro, el ícono con brillo y el nombre. */
+/** Fila de géneros: tarjetas con un fondo suyo, borroso y oscuro, el ícono con brillo y el nombre. */
 @Composable
-private fun GenreRow(list: List<GenreGroup>, compact: Boolean) {
+private fun GenreRow(list: List<GenreGroup>, series: Boolean, compact: Boolean) {
     val side = if (compact) 16.dp else 36.dp
     LazyRow(
-        state = HeroState.genreRow,
+        state = HeroState.genreRows.getOrPut(series) { androidx.compose.foundation.lazy.LazyListState() },
         modifier = Modifier.bleed(side).fadeSides(),
         contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(list, key = { "gen/" + it.id }) { g -> GenreCard(g, if (compact) 120.dp else 136.dp) }
+        items(list, key = { "gen/" + it.id }) { g -> GenreCard(g, series, if (compact) 120.dp else 136.dp) }
     }
 }
 
 @Composable
-private fun GenreCard(g: GenreGroup, w: Dp) {
+private fun GenreCard(g: GenreGroup, series: Boolean, w: Dp) {
     val shape = RoundedCornerShape(12.dp)
     val art = g.art
     Box(
         Nav.mark("gen/" + g.id).width(w).height(w * 0.58f).focusRing(RoundedCornerShape(16.dp), grow = true)
             .clip(shape).background(Fb.Superficie)
-            .clickable { Nav.open(Level.GenreL(g.id), "gen/" + g.id) },
+            .clickable { Nav.open(Level.GenreL(g.id, series), "gen/" + g.id) },
     ) {
         if (art.isNotBlank()) AsyncImage(
             model = Tmdb.backdropSmall(art), contentDescription = null, contentScale = ContentScale.Crop,
@@ -223,24 +267,25 @@ private fun GenreCard(g: GenreGroup, w: Dp) {
                 },
             )
             Text(g.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
-                style = TextStyle(shadow = darkText), modifier = Modifier.padding(top = 6.dp))
+                overflow = TextOverflow.Ellipsis, style = TextStyle(shadow = darkText), modifier = Modifier.padding(top = 6.dp, start = 6.dp, end = 6.dp))
         }
     }
 }
 
 @Composable
-private fun Hero(list: List<Movie>, compact: Boolean) {
-    val idx = HeroState.index.coerceIn(0, list.lastIndex)
-    // Beta 81: rota cada 8 s aunque el foco esté en Reproducir (Ber: «el banner no rota»). Se frena mientras se
+private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
+    val idx = (HeroState.index[section] ?: 0).coerceIn(0, list.lastIndex)
+    // Beta 81: rota cada 8 s aunque el foco esté en el botón (Ber: «el banner no rota»). Se frena mientras se
     // aprietan teclas adentro, y sobre «+» (que aparece solo en las pelis con más de una versión).
-    LaunchedEffect(list.size) {
+    LaunchedEffect(section, list.size) {
         if (list.size < 2) return@LaunchedEffect
         while (true) {
             delay(8000)
-            if (System.currentTimeMillis() - HeroState.lastKey >= 8000 && !HeroState.onPlus) HeroState.index = (HeroState.index + 1) % list.size
+            if (System.currentTimeMillis() - HeroState.lastKey >= 8000 && !HeroState.onPlus)
+                HeroState.index[section] = ((HeroState.index[section] ?: 0) + 1) % list.size
         }
     }
-    val m = list[idx]
+    val it = list[idx]
     val play = remember { FocusRequester() }
     LaunchedEffect(Player.returned) {
         if (Player.returned == 0 || !HeroState.playedHere) return@LaunchedEffect
@@ -254,23 +299,23 @@ private fun Hero(list: List<Movie>, compact: Boolean) {
             .onPreviewKeyEvent { HeroState.lastKey = System.currentTimeMillis(); false },
     ) {
         // Arte y textos con fundido; los botones, aparte y siempre los mismos.
-        Crossfade(targetState = m, animationSpec = tween(900), label = "destacado") { mv ->
+        Crossfade(targetState = it, animationSpec = tween(900), label = "destacado") { x ->
             Box(Modifier.fillMaxSize()) {
-                HeroArt(mv)
-                HeroText(mv, compact)
+                HeroArt(x.backdrop)
+                HeroText(x, compact)
             }
         }
-        HeroButtons(m, play, compact, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 34.dp))
+        HeroButtons(it, play, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 34.dp))
         Dots(list.size, idx, Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 12.dp))
     }
 }
 
 /** El fondo de la peli a la derecha, desvanecido hacia la izquierda y hacia abajo (nunca un borde seco). */
 @Composable
-private fun HeroArt(m: Movie) {
+private fun HeroArt(backdrop: String) {
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
-            model = Tmdb.backdrop(m.backdrop), contentDescription = null, contentScale = ContentScale.Crop,
+            model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxHeight()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = 0.95f }
                 .drawWithContent {
@@ -292,21 +337,28 @@ private val glowText = Shadow(Color(0x882E8BFF), Offset.Zero, 30f)
 private val darkText = Shadow(Color(0xCC000000), Offset(0f, 3f), 18f)
 
 @Composable
-private fun HeroText(m: Movie, compact: Boolean) {
-    val v = heroVersion(m)
+private fun HeroText(x: HeroItem, compact: Boolean) {
     Column(
         Modifier.padding(start = 36.dp, top = if (compact) 18.dp else 34.dp).widthIn(max = if (compact) 420.dp else 470.dp),
     ) {
         Text(
-            m.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White,
+            x.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White,
             style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 30.sp else 40.sp,
                 lineHeight = if (compact) 32.sp else 42.sp, shadow = glowText),
         )
         // Beta 81 (estilo que pasó Ber): año · género · duración.
-        InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, v.tech?.durationMs ?: 0)
-        InfoBadges(v, Modifier.padding(top = 10.dp))
-        if (m.overview.isNotBlank() && !compact && looksSpanish(m.overview)) Text(
-            m.overview, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFFD4DCEE),
+        val m = x.movie
+        val v = m?.let { heroVersion(it) }
+        when {
+            m != null -> InfoLine(m.year, firstGenre(app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]), v?.tech?.durationMs ?: 0)
+            x.show != null -> InfoLine(x.year, firstGenre(app.flarebelt.scan.GenreRepo.byShow[x.show.tmdbId]), 0)
+            else -> InfoLine(x.year, null, 0)
+        }
+        x.show?.let { s -> Text("${s.seasons.size} temporadas · ${s.episodes.size} capítulos".replace("1 temporadas", "1 temporada"),
+            color = Color(0xFFC6D2EA), style = TextStyle(fontSize = 13.sp, shadow = darkText), modifier = Modifier.padding(top = 6.dp)) }
+        if (v != null) InfoBadges(v, Modifier.padding(top = 10.dp))
+        if (x.overview.isNotBlank() && !compact && looksSpanish(x.overview)) Text(
+            x.overview, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFFD4DCEE),
             style = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, shadow = darkText), modifier = Modifier.padding(top = 12.dp),
         )
     }
@@ -370,27 +422,37 @@ private fun InfoPill(text: String, a: Color, b: Color, g: Long) {
 }
 
 @Composable
-private fun HeroButtons(m: Movie, play: FocusRequester, compact: Boolean, modifier: Modifier) {
+private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
     val scope = rememberCoroutineScope()
-    val best = heroVersion(m)
-    val w = m.watch
-    val started = w?.started == true
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeroButton(
-            if (started) "Retomar ${clock(w!!.position)}" else "Reproducir", Icons.Filled.PlayArrow, strong = true,
-            me = Modifier.focusRequester(play),
-        ) {
-            HeroState.playedHere = true
-            val q = (best.tech?.badges()?.take(2)?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
-            scope.launch { Player.play(best, m.key, listOfNotNull(m.title, q).joinToString(" · ")) }
+        val m = x.movie
+        // Siempre el mismo primer botón (solo cambia el texto): si cambiara de tipo al rotar, el foco se iría al menú.
+        val label = when {
+            m != null -> m.watch?.takeIf { it.started }?.let { "Retomar ${clock(it.position)}" } ?: "Reproducir"
+            x.show != null -> if (x.show.started) "Seguir viendo" else "Ver capítulos"
+            else -> "Ver saga"
         }
-        HeroButton("Más info", Icons.Outlined.Info, strong = false, me = Nav.mark("destacado/" + m.key)) {
-            Nav.open(Level.MovieL(m.key), "destacado/" + m.key)
+        HeroButton(label, Icons.Filled.PlayArrow, strong = true, me = Modifier.focusRequester(play).then(Nav.mark("destacado/" + x.key))) {
+            when {
+                m != null -> {
+                    val best = heroVersion(m)
+                    HeroState.playedHere = true
+                    val q = (best.tech?.badges()?.take(2)?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
+                    scope.launch { Player.play(best, m.key, listOfNotNull(m.title, q).joinToString(" · ")) }
+                }
+                x.show != null -> Nav.open(Level.ShowL(x.show.key), "destacado/" + x.key)
+                x.saga != null -> Nav.open(Level.SagaL(x.saga.id), "destacado/" + x.key)
+            }
         }
-        // Beta 81: «+» pasa a la versión siguiente (4K DV → 1080p…); el número dice cuántas hay.
-        if (m.versions.size > 1) PlusButton(m.versions.size) {
-            val cur = m.versions.indexOf(best).coerceAtLeast(0)
-            HeroState.pick[m.key] = (cur + 1) % m.versions.size
+        if (m != null) {
+            HeroButton("Más info", Icons.Outlined.Info, strong = false, me = Nav.mark("destacado/i/" + m.key)) {
+                Nav.open(Level.MovieL(m.key), "destacado/i/" + m.key)
+            }
+            // Beta 81: «+» pasa a la versión siguiente (4K DV → 1080p…); el número dice cuántas hay.
+            if (m.versions.size > 1) PlusButton(m.versions.size) {
+                val cur = m.versions.indexOf(heroVersion(m)).coerceAtLeast(0)
+                HeroState.pick[m.key] = (cur + 1) % m.versions.size
+            }
         }
     }
 }

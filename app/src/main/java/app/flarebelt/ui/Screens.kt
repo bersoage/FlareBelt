@@ -166,6 +166,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             } else {
+                heroItem(Section.SAGAS, lib.lib, compact)
                 item(key = "cuenta") { Text("${list.size} sagas · ${list.sumOf { it.movies.size }} pelis", color = Fb.Texto2) }
                 posterGrid(list, if (compact) 3 else 6, { it.key }) { s, m -> SagaPoster(s, m) }
             }
@@ -196,7 +197,13 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         }
         Section.INICIO -> {
             val l = lib.lib
-            item {
+            // Beta 82: con biblioteca, Inicio arranca con el destacado (lo último que entró); la bienvenida, si no hay nada.
+            val hero = heroFor(Section.INICIO, l)
+            if (hero.isNotEmpty()) {
+                heroItem(Section.INICIO, l, compact)
+                val st = listOfNotNull(Library.status, Library.tmdb, Library.analyzing)
+                if (st.isNotEmpty()) item(key = "estado") { Text(st.joinToString(" · "), color = Fb.AcentoSuave) }
+            } else item {
                 Card(first.fillMaxWidth()) {
                     Column {
                         Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
@@ -252,7 +259,8 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val ext = app.flarebelt.scan.ExtSubsRepo.items
                 val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf))
+                        && (ViewPrefs.showGenre == 0 || app.flarebelt.scan.GenreRepo.byShow[it.tmdbId]?.contains(ViewPrefs.showGenre) == true) },
                     ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
@@ -261,8 +269,9 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
-                if (!series) pelisTop(l.movies, compact)
-                val genreIds = if (series) emptyList() else genresOf(l.movies).map { it.id }
+                // Beta 82: también Series tiene destacado y Géneros.
+                if (!series) pelisTop(l, compact) else seriesTop(l, compact)
+                val genreIds = (if (series) showGenresOf(l.shows) else genresOf(l.movies)).map { it.id }
                 item(key = "orden") { SortBar(series, first, genreIds) }
 
                 item(key = "cuenta") {
@@ -296,6 +305,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             } else {
+                heroItem(Section.EMPEZADAS, lib.lib, compact)
                 item { Text("${list.size} empezadas · la última que viste primero", color = Fb.Texto2) }
                 val cols = if (compact) 3 else 6
                 posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }) { x, m ->

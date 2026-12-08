@@ -139,7 +139,7 @@ fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier) {
 }
 
 @Composable
-fun ShowPoster(s: Show, modifier: Modifier) {
+fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
     // Con fechas de TMDb: el capítulo más nuevo del disco (beta 21); si no, cuántos hay.
     val sub = when {
@@ -148,7 +148,7 @@ fun ShowPoster(s: Show, modifier: Modifier) {
         else -> "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
     }
     val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
-    Poster(s.title, sub, s.poster, null, !ok, modifier, Nav.mark(s.key), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
+    Poster(s.title, sub, s.poster, null, !ok, modifier, focus.then(Nav.mark(s.key)), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
 }
 
 /** Carátula de una saga (beta 35): la de TMDb, o la de su primera peli; abajo "3 de 4 en el disco". */

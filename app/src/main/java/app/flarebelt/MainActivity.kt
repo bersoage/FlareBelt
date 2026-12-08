@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 Sized(tv) {
                     val lib = rememberLib()
                     // Sagas (beta 35): carátula y cuántas pelis tiene cada una, para las que hay en el disco.
-                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }); app.flarebelt.scan.SagaRepo.fillUniverses(); app.flarebelt.scan.GenreRepo.fill(lib.lib.movies.map { it.tmdbId }) }
+                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }); app.flarebelt.scan.SagaRepo.fillUniverses(); app.flarebelt.scan.GenreRepo.fill(lib.lib.movies.map { it.tmdbId }, lib.lib.shows.map { it.tmdbId }) }
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
@@ -409,7 +409,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     // En Pelis el título lo pone el destacado (beta 75).
-                    if (section != Section.PELIS || app.flarebelt.ui.heroMovies(lib.lib.movies).isEmpty())
+                    if (app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
                         item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
                     sectionItems(section, update, lib, compact = false, first = Modifier)
                 }
