@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +43,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -86,6 +88,7 @@ private object HeroState {
     var playedHere = false
     /** Dónde quedó la fila Recientes: al volver de «Ver todas» o de una ficha, la tarjeta sigue ahí y recibe el foco. */
     val recentRow = androidx.compose.foundation.lazy.LazyListState()
+    val genreRow = androidx.compose.foundation.lazy.LazyListState()
 }
 
 /** Las pelis del destacado: las últimas que entraron, con fondo de TMDb. */
@@ -108,6 +111,102 @@ fun LazyListScope.pelisTop(all: List<Movie>, compact: Boolean) {
     if (recent.size >= 2) {
         item(key = "h/recientes") { Header("Recientes") }
         item(key = "r/recientes") { RecentRow(recent.take(10), recent.size, compact) }
+    }
+    // Beta 76: Géneros (los que hay en el disco, el que más pelis tiene primero).
+    val genres = genresOf(all)
+    if (genres.isNotEmpty()) {
+        item(key = "h/generos") { Header("Géneros") }
+        item(key = "r/generos") { GenreRow(genres, compact) }
+    }
+}
+
+/** Un género con sus pelis del disco (la más nueva primero). */
+class GenreGroup(val id: Int, val name: String, val movies: List<Movie>)
+
+fun genresOf(all: List<Movie>): List<GenreGroup> {
+    val by = app.flarebelt.scan.GenreRepo.byMovie
+    if (by.isEmpty()) return emptyList()
+    val out = HashMap<Int, MutableList<Movie>>()
+    all.forEach { m -> by[m.tmdbId]?.forEach { g -> out.getOrPut(g) { ArrayList() } += m } }
+    return out.entries.filter { it.key in app.flarebelt.scan.GenreRepo.names }
+        .map { (g, l) -> GenreGroup(g, app.flarebelt.scan.GenreRepo.names.getValue(g), l.sortedByDescending { it.addedAt }) }
+        .sortedByDescending { it.movies.size }
+}
+
+private fun genreIcon(id: Int): androidx.compose.ui.graphics.vector.ImageVector = when (id) {
+    28 -> Icons.Outlined.LocalFireDepartment
+    12 -> Icons.Outlined.Explore
+    16 -> Icons.Outlined.Animation
+    35 -> Icons.Outlined.SentimentVerySatisfied
+    80 -> Icons.Outlined.Gavel
+    99 -> Icons.Outlined.Videocam
+    18 -> Icons.Outlined.TheaterComedy
+    10751 -> Icons.Outlined.FamilyRestroom
+    14 -> Icons.Outlined.AutoAwesome
+    36 -> Icons.Outlined.AccountBalance
+    27 -> Icons.Outlined.Dangerous
+    10402 -> Icons.Outlined.MusicNote
+    9648 -> Icons.Outlined.Psychology
+    10749 -> Icons.Outlined.FavoriteBorder
+    878 -> Icons.Outlined.RocketLaunch
+    10770 -> Icons.Outlined.Tv
+    53 -> Icons.Outlined.Visibility
+    10752 -> Icons.Outlined.MilitaryTech
+    37 -> Icons.Outlined.Landscape
+    else -> Icons.Outlined.Movie
+}
+
+/** Fila de géneros: tarjetas con el fondo de una peli suyo, borroso y oscuro, el ícono con brillo y el nombre. */
+@Composable
+private fun GenreRow(list: List<GenreGroup>, compact: Boolean) {
+    val side = if (compact) 16.dp else 36.dp
+    LazyRow(
+        state = HeroState.genreRow,
+        modifier = Modifier.bleed(side).drawWithContent {
+            drawContent()
+            val f = 30.dp.toPx()
+            drawRect(Brush.horizontalGradient(0f to Fb.Fondo, 1f to Color.Transparent, startX = 0f, endX = f), size = size.copy(width = f))
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Transparent, 1f to Fb.Fondo, startX = size.width - f, endX = size.width),
+                topLeft = Offset(size.width - f, 0f), size = size.copy(width = f),
+            )
+        },
+        contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(list, key = { "gen/" + it.id }) { g -> GenreCard(g, if (compact) 120.dp else 136.dp) }
+    }
+}
+
+@Composable
+private fun GenreCard(g: GenreGroup, w: Dp) {
+    val shape = RoundedCornerShape(12.dp)
+    val art = g.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop.orEmpty()
+    Box(
+        Nav.mark("gen/" + g.id).width(w).height(w * 0.58f).focusRing(RoundedCornerShape(16.dp), grow = true)
+            .clip(shape).background(Fb.Superficie)
+            .clickable { Nav.open(Level.GenreL(g.id), "gen/" + g.id) },
+    ) {
+        if (art.isNotBlank()) AsyncImage(
+            model = Tmdb.backdropSmall(art), contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(3.dp).graphicsLayer { alpha = 0.6f },
+        )
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.linearGradient(0f to Color(0x332E8BFF), 0.5f to Color.Transparent))
+                .background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color(0xCC000000)))
+                .border(1.dp, glassEdge, shape),
+        )
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                genreIcon(g.id), null, tint = Color.White,
+                modifier = Modifier.size(24.dp).drawBehind {
+                    drawCircle(Brush.radialGradient(0f to Color(0x882E8BFF), 1f to Color.Transparent), radius = size.minDimension)
+                },
+            )
+            Text(g.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
+                style = TextStyle(shadow = darkText), modifier = Modifier.padding(top = 6.dp))
+        }
     }
 }
 

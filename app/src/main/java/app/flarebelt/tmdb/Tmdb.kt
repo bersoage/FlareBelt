@@ -72,6 +72,15 @@ object Tmdb {
 
     fun poster(path: String, width: Int = 342) = if (path.isBlank()) "" else "${IMG}w$width$path"
     fun backdrop(path: String) = if (path.isBlank()) "" else "${IMG}w1280$path"
+    /** Beta 76: fondo chico, para las tarjetas de géneros. */
+    fun backdropSmall(path: String) = if (path.isBlank()) "" else "${IMG}w300$path"
+
+    /** Beta 76: los géneros de una peli (ids de TMDb). Si TMDb no contesta, tira la excepción. */
+    fun movieGenres(id: Long): List<Int> {
+        val j = get("/movie/$id", emptyMap())
+        val a = j.optJSONArray("genres") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it).optInt("id") }.filter { it > 0 }
+    }
 
     fun searchMovie(query: String, year: Int?, lang: String = "es-AR"): List<Hit> {
         val q = mutableMapOf("query" to query, "language" to lang, "include_adult" to "false")

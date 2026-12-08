@@ -118,6 +118,8 @@ sealed interface Level {
     data class PersonL(val id: Long, val name: String, val photo: String) : Level
     /** Beta 75: «Ver todas» de Recientes (Pelis): las agregadas en el último año. */
     data object RecentL : Level
+    /** Beta 76: un género (Pelis), sus pelis del disco. */
+    data class GenreL(val id: Int) : Level
 }
 
 object Nav {
@@ -207,6 +209,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
             is Level.ImagesL -> ImagesScreen(top, first)
             is Level.PersonL -> PersonScreen(top, lib, first, compact)
             Level.RecentL -> RecentScreen(lib, first, compact)
+            is Level.GenreL -> genresOf(lib.movies).firstOrNull { it.id == top.id }?.let { GenreScreen(it, first, compact) } ?: Gone(first)
             is Level.SagaL -> app.flarebelt.scan.sagas(lib.movies, app.flarebelt.scan.SagaRepo.universes).firstOrNull { it.id == top.id }?.let { SagaScreen(it, first, compact) } ?: Gone(first)
         }
     }
@@ -227,6 +230,24 @@ private fun RecentScreen(lib: Lib, first: FocusRequester, compact: Boolean) {
         if (list.isEmpty()) item { Gone(first) }
         val firstKey = list.firstOrNull()?.key
         posterGrid(list, cols, { "reciente/" + it.key }) { m, mod ->
+            MoviePoster(m, mod, if (m.key == firstKey) Modifier.focusRequester(first) else Modifier)
+        }
+    }
+}
+
+/** Un género (beta 76): sus pelis del disco, la más nueva primero. */
+@Composable
+private fun GenreScreen(g: GenreGroup, first: FocusRequester, compact: Boolean) {
+    val cols = if (compact) 3 else 6
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize().fadeEdges(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { Text(g.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text("${g.movies.size} pelis · la más nueva primero", color = Fb.Texto2) }
+        val firstKey = g.movies.first().key
+        posterGrid(g.movies, cols, { "genero/" + it.key }) { m, mod ->
             MoviePoster(m, mod, if (m.key == firstKey) Modifier.focusRequester(first) else Modifier)
         }
     }

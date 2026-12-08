@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
         app.flarebelt.simkl.Simkl.init(this)
         app.flarebelt.scan.SoonRepo.init(this)
         app.flarebelt.scan.SagaRepo.init(this)
+        app.flarebelt.scan.GenreRepo.init(this)
         app.flarebelt.scan.SuggestRepo.init(this)
         app.flarebelt.scan.Remover.systemAsk = { sender, done ->
             deleteDone = done
@@ -152,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 Sized(tv) {
                     val lib = rememberLib()
                     // Sagas (beta 35): carátula y cuántas pelis tiene cada una, para las que hay en el disco.
-                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }); app.flarebelt.scan.SagaRepo.fillUniverses() }
+                    LaunchedEffect(lib.lib) { app.flarebelt.scan.SagaRepo.fill(app.flarebelt.scan.sagas(lib.lib.movies).map { it.id }); app.flarebelt.scan.SagaRepo.fillUniverses(); app.flarebelt.scan.GenreRepo.fill(lib.lib.movies.map { it.tmdbId }) }
                     if (tv) TvRoot(update, lib) else PhoneRoot(update, lib)
                     UpdateDialog(update)
                     if (!update.showDialog) app.flarebelt.ui.PausedDialog()
