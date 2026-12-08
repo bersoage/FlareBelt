@@ -28,8 +28,8 @@ import app.flarebelt.R
 
 /** Colores de docs/UI.md. */
 object Fb {
-    val Fondo = Color(0xFF070B14)
-    val Superficie = Color(0xFF0F1626)
+    val Fondo = Color(0xFF020306)
+    val Superficie = Color(0xFF0A0E17)
     val Menu = Color(0xFF0B111E)
     val Linea = Color(0xFF1C2740)
     val Linea2 = Color(0xFF2A3756)

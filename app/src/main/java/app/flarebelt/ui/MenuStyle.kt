@@ -51,7 +51,7 @@ fun menuPanel(d: DrawScope) = with(d) {
         quadraticTo(w - 22.dp.toPx(), h / 2, w - 8.dp.toPx(), h)
         lineTo(0f, h); close()
     }
-    drawPath(fill, Brush.horizontalGradient(0f to Color(0xFF03060D), 0.8f to Color(0xFF060C1A), 1f to Color(0xFF0A1A38)))
+    drawPath(fill, Brush.horizontalGradient(0f to Color(0xFF010203), 0.85f to Color(0xFF02040A), 1f to Color(0xFF061024)))
     val line = Brush.verticalGradient(
         0f to Color(0x332E8BFF), 0.25f to Color(0xFF5FB0FF), 0.6f to Color(0xFF2E8BFF), 1f to Color(0x402E8BFF),
     )

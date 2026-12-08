@@ -28,11 +28,11 @@ fun Modifier.spaceBackground(): Modifier = drawBehind {
     val w = size.width; val h = size.height
     fun nebula(cx: Float, cy: Float, r: Float, c: Color) =
         drawCircle(Brush.radialGradient(0f to c, 1f to Color.Transparent, center = Offset(cx, cy), radius = r), r, Offset(cx, cy))
-    nebula(w * 0.78f, h * 0.05f, w * 0.55f, Color(0x401B3D8A))
-    nebula(w * 0.30f, h * 0.45f, w * 0.45f, Color(0x263A1F7A))
-    nebula(w * 0.70f, h * 0.90f, w * 0.55f, Color(0x220D4A7A))
+    nebula(w * 0.78f, h * 0.05f, w * 0.55f, Color(0x161B3D8A))
+    nebula(w * 0.30f, h * 0.45f, w * 0.45f, Color(0x0E3A1F7A))
+    nebula(w * 0.70f, h * 0.90f, w * 0.55f, Color(0x0C0D4A7A))
     stars.forEach { s ->
-        drawCircle(Color(0xFFC8DCFF).copy(alpha = s.a), s.r.dp.toPx(), Offset(s.x * w, s.y * h))
+        drawCircle(Color(0xFFDDE6F5).copy(alpha = s.a * 0.8f), s.r.dp.toPx(), Offset(s.x * w, s.y * h))
     }
 }
 
@@ -45,7 +45,7 @@ fun Modifier.fadeEdges(top: Dp = 18.dp, bottom: Dp = 56.dp): Modifier = drawWith
     val t = top.toPx(); val b = bottom.toPx()
     if (t > 0) drawRect(Brush.verticalGradient(0f to Fb.Fondo, 1f to Color.Transparent, startY = 0f, endY = t), size = size.copy(height = t))
     drawRect(
-        Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xF2000000), startY = size.height - b, endY = size.height),
+        Brush.verticalGradient(0f to Color.Transparent, 1f to Fb.Fondo, startY = size.height - b, endY = size.height),
         topLeft = Offset(0f, size.height - b), size = size.copy(height = b),
     )
 }

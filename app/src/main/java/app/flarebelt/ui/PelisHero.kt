@@ -162,15 +162,7 @@ private fun GenreRow(list: List<GenreGroup>, compact: Boolean) {
     val side = if (compact) 16.dp else 36.dp
     LazyRow(
         state = HeroState.genreRow,
-        modifier = Modifier.bleed(side).drawWithContent {
-            drawContent()
-            val f = 30.dp.toPx()
-            drawRect(Brush.horizontalGradient(0f to Fb.Fondo, 1f to Color.Transparent, startX = 0f, endX = f), size = size.copy(width = f))
-            drawRect(
-                Brush.horizontalGradient(0f to Color.Transparent, 1f to Fb.Fondo, startX = size.width - f, endX = size.width),
-                topLeft = Offset(size.width - f, 0f), size = size.copy(width = f),
-            )
-        },
+        modifier = Modifier.bleed(side).fadeSides(),
         contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -253,19 +245,15 @@ private fun HeroArt(m: Movie) {
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = 0.95f }
                 .drawWithContent {
                     drawContent()
+                    // Oscurece la izquierda (para leer el texto) DENTRO de la imagen: así se desvanece con ella.
+                    drawRect(Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x55000000), 0.75f to Color.Transparent))
                     val c = Offset(size.width * 0.75f, size.height * 0.3f)
                     drawRect(
                         Brush.radialGradient(0f to Color.Black, 0.42f to Color.Black, 1f to Color.Transparent, center = c, radius = size.width * 0.78f),
                         blendMode = BlendMode.DstIn,
                     )
-                    drawRect(Brush.verticalGradient(0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black, 0.92f to Color.Transparent), blendMode = BlendMode.DstIn)
                 },
-        )
-        // Velo a la izquierda para que el texto se lea.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Fb.Fondo.copy(alpha = 0.8f), 0.3f to Fb.Fondo.copy(alpha = 0.5f), 0.58f to Color.Transparent),
-            ),
         )
     }
 }
@@ -397,16 +385,7 @@ private fun RecentRow(list: List<Movie>, total: Int, compact: Boolean) {
         val cell = (maxWidth - 18.dp * (cols - 1)) / cols
         LazyRow(
             state = HeroState.recentRow,
-            modifier = Modifier.bleed(if (compact) 16.dp else 36.dp).drawWithContent {
-                drawContent()
-                // Fundido a los costados, sobre el margen: lo que entra o sale se desvanece.
-                val f = 30.dp.toPx()
-                drawRect(Brush.horizontalGradient(0f to Fb.Fondo, 1f to Color.Transparent, startX = 0f, endX = f), size = size.copy(width = f))
-                drawRect(
-                    Brush.horizontalGradient(0f to Color.Transparent, 1f to Fb.Fondo, startX = size.width - f, endX = size.width),
-                    topLeft = Offset(size.width - f, 0f), size = size.copy(width = f),
-                )
-            },
+            modifier = Modifier.bleed(if (compact) 16.dp else 36.dp).fadeSides(),
             contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 36.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -441,3 +420,14 @@ fun recentYear(all: List<Movie>): List<Movie> {
     val since = System.currentTimeMillis() - 365L * 24 * 3600 * 1000
     return all.filter { it.addedAt >= since }.sortedByDescending { it.addedAt }
 }
+
+/**
+ * Fundido a los costados de una fila que se desplaza: la fila misma se vuelve transparente en los bordes
+ * (máscara), en vez de pintarle encima un rectángulo del color del fondo, que dejaba un corte de caja.
+ */
+fun Modifier.fadeSides(width: Dp = 34.dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = (width.toPx() / size.width).coerceIn(0f, 0.3f)
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
