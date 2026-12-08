@@ -93,20 +93,6 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
     AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
 }
 
-/** El orden de trabajo (CLAUDE.md), para que se vea qué viene. */
-private val roadmap = listOf(
-    "Esqueleto, firma, número de beta y actualizador desde GitHub",
-    "Fuentes (TV, USB y carpeta de la PC por SMB) y escaneo con huella",
-    "Identificación con TMDb y corrección a mano",
-    "Pantallas de TV: Inicio, Pelis, Series, fichas, orden y filtros",
-    "Reproducción con JustAnotherPlayer y umbral de visto",
-    "Simkl: login con código, sincronización y scrobble",
-    "Análisis técnico (HDR, Dolby Vision, audio, subtítulos) e insignias",
-    "Series: marcar en bloque y «Próximamente»",
-    "Backup y restauración (local y en red) · hecho en la beta 61",
-    "Interfaz para teléfono · hecha en la beta 61",
-)
-
 @Composable
 fun Logo(size: Int = 34) {
     Text(
@@ -224,7 +210,6 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
             posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
             posterRow("sagas", "Sagas", sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.take(cols), cols)
-            item { Roadmap() }
         }
         Section.PELIS, Section.SERIES -> {
             val series = section == Section.SERIES
@@ -395,26 +380,6 @@ internal fun Header(text: String) {
 private fun SourceChips(sources: List<SourceRow>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         sources.forEach { StatusChip(it.name, it.connected) }
-    }
-}
-
-@Composable
-private fun Roadmap() {
-    Card(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Lo que viene", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            roadmap.forEachIndexed { i, s ->
-                val done = i < 5
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(26.dp).background(if (done) Fb.Acento else Fb.AcentoSuaveFondo, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("${i + 1}", color = if (done) Color.White else Fb.AcentoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                    Spacer(Modifier.width(12.dp))
-                    Text(s + if (done) "  ✓" else "", color = if (done) Fb.Texto else Fb.Texto2)
-                }
-            }
-        }
     }
 }
 
