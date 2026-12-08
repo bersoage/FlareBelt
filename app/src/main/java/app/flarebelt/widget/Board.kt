@@ -187,15 +187,16 @@ object Board {
             Kind.MOVIES -> {
                 val dao = Library.dao
                 val excluded = dao.excluded().first().mapTo(HashSet()) { it.fingerprint }
+                // Beta 90: la misma fecha que Recientes (la más vieja entre la peli y sus archivos = la de descarga).
                 val added = HashMap<Long, Long>()
                 val files = dao.filesNow().filter { it.fingerprint !in excluded }.associateBy { it.fingerprint }
                 for (m in dao.matchesNow()) {
                     if (m.kind != "movie" || m.tmdbId <= 0) continue
                     val f = files[m.fingerprint] ?: continue
-                    added.merge(m.tmdbId, f.addedAt) { x, y -> maxOf(x, y) }
+                    added.merge(m.tmdbId, f.addedAt) { x, y -> minOf(x, y) }
                 }
                 val seen = dao.watchesNow().filter { it.watched }.mapTo(HashSet()) { it.key }
-                added.entries.filter { "m${it.key}" !in seen }.sortedByDescending { titles["m${it.key}"]?.addedAt?.takeIf { a -> a > 0 } ?: it.value }.mapNotNull { (id, _) ->
+                added.entries.filter { "m${it.key}" !in seen }.sortedByDescending { minOf(titles["m${it.key}"]?.addedAt?.takeIf { a -> a > 0 } ?: Long.MAX_VALUE, it.value) }.mapNotNull { (id, _) ->
                     val t = titles["m$id"] ?: return@mapNotNull null
                     Row(id = t.key, title = t.title, sub = t.releaseDate.take(4), right = "", poster = poster(t.key, ""), open = t.key, mark = t.key)
                 }

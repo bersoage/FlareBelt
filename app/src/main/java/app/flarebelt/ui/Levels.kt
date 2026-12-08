@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.flarebelt.scan.Episode
 import app.flarebelt.scan.Guess
 import app.flarebelt.scan.Lib
@@ -835,9 +836,10 @@ private fun SeasonCards(s: Show) {
                     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Fb.Linea)) {
                         val p = info?.poster?.ifBlank { null } ?: s.poster
                         if (p.isNotBlank()) AsyncImage(Tmdb.poster(p, 185), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        // Beta 90: temporada vista = «Vista» arriba a la izquierda, como en los pósters.
                         if (eps.isNotEmpty() && seen == eps.size) Text(
-                            "✓", color = Color.White, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Fb.Acento).padding(horizontal = 8.dp, vertical = 2.dp),
+                            "Vista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
+                            modifier = Modifier.align(Alignment.TopStart).background(Fb.Acento, RoundedCornerShape(bottomEnd = 8.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
                     // Barra de lo visto.

@@ -98,15 +98,15 @@ fun Poster(
             }
             badge?.let {
                 Text(
-                    it, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    it, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                         .background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            // Tilde azul en las vistas y barra de progreso en las empezadas (docs/UI.md).
+            // Beta 90: «Vista» chiquito pegado arriba a la izquierda (la tilde parecía selección); barra en las empezadas.
             if (seen) Text(
-                "✓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Fb.Acento, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 1.dp),
+                "Vista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
+                modifier = Modifier.align(Alignment.TopStart).background(Fb.Acento, RoundedCornerShape(bottomEnd = 8.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             progress?.let { p ->
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0x99000000))) {
@@ -122,7 +122,7 @@ fun Poster(
 }
 
 @Composable
-fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier) {
+fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier, bare: Boolean = false) {
     // Insignias de la mejor versión ("4K DV 5.1"); si no se analizó todavía, la calidad del nombre.
     val best = m.versions.first()
     val main = (best.tech?.badges()?.filter { it != "Atmos" }?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
@@ -130,9 +130,10 @@ fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier) {
         m.versions.size > 1 -> main?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
         else -> main
     }
+    // [bare] (beta 90, Recientes): nada encima del póster, solo título y año abajo.
     Poster(
-        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
-        seen = m.watched, progress = m.watch?.takeIf { it.started }?.let { it.percent / 100f },
+        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, if (bare) null else badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
+        seen = m.watched && !bare, progress = if (bare) null else m.watch?.takeIf { it.started }?.let { it.percent / 100f },
     ) {
         Nav.open(Level.MovieL(m.key), m.key)
     }

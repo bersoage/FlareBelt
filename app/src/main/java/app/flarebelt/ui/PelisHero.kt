@@ -527,7 +527,7 @@ private fun RecentRow(list: List<Movie>, total: Int, compact: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // Beta 84 (Ber): los pósters de Recientes a la mitad del tamaño (proporcional).
-            items(list, key = { "rec/" + it.key }) { m -> MoviePoster(m, Modifier.width(cell * 0.5f)) }
+            items(list, key = { "rec/" + it.key }) { m -> MoviePoster(m, Modifier.width(cell * 0.5f), bare = true) }
             item(key = "rec/todas") { SeeAll(total, Modifier.width(cell * 0.5f), cell * 0.75f) }
         }
     }
