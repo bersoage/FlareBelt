@@ -7,4 +7,5 @@
     android:updatePeriodMillis="10800000"
     android:initialLayout="@layout/widget_login"
     android:previewImage="@drawable/diafragma"
+    android:previewLayout="@layout/widget_preview_coming"
     android:description="@string/widget_desc_coming" />
