@@ -143,3 +143,15 @@ object SubsPref {
         ctx?.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)?.edit()?.putString("subsPref", langs.joinToString(","))?.apply()
     }
 }
+
+/** Beta 85: cada cuántos segundos cambia el destacado (0 = no cambia). Ajustes › Destacado. */
+object HeroPref {
+    val options = listOf(5 to "5 segundos", 8 to "8 segundos", 15 to "15 segundos", 30 to "30 segundos", 0 to "No cambiar")
+    var seconds by androidx.compose.runtime.mutableIntStateOf(5); private set
+    private var ctx: android.content.Context? = null
+    private val prefs get() = ctx!!.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)
+
+    fun load(c: android.content.Context) { ctx = c.applicationContext; seconds = prefs.getInt("destacado.segundos", 5) }
+
+    fun pick(s: Int) { seconds = s; prefs.edit().putInt("destacado.segundos", s).apply() }
+}

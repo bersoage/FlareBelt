@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
         SizePref.load(this)
         app.flarebelt.ui.ViewPrefs.load(this)
         app.flarebelt.ui.SubsPref.load(this)
+        app.flarebelt.ui.HeroPref.load(this)
         setContent {
             FlareTheme {
                 Sized(tv) {
@@ -341,13 +342,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
             Box(Modifier.padding(start = 14.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo() }
             Section.entries.forEach { s ->
                 val selected = s == section
-                val fs = app.flarebelt.ui.rememberFill()
-                // Beta 83: la elegida con foco, blanca con letras azules (el azul con foco no se notaba).
-                val white = selected && fs.focused
+                // Beta 85 (Ber): en el menú la elegida sigue siendo la pastilla azul brillante, también con el foco.
+                val white = false
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .then(Modifier.fillFocus(fs))
                         .focusRequester(menu.getValue(s))
                         .focusProperties { right = content }
                         .onFocusChanged {

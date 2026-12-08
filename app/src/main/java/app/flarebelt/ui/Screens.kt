@@ -192,6 +192,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { PlayerCard() }
             item { BackupCard(lib.sources) }
             item { SubsPrefCard() }
+            item { HeroPrefCard() }
             item { OpenSubsCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
         }
@@ -270,7 +271,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
                 // Beta 82: también Series tiene destacado y Géneros.
-                if (!series) pelisTop(l, compact) else seriesTop(l, compact)
+                if (!series) pelisTop(l, compact, shown.filterIsInstance<Movie>()) else seriesTop(l, compact, shown.filterIsInstance<Show>())
                 val genreIds = (if (series) showGenresOf(l.shows) else genresOf(l.movies)).map { it.id }
                 item(key = "orden") { SortBar(series, first, genreIds) }
 

@@ -592,3 +592,18 @@ fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
         modifier = Modifier.fillFocus(fs).focusRing(RoundedCornerShape(50)),
     ) { Text(if (on) "✓ $label" else label) }
 }
+
+/** Ajustes › Destacado (beta 85): cada cuánto cambia el destacado de cada sección. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun HeroPrefCard() {
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Destacado", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text("Cada cuánto pasa a otro el cartel grande de arriba de cada sección.", color = Fb.Texto2)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HeroPref.options.forEach { (s, label) -> ChoiceButton(label, HeroPref.seconds == s) { HeroPref.pick(s) } }
+            }
+        }
+    }
+}

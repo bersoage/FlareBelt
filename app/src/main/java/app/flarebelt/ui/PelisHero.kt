@@ -110,7 +110,7 @@ private fun looksSpanish(t: String): Boolean {
 }
 
 /** Beta 82: lo que muestra un destacado: una peli, una serie o una saga. */
-class HeroItem(val key: String, val title: String, val backdrop: String, val year: String, val overview: String,
+data class HeroItem(val key: String, val title: String, val backdrop: String, val year: String, val overview: String,
     val movie: Movie? = null, val show: Show? = null, val saga: app.flarebelt.scan.Saga? = null)
 
 private fun firstGenre(ids: List<Int>?) = ids?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }
@@ -118,25 +118,38 @@ private fun firstGenre(ids: List<Int>?) = ids?.firstNotNullOfOrNull { app.flareb
 fun Movie.hero() = HeroItem(key, title, backdrop, year, overview, movie = this)
 fun Show.hero() = HeroItem(key, title, backdrop, year, overview, show = this)
 
-/** Las pelis del destacado: las últimas que entraron, con fondo de TMDb. */
-fun heroMovies(all: List<Movie>): List<HeroItem> =
-    all.filter { it.backdrop.isNotBlank() && it.available }.sortedByDescending { it.addedAt }.take(6).map { it.hero() }
+/** Beta 85: la mezcla cambia cada vez que se abre la app (y queda igual mientras está abierta). */
+private val shuffleSeed = System.currentTimeMillis()
 
-/** El destacado de cada sección (vacío = sin destacado; entonces va el título de la sección). */
-fun heroFor(section: Section, l: app.flarebelt.scan.Lib): List<HeroItem> = when (section) {
-    Section.PELIS -> heroMovies(l.movies)
-    Section.SERIES -> l.shows.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.addedAt }.take(6).map { it.hero() }
-    // Inicio: lo último que entró, pelis y series mezcladas.
-    Section.INICIO -> (l.movies.filter { it.backdrop.isNotBlank() && it.available }.map { it.addedAt to it.hero() } +
-        l.shows.filter { it.backdrop.isNotBlank() }.map { it.addedAt to it.hero() }).sortedByDescending { it.first }.take(6).map { it.second }
-    Section.EMPEZADAS -> (l.movies.filter { it.started && it.backdrop.isNotBlank() }.map { (it.watch?.lastPlayed ?: 0) to it.hero() } +
-        l.shows.filter { it.started && it.backdrop.isNotBlank() }.map { it.lastPlayed to it.hero() }).sortedByDescending { it.first }.take(6).map { it.second }
-    Section.SAGAS -> app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
-        val info = app.flarebelt.scan.SagaRepo.info[s.id]
-        val art = info?.backdrop?.ifBlank { null } ?: s.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop ?: return@mapNotNull null
-        HeroItem(s.key, s.name, art, "${s.movies.size} pelis", "", saga = s)
-    }.take(6)
-    else -> emptyList()
+/** Toma [pool] candidatos, los mezcla y deja [n] (más aleatorio, pedido de Ber). */
+private fun <T> mix(list: List<T>, pool: Int = 30, n: Int = 10): List<T> = list.take(pool).shuffled(kotlin.random.Random(shuffleSeed)).take(n)
+
+/** Pelis y series empezadas, la última que se vio primero (Inicio y Empezadas). */
+private fun following(l: app.flarebelt.scan.Lib): List<HeroItem> =
+    (l.movies.filter { it.started && it.backdrop.isNotBlank() }.map { (it.watch?.lastPlayed ?: 0) to it.hero() } +
+        l.shows.filter { it.started && it.backdrop.isNotBlank() }.map { it.lastPlayed to it.hero() }).sortedByDescending { it.first }.map { it.second }
+
+/**
+ * El destacado de cada sección (vacío = sin destacado; entonces va el título de la sección). Beta 85 (Ber):
+ * Inicio y Empezadas, lo que estás siguiendo; Pelis, las mejor puntuadas con los filtros puestos ([movies]);
+ * Series, las más nuevas con los filtros ([shows]). Todo mezclado al azar.
+ */
+fun heroFor(section: Section, l: app.flarebelt.scan.Lib, movies: List<Movie> = l.movies, shows: List<Show> = l.shows): List<HeroItem> {
+    fun latest() = (l.movies.filter { it.backdrop.isNotBlank() && it.available }.map { it.addedAt to it.hero() } +
+        l.shows.filter { it.backdrop.isNotBlank() }.map { it.addedAt to it.hero() }).sortedByDescending { it.first }.map { it.second }
+    fun pelis(ms: List<Movie>) = ms.filter { it.backdrop.isNotBlank() && it.available }.sortedByDescending { it.rating }.map { it.hero() }
+    fun series(ss: List<Show>) = ss.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.lastAired }.map { it.hero() }
+    return when (section) {
+        Section.INICIO, Section.EMPEZADAS -> mix(following(l).ifEmpty { if (section == Section.INICIO) latest() else emptyList() })
+        Section.PELIS -> mix(pelis(movies).ifEmpty { pelis(l.movies) })
+        Section.SERIES -> mix(series(shows).ifEmpty { series(l.shows) })
+        Section.SAGAS -> mix(app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
+            val info = app.flarebelt.scan.SagaRepo.info[s.id]
+            val art = info?.backdrop?.ifBlank { null } ?: s.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop ?: return@mapNotNull null
+            HeroItem(s.key, s.name, art, "${s.movies.size} pelis", "", saga = s)
+        })
+        else -> emptyList()
+    }
 }
 
 /** Ensancha [extra] a cada lado (hasta el borde de la lista, sobre su margen). */
@@ -148,15 +161,15 @@ fun Modifier.bleed(extra: Dp): Modifier = layout { m, c ->
 }
 
 /** El destacado de una sección, como ítem de la lista. */
-fun LazyListScope.heroItem(section: Section, l: app.flarebelt.scan.Lib, compact: Boolean) {
-    val list = heroFor(section, l)
+fun LazyListScope.heroItem(section: Section, l: app.flarebelt.scan.Lib, compact: Boolean, movies: List<Movie> = l.movies, shows: List<Show> = l.shows) {
+    val list = heroFor(section, l, movies, shows)
     if (list.isNotEmpty()) item(key = "destacado") { Hero(section.name, list, compact) }
 }
 
 /** Los ítems de arriba de Pelis: destacado y Recientes. */
-fun LazyListScope.pelisTop(l: app.flarebelt.scan.Lib, compact: Boolean) {
+fun LazyListScope.pelisTop(l: app.flarebelt.scan.Lib, compact: Boolean, shown: List<Movie> = l.movies) {
     val all = l.movies
-    heroItem(Section.PELIS, l, compact)
+    heroItem(Section.PELIS, l, compact, movies = shown)
     val recent = all.sortedByDescending { it.addedAt }
     if (recent.size >= 2) {
         item(key = "h/recientes") { Header("Recientes") }
@@ -166,8 +179,8 @@ fun LazyListScope.pelisTop(l: app.flarebelt.scan.Lib, compact: Boolean) {
 }
 
 /** Beta 82: arriba de Series, destacado y Géneros. */
-fun LazyListScope.seriesTop(l: app.flarebelt.scan.Lib, compact: Boolean) {
-    heroItem(Section.SERIES, l, compact)
+fun LazyListScope.seriesTop(l: app.flarebelt.scan.Lib, compact: Boolean, shown: List<Show> = l.shows) {
+    heroItem(Section.SERIES, l, compact, shows = shown)
     genreItems(showGenresOf(l.shows), true, compact)
 }
 
@@ -277,11 +290,13 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
     val idx = (HeroState.index[section] ?: 0).coerceIn(0, list.lastIndex)
     // Beta 81: rota cada 8 s aunque el foco esté en el botón (Ber: «el banner no rota»). Se frena mientras se
     // aprietan teclas adentro, y sobre «+» (que aparece solo en las pelis con más de una versión).
-    LaunchedEffect(section, list.size) {
-        if (list.size < 2) return@LaunchedEffect
+    val secs = HeroPref.seconds
+    LaunchedEffect(section, list.size, secs) {
+        if (list.size < 2 || secs <= 0) return@LaunchedEffect
+        val ms = secs * 1000L
         while (true) {
-            delay(8000)
-            if (System.currentTimeMillis() - HeroState.lastKey >= 8000 && !HeroState.onPlus)
+            delay(ms)
+            if (System.currentTimeMillis() - HeroState.lastKey >= ms && !HeroState.onPlus)
                 HeroState.index[section] = ((HeroState.index[section] ?: 0) + 1) % list.size
         }
     }
