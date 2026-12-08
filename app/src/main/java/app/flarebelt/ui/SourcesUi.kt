@@ -3,6 +3,9 @@ package app.flarebelt.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -548,19 +551,33 @@ private fun FolderBrowser(
 /** Un dato a editar en su propio cartelito. */
 class Input(val label: String, val value: String, val type: KeyboardType, val password: Boolean, val onOk: (String) -> Unit)
 
-/** Renglón que muestra un dato; con OK se edita. */
+/**
+ * Renglón para escribir un dato; con OK se abre el teclado. Beta 73: tiene forma de campo de texto (caja con borde,
+ * texto de ejemplo y lápiz), como el buscador, para que se note que ahí se escribe.
+ */
 @Composable
 fun ValueRow(label: String, value: String, me: FocusRequester? = null, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(if (me != null) Modifier.focusRequester(me) else Modifier)
-            .focusRing(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Text(label, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-        Text(value.ifEmpty { "—" }, color = Fb.Texto)
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 6.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (me != null) Modifier.focusRequester(me) else Modifier)
+                .focusRing(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .background(Fb.Fondo)
+                .border(1.dp, Fb.Linea2, RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                value.ifEmpty { "Tocá OK para escribir" },
+                color = if (value.isEmpty()) Fb.Texto2 else Fb.Texto,
+                modifier = Modifier.weight(1f),
+            )
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Edit, null, tint = Fb.AcentoSuave)
+        }
     }
 }
 

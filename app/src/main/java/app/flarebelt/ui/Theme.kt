@@ -1,6 +1,10 @@
 package app.flarebelt.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -83,17 +87,37 @@ fun FlareTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * Foco del control remoto (docs/UI.md): contorno de 3 px #2E8BFF separado del elemento
- * y, en tarjetas, una leve ampliación (1.04).
+ * Foco del control remoto (docs/UI.md). Beta 73, estilo "épico": borde celeste con brillo azul difuminado alrededor
+ * (nunca un corte seco) y, en tarjetas, un agrandamiento suave (1.07) animado.
  */
 fun Modifier.focusRing(shape: Shape = RoundedCornerShape(16.dp), grow: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    val s by androidx.compose.animation.core.animateFloatAsState(
+        if (grow && focused) 1.07f else 1f, androidx.compose.animation.core.tween(160), label = "foco",
+    )
     this
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
-        .graphicsLayer {
-            val s = if (grow && focused) 1.04f else 1f
-            scaleX = s; scaleY = s
-        }
-        .border(3.dp, if (focused) Fb.Acento else Color.Transparent, shape)
+        .graphicsLayer { scaleX = s; scaleY = s }
+        .drawBehind { if (focused) neon(shape, wide = grow) }
         .padding(3.dp)
+}
+
+/** Brillo neón: dos halos difuminados (uno ancho y suave, otro corto e intenso) y el borde celeste encima. */
+// [wide]: en tarjetas el halo es grande; en botones, más corto, para que no lo corte el borde de un cartel o una lista.
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.neon(shape: Shape, wide: Boolean) {
+    val w = 3.dp.toPx()
+    // El trazo va apenas adentro del borde, como el `border` de antes.
+    val inner = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+    val path = androidx.compose.ui.graphics.Path().apply {
+        addOutline(shape.createOutline(inner, layoutDirection, this@neon))
+        translate(androidx.compose.ui.geometry.Offset(w / 2, w / 2))
+    }.asAndroidPath()
+    drawIntoCanvas { c ->
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = w; color = 0xFF2E8BFF.toInt()
+        }
+        p.setShadowLayer((if (wide) 24 else 12).dp.toPx(), 0f, 0f, 0x992E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.setShadowLayer((if (wide) 9 else 5).dp.toPx(), 0f, 0f, 0xEE2E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.clearShadowLayer(); p.color = 0xFF9FD8FF.toInt(); c.nativeCanvas.drawPath(path, p)
+    }
 }
