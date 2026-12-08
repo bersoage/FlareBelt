@@ -511,18 +511,19 @@ private fun RecentRow(list: List<Movie>, total: Int, compact: Boolean) {
             contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 36.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            items(list, key = { "rec/" + it.key }) { m -> MoviePoster(m, Modifier.width(cell)) }
-            item(key = "rec/todas") { SeeAll(total, Modifier.width(cell)) }
+            // Beta 84 (Ber): los pósters de Recientes a la mitad del tamaño (proporcional).
+            items(list, key = { "rec/" + it.key }) { m -> MoviePoster(m, Modifier.width(cell * 0.5f)) }
+            item(key = "rec/todas") { SeeAll(total, Modifier.width(cell * 0.5f), cell * 0.75f) }
         }
     }
 }
 
 /** Tarjeta «Ver todas» con forma de carátula: vidrio con borde que se apaga. */
 @Composable
-private fun SeeAll(total: Int, modifier: Modifier) {
+private fun SeeAll(total: Int, modifier: Modifier, h: Dp) {
     Column(modifier) {
         Box(
-            Nav.mark("rec/todas").fillMaxWidth().focusRing(RoundedCornerShape(14.dp), grow = true).aspectRatio(2f / 3f)
+            Nav.mark("rec/todas").fillMaxWidth().height(h).focusRing(RoundedCornerShape(14.dp), grow = true)
                 .background(Fb.Superficie.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                 .border(1.dp, glassEdge, RoundedCornerShape(10.dp))
                 .clickable { Nav.open(Level.RecentL, "rec/todas") },
