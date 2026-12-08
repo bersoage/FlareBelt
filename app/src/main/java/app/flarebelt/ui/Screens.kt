@@ -110,8 +110,8 @@ fun Card(modifier: Modifier = Modifier, focusable: Boolean = true, content: @Com
     Box(
         modifier
             .then(if (focusable) Modifier.focusRing(RoundedCornerShape(21.dp), grow = true).focusable() else Modifier)
-            .background(Fb.Superficie, RoundedCornerShape(18.dp))
-            .border(1.dp, Fb.Linea, RoundedCornerShape(18.dp))
+            .background(Fb.Superficie.copy(alpha = 0.86f), RoundedCornerShape(18.dp))
+            .border(1.dp, glassEdge, RoundedCornerShape(18.dp))
             .padding(24.dp),
     ) { content() }
 }

@@ -48,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import app.flarebelt.ui.fadeEdges
+import app.flarebelt.ui.spaceBackground
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -311,7 +313,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // El nivel que queda arriba se lleva el foco solo (LevelScreen).
     BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }
 
-    Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
+    Row(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
         Column(
             Modifier
                 .width(240.dp)
@@ -371,6 +373,8 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                // Beta 75: lo que se desplaza se funde a negro abajo (y apenas arriba) en vez de cortarse.
+                .then(Modifier.fadeEdges())
                 .onFocusChanged {
                     val had = inContent
                     inContent = it.hasFocus
@@ -466,7 +470,8 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
         unselectedIconColor = Fb.Texto2, unselectedTextColor = Fb.Texto2,
     )
     Scaffold(
-        containerColor = Fb.Fondo,
+        modifier = Modifier.spaceBackground(),
+        containerColor = Color.Transparent,
         bottomBar = {
             NavigationBar(containerColor = Fb.Menu) {
                 phoneMain.forEach { s ->

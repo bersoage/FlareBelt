@@ -181,7 +181,7 @@ fun LevelScreen(lib: Lib, compact: Boolean) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Fb.Fondo)
+            .spaceBackground()
             // Tapa la lista de abajo también para el dedo (teléfono).
             .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {},
     ) {
@@ -398,7 +398,8 @@ private fun versionChip(v: Version, all: List<Version>): String {
 @Composable
 private fun InfoBox(title: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Fb.Superficie).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Fb.Superficie.copy(alpha = 0.86f))
+            .border(1.dp, glassEdge, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
