@@ -260,20 +260,17 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val ext = app.flarebelt.scan.ExtSubsRepo.items
                 val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf))
-                        && (ViewPrefs.showGenre == 0 || app.flarebelt.scan.GenreRepo.byShow[it.tmdbId]?.contains(ViewPrefs.showGenre) == true) },
+                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf))
-                        && (ViewPrefs.movieGenre == 0 || app.flarebelt.scan.GenreRepo.byMovie[it.tmdbId]?.contains(ViewPrefs.movieGenre) == true) },
+                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
                 // Beta 82: también Series tiene destacado y Géneros.
                 if (!series) pelisTop(l, compact, shown.filterIsInstance<Movie>()) else seriesTop(l, compact, shown.filterIsInstance<Show>())
-                val genreIds = (if (series) showGenresOf(l.shows) else genresOf(l.movies)).map { it.id }
-                item(key = "orden") { SortBar(series, first, genreIds) }
+                item(key = "orden") { SortBar(series, first) }
 
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
@@ -286,8 +283,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
                             (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") +
-                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else "") +
-                            ((if (series) ViewPrefs.showGenre else ViewPrefs.movieGenre).let { g -> app.flarebelt.scan.GenreRepo.names[g]?.let { " · " + it.lowercase() } ?: "" }),
+                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
                         color = Fb.Texto2,
                     )
                 }
@@ -362,7 +358,7 @@ private fun tvLang(): String = java.util.Locale.getDefault().language
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SortBar(series: Boolean, first: Modifier, genres: List<Int>) = Column {
+private fun SortBar(series: Boolean, first: Modifier) = Column {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (series) ShowSort.entries.forEachIndexed { i, o ->
             val on = o == ViewPrefs.showSort
@@ -379,11 +375,7 @@ private fun SortBar(series: Boolean, first: Modifier, genres: List<Int>) = Colum
             Chip(o.label, ic, o == f, Modifier) { ViewPrefs.pickFilter(series, o) }
         }
         // Un botón por filtro que pasa por sus opciones (siempre el mismo botón: el foco no se mueve).
-        if (genres.isNotEmpty()) {
-            val g = if (series) ViewPrefs.showGenre else ViewPrefs.movieGenre
-            val name = app.flarebelt.scan.GenreRepo.names[g] ?: "Todos"
-            Chip("Género: $name", Icons.Outlined.Category, g != 0, Modifier) { ViewPrefs.cycleGenre(series, genres) }
-        }
+        // Beta 91: sin «Género» (Ber: ya está la fila de Géneros).
         val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
         Chip("Calidad: ${q.label}", Icons.Outlined.Hd, q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
         val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
