@@ -35,6 +35,9 @@ object ViewPrefs {
     /** Beta 55: subtítulos en el idioma de la tele: todas, con o sin. */
     var movieSubs by mutableStateOf(SubFilter.TODAS); private set
     var showSubs by mutableStateOf(SubFilter.TODAS); private set
+    /** Beta 80: género elegido (id de TMDb; 0 = todos). */
+    var movieGenre by mutableStateOf(0); private set
+    var showGenre by mutableStateOf(0); private set
     /** Capítulos en la ficha de la serie: del más nuevo arriba (beta 26). Vale para todas las series. */
     var episodesNewest by mutableStateOf(false); private set
 
@@ -58,6 +61,16 @@ object ViewPrefs {
         episodesNewest = p.getBoolean("capitulos.nuevos", false)
         movieSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.pelis", null) } ?: SubFilter.TODAS
         showSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.series", null) } ?: SubFilter.TODAS
+        movieGenre = p.getInt("genero.pelis", 0); showGenre = p.getInt("genero.series", 0)
+    }
+
+    /** Pasa al género siguiente de [available] (los que hay en el disco); después de el último, «Todos». */
+    fun cycleGenre(series: Boolean, available: List<Int>) {
+        val cur = if (series) showGenre else movieGenre
+        val i = available.indexOf(cur)
+        val nx = if (i < 0) available.firstOrNull() ?: 0 else available.getOrNull(i + 1) ?: 0
+        if (series) { showGenre = nx; prefs.edit().putInt("genero.series", nx).apply() }
+        else { movieGenre = nx; prefs.edit().putInt("genero.pelis", nx).apply() }
     }
 
     /** Tocar el orden que ya está elegido lo da vuelta; uno nuevo arranca en su dirección natural. */

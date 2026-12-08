@@ -18,6 +18,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Hd
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.History
@@ -240,12 +256,14 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf))
+                        && (ViewPrefs.movieGenre == 0 || app.flarebelt.scan.GenreRepo.byMovie[it.tmdbId]?.contains(ViewPrefs.movieGenre) == true) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
                 if (!series) pelisTop(l.movies, compact)
-                item(key = "orden") { SortBar(series, first) }
+                val genreIds = if (series) emptyList() else genresOf(l.movies).map { it.id }
+                item(key = "orden") { SortBar(series, first, genreIds) }
 
                 item(key = "cuenta") {
                     val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
@@ -258,7 +276,8 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
                             (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") +
-                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
+                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else "") +
+                            ((if (series) ViewPrefs.showGenre else ViewPrefs.movieGenre).let { g -> app.flarebelt.scan.GenreRepo.names[g]?.let { " · " + it.lowercase() } ?: "" }),
                         color = Fb.Texto2,
                     )
                 }
@@ -326,49 +345,78 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
 /** Idioma de la tele (Android): el de los subtítulos del filtro. */
 private fun tvLang(): String = java.util.Locale.getDefault().language
 
-/** Orden (tocar el elegido lo da vuelta) y "Solo 4K". Se guarda (ViewPrefs). */
+/**
+ * Orden (tocar el elegido lo da vuelta) y filtros. Se guardan (ViewPrefs).
+ * Beta 80: botones chicos de esquina redondeada con ícono (mockup aprobado por Ber), así entran más por fila.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SortBar(series: Boolean, first: Modifier) = Column {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val opts: List<Triple<String, Boolean, () -> Unit>> = if (series) ShowSort.entries.map { o ->
-            Triple(o.label + if (o == ViewPrefs.showSort) (if (ViewPrefs.showAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.showSort) { ViewPrefs.pickShow(o) }
-        } else MovieSort.entries.map { o ->
-            Triple(o.label + if (o == ViewPrefs.movieSort) (if (ViewPrefs.movieAsc) "  ↑" else "  ↓") else "", o == ViewPrefs.movieSort) { ViewPrefs.pickMovie(o) }
+private fun SortBar(series: Boolean, first: Modifier, genres: List<Int>) = Column {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (series) ShowSort.entries.forEachIndexed { i, o ->
+            val on = o == ViewPrefs.showSort
+            Chip(o.label, sortIcon(o.name), on, if (i == 0) first else Modifier, dir = if (on) ViewPrefs.showAsc else null) { ViewPrefs.pickShow(o) }
+        } else MovieSort.entries.forEachIndexed { i, o ->
+            val on = o == ViewPrefs.movieSort
+            Chip(o.label, sortIcon(o.name), on, if (i == 0) first else Modifier, dir = if (on) ViewPrefs.movieAsc else null) { ViewPrefs.pickMovie(o) }
         }
-        opts.forEachIndexed { i, (label, on, click) -> SortButton(label, on, if (i == 0) first else Modifier, click) }
     }
-    // El "ojito" y Solo 4K, en otra fila.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
-        WatchFilter.entries.forEach { o -> SortButton(o.label, o == f, Modifier) { ViewPrefs.pickFilter(series, o) } }
-        // Beta 66: un botón por filtro que pasa por sus opciones (siempre el mismo botón: el foco no se mueve).
+        WatchFilter.entries.forEach { o ->
+            val ic = when (o) { WatchFilter.TODAS -> Icons.Outlined.Visibility; WatchFilter.NO_VISTAS -> Icons.Outlined.VisibilityOff; WatchFilter.EMPEZADAS -> Icons.Outlined.Schedule }
+            Chip(o.label, ic, o == f, Modifier) { ViewPrefs.pickFilter(series, o) }
+        }
+        // Un botón por filtro que pasa por sus opciones (siempre el mismo botón: el foco no se mueve).
+        if (genres.isNotEmpty()) {
+            val g = if (series) ViewPrefs.showGenre else ViewPrefs.movieGenre
+            val name = app.flarebelt.scan.GenreRepo.names[g] ?: "Todos"
+            Chip("Género: $name", Icons.Outlined.Category, g != 0, Modifier) { ViewPrefs.cycleGenre(series, genres) }
+        }
         val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
-        SortButton("Calidad: ${q.label}", q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
+        Chip("Calidad: ${q.label}", Icons.Outlined.Hd, q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
         val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
-        SortButton("HDR: ${h.label}", h != HdrFilter.TODOS, Modifier) { ViewPrefs.cycleHdr(series) }
+        Chip("HDR: ${h.label}", Icons.Outlined.WbSunny, h != HdrFilter.TODOS, Modifier) { ViewPrefs.cycleHdr(series) }
         val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
-        SortButton("Formato: ${fm.label}", fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
+        Chip("Formato: ${fm.label}", Icons.Outlined.Movie, fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
-        SortButton(if (esp) "Audio en español  ✓" else "Audio en español", esp, Modifier) { ViewPrefs.toggleEsp(series) }
+        Chip("Audio en español", Icons.Outlined.VolumeUp, esp, Modifier) { ViewPrefs.toggleEsp(series) }
         val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
-        val name = langBase(tvLang()).lowercase().ifBlank { "tu idioma" }
-        SortButton("Subtítulos en $name: ${subs.label}", subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
-
+        Chip("Subtítulos: ${subs.label}", Icons.Outlined.Subtitles, subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
     }
 }
 
+private fun sortIcon(name: String): ImageVector = when (name) {
+    "ESTRENO" -> Icons.Outlined.CalendarMonth
+    "NOMBRE" -> Icons.Outlined.SortByAlpha
+    "AGREGADA" -> Icons.Outlined.CreateNewFolder
+    "PUNTAJE" -> Icons.Outlined.StarOutline
+    else -> Icons.Outlined.Storage
+}
+
+/**
+ * Botón chico de filtro u orden: el elegido, azul lleno; el resto, oscuro con borde azul. [dir]: en el orden elegido,
+ * las barritas del sentido (true = de menor a mayor). Siempre el mismo composable: si cambiara, el foco se iría al menú.
+ */
 @Composable
-private fun SortButton(text: String, on: Boolean, me: Modifier, onClick: () -> Unit) {
-    // Siempre el mismo botón (solo cambia el color): si se cambiara de tipo, el foco se escaparía al menú.
-    OutlinedButton(
-        onClick = onClick,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (on) Fb.Acento else Color.Transparent,
-            contentColor = if (on) Color.White else Fb.Texto,
-        ),
-        modifier = me.focusRing(RoundedCornerShape(50)),
-    ) { Text(text) }
+private fun Chip(text: String, icon: ImageVector, on: Boolean, me: Modifier, dir: Boolean? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        me.focusRing(shape).clip(shape)
+            .background(if (on) Fb.Acento else Color(0xCC0B1220))
+            .border(1.dp, if (on) Fb.Acento else Color(0x992E8BFF), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (on) Color.White else Color(0xFF8FC7FF), modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = if (on) Color.White else Color(0xFFDBE4F6), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        if (dir != null) Icon(
+            Icons.AutoMirrored.Outlined.Sort, null, tint = Color.White,
+            modifier = Modifier.padding(start = 5.dp).size(15.dp).graphicsLayer { if (dir) scaleY = -1f },
+        )
+    }
 }
 
 @Composable
