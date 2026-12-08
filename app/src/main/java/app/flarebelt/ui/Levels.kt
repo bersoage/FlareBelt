@@ -43,6 +43,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -396,12 +398,17 @@ private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Comp
     Box(Modifier.fillMaxSize()) {
         // Fondo de TMDb arriba a la derecha, fundido con el fondo de la app (docs/UI.md, ficha de película).
         if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).aspectRatio(16f / 9f)) {
+            // Beta 78: la imagen misma se vuelve transparente hacia la izquierda y hacia abajo (máscara): sin corte de caja.
             AsyncImage(
                 model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().alpha(0.5f),
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.55f }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    },
             )
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Fb.Fondo, 0.45f to Fb.Fondo.copy(alpha = 0.6f), 1f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Fb.Fondo)))
         }
         // Sin scroll propio cuando adentro va una lista que ya se desplaza (saga, beta 35).
         if (!scroll) content()
@@ -813,7 +820,7 @@ private fun SeasonCards(s: Show) {
                 val info = infos[n]
                 Column(
                     Modifier.width(150.dp).then(Nav.mark("T$n")).keep("T$n", keys.getOrNull(i + 1), keys.getOrNull(i - 1))
-                        .focusRing(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(10.dp)).background(Fb.Superficie)
+                        .focusRing(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(10.dp)).glass(RoundedCornerShape(10.dp))
                         .clickable { Nav.open(Level.SeasonL(s.key, n), "T$n") },
                 ) {
                     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Fb.Linea)) {
@@ -959,7 +966,7 @@ private fun EpisodeRow(e: Episode, keep: Modifier, fallback: String = "") {
     val qs = e.versions.map { it.quality }.filter { it.isNotEmpty() }.distinct()
     Row(
         keep.then(Nav.mark(e.key)).fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
-            .background(Fb.Superficie).clickable { Nav.open(Level.EpisodeL(e.key.substringBefore(':'), e.season, e.number), e.key) }
+            .glass(RoundedCornerShape(12.dp)).clickable { Nav.open(Level.EpisodeL(e.key.substringBefore(':'), e.season, e.number), e.key) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {

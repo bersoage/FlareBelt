@@ -1,6 +1,8 @@
 package app.flarebelt.ui
 
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -54,3 +56,7 @@ fun Modifier.fadeEdges(top: Dp = 18.dp, bottom: Dp = 56.dp): Modifier = drawWith
 val glassEdge: Brush = Brush.linearGradient(
     0f to Color(0x665FB0FF), 0.45f to Color(0x142E8BFF), 1f to Color(0x332E8BFF),
 )
+
+/** Vidrio: fondo apenas marcado y borde de luz que se apaga (nunca una caja lisa). */
+fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    this.background(Fb.Superficie.copy(alpha = 0.55f), shape).border(1.dp, glassEdge, shape)

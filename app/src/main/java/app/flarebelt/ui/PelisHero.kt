@@ -121,7 +121,7 @@ fun LazyListScope.pelisTop(all: List<Movie>, compact: Boolean) {
 }
 
 /** Un género con sus pelis del disco (la más nueva primero). */
-class GenreGroup(val id: Int, val name: String, val movies: List<Movie>)
+class GenreGroup(val id: Int, val name: String, val movies: List<Movie>, var art: String = "")
 
 fun genresOf(all: List<Movie>): List<GenreGroup> {
     val by = app.flarebelt.scan.GenreRepo.byMovie
@@ -131,6 +131,14 @@ fun genresOf(all: List<Movie>): List<GenreGroup> {
     return out.entries.filter { it.key in app.flarebelt.scan.GenreRepo.names }
         .map { (g, l) -> GenreGroup(g, app.flarebelt.scan.GenreRepo.names.getValue(g), l.sortedByDescending { it.addedAt }) }
         .sortedByDescending { it.movies.size }
+        .also { gs ->
+            // Una imagen distinta para cada género (si alcanza): la primera de sus pelis que no usó otro.
+            val used = HashSet<String>()
+            gs.forEach { g ->
+                val pick = g.movies.firstOrNull { it.backdrop.isNotBlank() && it.backdrop !in used } ?: g.movies.firstOrNull { it.backdrop.isNotBlank() }
+                g.art = pick?.backdrop.orEmpty(); used += g.art
+            }
+        }
 }
 
 private fun genreIcon(id: Int): androidx.compose.ui.graphics.vector.ImageVector = when (id) {
@@ -173,7 +181,7 @@ private fun GenreRow(list: List<GenreGroup>, compact: Boolean) {
 @Composable
 private fun GenreCard(g: GenreGroup, w: Dp) {
     val shape = RoundedCornerShape(12.dp)
-    val art = g.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop.orEmpty()
+    val art = g.art
     Box(
         Nav.mark("gen/" + g.id).width(w).height(w * 0.58f).focusRing(RoundedCornerShape(16.dp), grow = true)
             .clip(shape).background(Fb.Superficie)
@@ -181,12 +189,12 @@ private fun GenreCard(g: GenreGroup, w: Dp) {
     ) {
         if (art.isNotBlank()) AsyncImage(
             model = Tmdb.backdropSmall(art), contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(3.dp).graphicsLayer { alpha = 0.6f },
+            modifier = Modifier.fillMaxSize().blur(3.dp).graphicsLayer { alpha = 0.38f },
         )
         Box(
             Modifier.fillMaxSize()
                 .background(Brush.linearGradient(0f to Color(0x332E8BFF), 0.5f to Color.Transparent))
-                .background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color(0xCC000000)))
+                .background(Brush.verticalGradient(0f to Color(0x66000000), 1f to Color(0xDD000000)))
                 .border(1.dp, glassEdge, shape),
         )
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
