@@ -48,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -312,9 +314,10 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     Row(Modifier.fillMaxSize().background(Fb.Fondo)) {
         Column(
             Modifier
-                .width(220.dp)
+                .width(240.dp)
                 .fillMaxHeight()
-                .background(Fb.Menu)
+                // Beta 74: panel negro con el borde derecho curvo de luz azul (estilo épico).
+                .drawBehind { app.flarebelt.ui.menuPanel(this) }
                 .onFocusChanged {
                     val was = inMenu
                     inMenu = it.hasFocus
@@ -327,10 +330,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                // A la derecha deja aire para que las pastillas no toquen la línea de luz.
+                .padding(start = 14.dp, end = 34.dp, top = 30.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.padding(start = 12.dp, bottom = 18.dp)) { Logo(24) }
+            Box(Modifier.padding(start = 14.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo() }
             Section.entries.forEach { s ->
                 val selected = s == section
                 Row(
@@ -344,21 +348,24 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                                 movingInMenu[0] = true
                             }
                         }
-                        .focusRing(RoundedCornerShape(14.dp))
-                        .background(if (selected) Fb.AcentoSuaveFondo else Fb.Menu, RoundedCornerShape(12.dp))
+                        .focusRing(RoundedCornerShape(50))
+                        // La sección elegida: pastilla azul brillante con reflejo arriba y resplandor.
+                        .then(if (selected) Modifier.drawBehind { app.flarebelt.ui.menuPill(this) } else Modifier)
+                        .clip(RoundedCornerShape(50))
                         .clickable { section = s; Nav.clear(); FocusKeep.forget() }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(s.icon, null, tint = if (selected) Fb.AcentoSuave else Fb.Texto2, modifier = Modifier.size(24.dp))
+                    Icon(s.icon, null, tint = if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(14.dp))
                     Text(
                         s.label,
-                        color = if (selected) Fb.Texto else Fb.Texto2,
+                        color = if (selected) Color.White else Fb.Texto,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
             }
+            app.flarebelt.ui.MenuLibrary(lib.lib.movies.size, lib.lib.shows.size)
         }
         Box(
             Modifier
