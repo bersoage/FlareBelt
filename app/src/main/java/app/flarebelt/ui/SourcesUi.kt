@@ -126,10 +126,11 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             Text("Memoria de la tele y USB", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
             if (local.isEmpty()) Text("Ninguna carpeta todavía.", color = Fb.Texto2)
             local.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+            val fsA = rememberFill()
             Button(
                 onClick = { if (Volumes.canRead(ctx)) dlg = Dlg.PickVolume else perm.launch(Volumes.readPermission) },
-                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                modifier = Modifier.focusRing(btnRound),
+                colors = fillColors(fsA),
+                modifier = Modifier.fillFocus(fsA).focusRing(btnRound),
             ) { Text("Agregar de la tele o USB") }
 
             // PCs en red
@@ -149,10 +150,11 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                     if (mine.isEmpty()) Text("Sin carpetas indexadas.", color = Fb.Texto2)
                     mine.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val fsC = rememberFill()
                         Button(
                             onClick = { dlg = Dlg.Connecting(pc) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                            modifier = Modifier.focusRing(btnRound),
+                            colors = fillColors(fsC),
+                            modifier = Modifier.fillFocus(fsC).focusRing(btnRound),
                         ) { Text("Agregar carpeta") }
                         OutlinedButton(onClick = { dlg = Dlg.PcForm(pc) }, modifier = Modifier.focusRing(btnRound)) { Text("Editar PC") }
                         OutlinedButton(onClick = { dlg = Dlg.RemovePc(pc, mine.size) }, modifier = Modifier.focusRing(btnRound)) { Text("Quitar PC") }
@@ -160,10 +162,11 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                 }
             }
             orphans.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+            val fsD = rememberFill()
             Button(
                 onClick = { dlg = Dlg.Discover },
-                colors = ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White),
-                modifier = Modifier.focusRing(btnRound),
+                colors = fillColors(fsD),
+                modifier = Modifier.fillFocus(fsD).focusRing(btnRound),
             ) { Text("Agregar PC en red") }
 
             if (sources.isNotEmpty()) FlowRow(

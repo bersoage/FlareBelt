@@ -362,12 +362,13 @@ private fun Big(poster: String, title: String, compact: Boolean) {
 /** Siempre el mismo botón (si cambiara de tipo, el foco se escapa al menú): solo cambian colores y borde. */
 @Composable
 internal fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false, onClick: () -> Unit) {
+    val fs = rememberFill()
     Button(
         onClick = onClick,
-        colors = if (strong) ButtonDefaults.buttonColors(containerColor = Fb.Acento, contentColor = Color.White)
+        colors = if (strong) fillColors(fs)
         else ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Fb.AcentoSuave),
         border = if (strong) null else androidx.compose.foundation.BorderStroke(1.dp, Fb.AcentoSuave.copy(alpha = 0.6f)),
-        modifier = me.focusRing(RoundedCornerShape(50)),
+        modifier = me.fillFocus(fs).focusRing(RoundedCornerShape(50)),
     ) { Text(text) }
 }
 

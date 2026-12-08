@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import app.flarebelt.ui.fadeEdges
+import app.flarebelt.ui.fillFocus
 import app.flarebelt.ui.spaceBackground
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
@@ -340,9 +341,13 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
             Box(Modifier.padding(start = 14.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo() }
             Section.entries.forEach { s ->
                 val selected = s == section
+                val fs = app.flarebelt.ui.rememberFill()
+                // Beta 83: la elegida con foco, blanca con letras azules (el azul con foco no se notaba).
+                val white = selected && fs.focused
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .then(Modifier.fillFocus(fs))
                         .focusRequester(menu.getValue(s))
                         .focusProperties { right = content }
                         .onFocusChanged {
@@ -353,17 +358,17 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         }
                         .focusRing(RoundedCornerShape(50))
                         // La sección elegida: pastilla azul brillante con reflejo arriba y resplandor.
-                        .then(if (selected) Modifier.drawBehind { app.flarebelt.ui.menuPill(this) } else Modifier)
+                        .then(if (white) Modifier.background(Color.White, RoundedCornerShape(50)) else if (selected) Modifier.drawBehind { app.flarebelt.ui.menuPill(this) } else Modifier)
                         .clip(RoundedCornerShape(50))
                         .clickable { section = s; Nav.clear(); FocusKeep.forget() }
                         .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(s.icon, null, tint = if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
+                    Icon(s.icon, null, tint = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(14.dp))
                     Text(
                         s.label,
-                        color = if (selected) Color.White else Fb.Texto,
+                        color = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }

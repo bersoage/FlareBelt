@@ -131,3 +131,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.neon(shape: Shape, 
         p.clearShadowLayer(); p.color = 0xFFCFEBFF.toInt(); c.nativeCanvas.drawPath(path, p)
     }
 }
+
+/** Beta 83: estado de foco de un botón relleno (pedido de Ber: el azul con foco no se notaba). */
+class FillState { var focused by mutableStateOf(false) }
+
+@Composable
+fun rememberFill(): FillState = remember { FillState() }
+
+fun Modifier.fillFocus(s: FillState): Modifier = this.onFocusChanged { s.focused = it.isFocused || it.hasFocus }
+
+/** Azul texto sobre el botón blanco enfocado. */
+val FocusInk = Color(0xFF1556D6)
+
+/** Colores de un botón: el elegido ([on]) es azul lleno y, con el foco, blanco con letras azules. */
+@Composable
+fun fillColors(s: FillState, on: Boolean = true, bg: Color = Fb.Acento, off: Color = Fb.AcentoSuaveFondo, offText: Color = Fb.AcentoSuave) =
+    androidx.compose.material3.ButtonDefaults.buttonColors(
+        containerColor = if (on) (if (s.focused) Color.White else bg) else off,
+        contentColor = if (on) (if (s.focused) FocusInk else Color.White) else offText,
+    )

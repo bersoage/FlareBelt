@@ -461,16 +461,18 @@ private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
 @Composable
 private fun HeroButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, strong: Boolean, me: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
+    val fs = rememberFill()
+    val white = strong && fs.focused
     Row(
-        me.focusRing(shape)
-            .then(if (strong) Modifier.drawBehind { menuPill(this) } else Modifier.background(Color(0x22FFFFFF), shape).border(1.dp, Color(0x44FFFFFF), shape))
+        me.fillFocus(fs).focusRing(shape)
+            .then(if (white) Modifier.background(Color.White, shape) else if (strong) Modifier.drawBehind { menuPill(this) } else Modifier.background(Color(0x22FFFFFF), shape).border(1.dp, Color(0x44FFFFFF), shape))
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = if (white) FocusInk else Color.White, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(text, color = if (white) FocusInk else Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 

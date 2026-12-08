@@ -147,15 +147,13 @@ private fun LetterBar() {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LETTERS.forEachIndexed { i, l ->
             val on = if (l == "Todo") SearchState.letter.isEmpty() && SearchState.query.isBlank() else SearchState.letter == l
+            val fs = rememberFill()
             androidx.compose.material3.Button(
                 onClick = { SearchState.query = ""; SearchState.letter = if (l == "Todo") "" else l },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
-                    contentColor = if (on) androidx.compose.ui.graphics.Color.White else Fb.AcentoSuave,
-                ),
+                colors = fillColors(fs, on),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (l.length > 1) 14.dp else 0.dp, vertical = 0.dp),
-                modifier = Modifier.keep("l/$l", LETTERS.getOrNull(i + 1)?.let { "l/$it" }, LETTERS.getOrNull(i - 1)?.let { "l/$it" })
-                    .then(if (l.length > 1) Modifier else Modifier.width(44.dp)).focusRing(RoundedCornerShape(50)),
+                modifier = Modifier.fillFocus(fs).then(Modifier.keep("l/$l", LETTERS.getOrNull(i + 1)?.let { "l/$it" }, LETTERS.getOrNull(i - 1)?.let { "l/$it" })
+                    .then(if (l.length > 1) Modifier else Modifier.width(44.dp)).focusRing(RoundedCornerShape(50))),
             ) { Text(l) }
         }
     }

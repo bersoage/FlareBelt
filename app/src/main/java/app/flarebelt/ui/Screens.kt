@@ -411,19 +411,22 @@ private fun sortIcon(name: String): ImageVector = when (name) {
 @Composable
 private fun Chip(text: String, icon: ImageVector, on: Boolean, me: Modifier, dir: Boolean? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
+    val fs = rememberFill()
+    // Beta 83: el elegido con foco se vuelve blanco con letras azules (si no, el foco no se nota sobre el azul).
+    val white = on && fs.focused
     Row(
-        me.focusRing(shape).clip(shape)
-            .background(if (on) Fb.Acento else Color(0xCC0B1220))
+        me.fillFocus(fs).focusRing(shape).clip(shape)
+            .background(if (white) Color.White else if (on) Fb.Acento else Color(0xCC0B1220))
             .border(1.dp, if (on) Fb.Acento else Color(0x992E8BFF), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (on) Color.White else Color(0xFF8FC7FF), modifier = Modifier.size(16.dp))
+        Icon(icon, null, tint = if (white) FocusInk else if (on) Color.White else Color(0xFF8FC7FF), modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, color = if (on) Color.White else Color(0xFFDBE4F6), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = if (white) FocusInk else if (on) Color.White else Color(0xFFDBE4F6), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         if (dir != null) Icon(
-            Icons.AutoMirrored.Outlined.Sort, null, tint = Color.White,
+            Icons.AutoMirrored.Outlined.Sort, null, tint = if (white) FocusInk else Color.White,
             modifier = Modifier.padding(start = 5.dp).size(15.dp).graphicsLayer { if (dir) scaleY = -1f },
         )
     }
@@ -455,14 +458,15 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
             )
             // Beta 67: si ya se sabe que hay una beta nueva, el mismo botón se pone rojo y abre el aviso para actualizar.
             val newer = update.latest?.beta?.takeIf { Updater.installed > 0 && it > Updater.installed }
+            val fs = rememberFill()
             Button(
                 // Nunca se desactiva (perdería el foco y la tele lo manda al menú): si está ocupado, lo dice.
                 onClick = {
                     if (newer != null) update.showDialog = true
                     else if (!update.checking) scope.launch { update.checkNow() }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = if (newer != null) Fb.Alerta else Fb.Acento, contentColor = Color.White),
-                modifier = first.focusRing(RoundedCornerShape(50)),
+                colors = fillColors(fs, bg = if (newer != null) Fb.Alerta else Fb.Acento),
+                modifier = first.fillFocus(fs).focusRing(RoundedCornerShape(50)),
             ) { Text(when { update.checking -> "Buscando…"; newer != null -> "Actualizar a la beta $newer"; else -> "Buscar actualizaciones" }) }
             update.message?.let { Text(it, color = Fb.Texto2) }
         }
@@ -479,13 +483,11 @@ private fun SizeCard() {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 UiSize.entries.forEach { sz ->
                     val on = SizePref.current == sz
+                    val fs = rememberFill()
                     Button(
                         onClick = { SizePref.set(ctx, sz) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
-                            contentColor = if (on) Color.White else Fb.AcentoSuave,
-                        ),
-                        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+                        colors = fillColors(fs, on),
+                        modifier = Modifier.fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
                     ) { Text(if (on) "✓ " + sz.label else sz.label) }
                 }
             }

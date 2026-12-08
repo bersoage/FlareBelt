@@ -419,13 +419,11 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                     1440 to "Una vez por día", Library.EVERY_MANUAL to "Solo a mano",
                 ).forEachIndexed { i, (v, label) ->
                     val on = Library.every == v
+                    val fs = rememberFill()
                     Button(
                         onClick = { Library.chooseEvery(v) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
-                            contentColor = if (on) Color.White else Fb.AcentoSuave,
-                        ),
-                        modifier = Modifier.keep(if (i == 0) "idx/modo/true" else "idx/modo/$v").focusRing(RoundedCornerShape(50)),
+                        colors = fillColors(fs, on),
+                        modifier = Modifier.fillFocus(fs).then(Modifier.keep(if (i == 0) "idx/modo/true" else "idx/modo/$v").focusRing(RoundedCornerShape(50))),
                     ) { Text(if (on) "✓ $label" else label) }
                 }
             }
@@ -437,13 +435,11 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                 },
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
+            val fs = rememberFill()
             Button(
                 onClick = { Library.chooseUsb(!Library.usbScan) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (Library.usbScan) Fb.Acento else Fb.AcentoSuaveFondo,
-                    contentColor = if (Library.usbScan) Color.White else Fb.AcentoSuave,
-                ),
-                modifier = Modifier.keep("idx/usb").focusRing(RoundedCornerShape(50)),
+                colors = fillColors(fs, Library.usbScan),
+                modifier = Modifier.fillFocus(fs).then(Modifier.keep("idx/usb").focusRing(RoundedCornerShape(50))),
             ) { Text(if (Library.usbScan) "✓ Al enchufar un USB" else "Al enchufar un USB") }
             val runs = Library.runs
             if (runs.isNotEmpty()) {
@@ -589,12 +585,10 @@ fun OpenSubsCard() {
 /** Botón de opción: siempre el mismo botón, solo cambia el color (así no se pierde el foco). */
 @Composable
 fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
+    val fs = rememberFill()
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (on) Fb.Acento else Fb.AcentoSuaveFondo,
-            contentColor = if (on) Color.White else Fb.AcentoSuave,
-        ),
-        modifier = Modifier.focusRing(RoundedCornerShape(50)),
+        colors = fillColors(fs, on),
+        modifier = Modifier.fillFocus(fs).focusRing(RoundedCornerShape(50)),
     ) { Text(if (on) "✓ $label" else label) }
 }
