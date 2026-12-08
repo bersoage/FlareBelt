@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -89,6 +90,23 @@ private object HeroState {
     /** Dónde quedó la fila Recientes: al volver de «Ver todas» o de una ficha, la tarjeta sigue ahí y recibe el foco. */
     val recentRow = androidx.compose.foundation.lazy.LazyListState()
     val genreRow = androidx.compose.foundation.lazy.LazyListState()
+    /** Beta 81: versión elegida con «+» en cada peli (índice en sus versiones). */
+    val pick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    /** Última tecla del control adentro del destacado: mientras se usa, no rota. */
+    var lastKey = 0L
+    var onPlus = false
+}
+
+/** La versión que muestra y reproduce el destacado: la elegida con «+», o la mejor disponible. */
+private fun heroVersion(m: Movie) = HeroState.pick[m.key]?.let { m.versions.getOrNull(it) }
+    ?: m.versions.firstOrNull { it.available } ?: m.versions.first()
+
+/** ¿La sinopsis está en castellano? (TMDb a veces solo la tiene en el idioma original). */
+private fun looksSpanish(t: String): Boolean {
+    val w = t.lowercase().split(' ', ',', '.', ';')
+    val es = w.count { it in setOf("el", "la", "los", "las", "de", "del", "que", "y", "en", "un", "una", "con", "para", "su", "se", "por") }
+    val en = w.count { it in setOf("the", "and", "of", "to", "a", "in", "his", "her", "with", "for", "is", "their", "an") }
+    return es >= en
 }
 
 /** Las pelis del destacado: las últimas que entraron, con fondo de TMDb. */
@@ -212,12 +230,15 @@ private fun GenreCard(g: GenreGroup, w: Dp) {
 
 @Composable
 private fun Hero(list: List<Movie>, compact: Boolean) {
-    var inside by remember { mutableStateOf(false) }
     val idx = HeroState.index.coerceIn(0, list.lastIndex)
-    // Rota cada 8 s; con el foco adentro se queda quieto (Reproducir no cambia de peli bajo el dedo).
-    LaunchedEffect(inside, list.size) {
-        if (inside || list.size < 2) return@LaunchedEffect
-        while (true) { delay(8000); HeroState.index = (HeroState.index + 1) % list.size }
+    // Beta 81: rota cada 8 s aunque el foco esté en Reproducir (Ber: «el banner no rota»). Se frena mientras se
+    // aprietan teclas adentro, y sobre «+» (que aparece solo en las pelis con más de una versión).
+    LaunchedEffect(list.size) {
+        if (list.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(8000)
+            if (System.currentTimeMillis() - HeroState.lastKey >= 8000 && !HeroState.onPlus) HeroState.index = (HeroState.index + 1) % list.size
+        }
     }
     val m = list[idx]
     val play = remember { FocusRequester() }
@@ -229,7 +250,8 @@ private fun Hero(list: List<Movie>, compact: Boolean) {
     }
     val h = if (compact) 250.dp else 330.dp
     Box(
-        Modifier.bleed(if (compact) 16.dp else 36.dp).height(h).onFocusChanged { inside = it.hasFocus },
+        Modifier.bleed(if (compact) 16.dp else 36.dp).height(h)
+            .onPreviewKeyEvent { HeroState.lastKey = System.currentTimeMillis(); false },
     ) {
         // Arte y textos con fundido; los botones, aparte y siempre los mismos.
         Crossfade(targetState = m, animationSpec = tween(900), label = "destacado") { mv ->
@@ -271,7 +293,7 @@ private val darkText = Shadow(Color(0xCC000000), Offset(0f, 3f), 18f)
 
 @Composable
 private fun HeroText(m: Movie, compact: Boolean) {
-    val best = m.versions.firstOrNull { it.available } ?: m.versions.first()
+    val v = heroVersion(m)
     Column(
         Modifier.padding(start = 36.dp, top = if (compact) 18.dp else 34.dp).widthIn(max = if (compact) 420.dp else 470.dp),
     ) {
@@ -280,54 +302,77 @@ private fun HeroText(m: Movie, compact: Boolean) {
             style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 30.sp else 40.sp,
                 lineHeight = if (compact) 32.sp else 42.sp, shadow = glowText),
         )
-        val dur = best.tech?.durationMs?.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min" }
-        val meta = listOfNotNull(m.year.ifBlank { null }, dur, m.rating.takeIf { it > 0 }?.let { "★ " + "%.1f".format(java.util.Locale("es"), it) })
-        if (meta.isNotEmpty()) Text(
-            meta.joinToString("  •  "), color = Color(0xFFC6D2EA), modifier = Modifier.padding(top = 8.dp),
-            style = TextStyle(fontSize = 15.sp, shadow = darkText),
-        )
-        val tags = best.tech?.badges().orEmpty()
-        if (tags.isNotEmpty()) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            tags.forEachIndexed { i, t -> Badge(if (t == "DV") "Dolby Vision" else t, i) }
-        }
-        if (m.overview.isNotBlank() && !compact) Text(
+        // Beta 81 (estilo que pasó Ber): año · género · duración.
+        InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, v.tech?.durationMs ?: 0)
+        InfoBadges(v, Modifier.padding(top = 10.dp))
+        if (m.overview.isNotBlank() && !compact && looksSpanish(m.overview)) Text(
             m.overview, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFFD4DCEE),
             style = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, shadow = darkText), modifier = Modifier.padding(top = 12.dp),
         )
     }
 }
 
-/** Insignia: la resolución en azul, el HDR en violeta (con brillo); el audio, solo texto. */
+/** «2024 · Ciencia ficción · 2h 46min», con puntitos chicos. */
 @Composable
-private fun Badge(text: String, i: Int) {
-    val hdr = text == "Dolby Vision" || text.startsWith("HDR") || text == "HLG"
-    val res = i == 0 && !hdr && (text.endsWith("K") || text.endsWith("p"))
-    if (!res && !hdr) {
-        Text(text, color = Color(0xFFE6ECF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        return
+fun InfoLine(year: String, genre: String?, durationMs: Long) {
+    val dur = durationMs.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) "${min / 60}h ${min % 60}min" else "${min}min" }
+    val parts = listOfNotNull(year.ifBlank { null }, genre, dur)
+    if (parts.isEmpty()) return
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        parts.forEachIndexed { i, t ->
+            if (i > 0) Box(Modifier.padding(horizontal = 9.dp).size(3.dp).background(Color(0xFFC6D2EA), RoundedCornerShape(50)))
+            Text(t, color = Color(0xFFE6ECF8), style = TextStyle(fontSize = 15.sp, shadow = darkText))
+        }
     }
-    val (a, b, g) = if (hdr) Triple(Color(0xFF9B7BFF), Color(0xFF5B3DDC), 0xAA7B5CFF) else Triple(Color(0xFF3AA0FF), Color(0xFF1F5FE8), 0xAA2E8BFF)
+}
+
+/** Insignias redondeadas: la resolución en azul, el HDR en violeta y el audio con su ícono (Atmos, 5.1…). */
+@Composable
+fun InfoBadges(v: app.flarebelt.scan.Version, modifier: Modifier = Modifier) {
+    val vid = v.tech?.video
+    val res = vid?.let { app.flarebelt.scan.resolutionLabel(it.width, it.height) }?.ifEmpty { null } ?: v.quality.ifEmpty { null }
+    val hdr = vid?.let { if (it.dvProfile > 0) "Dolby Vision" else it.hdr.ifEmpty { null } }
+    val audio = v.tech?.audio.orEmpty()
+    val au = when {
+        audio.any { it.atmos } -> "Dolby Atmos"
+        else -> audio.maxOfOrNull { it.channels }?.takeIf { it >= 6 }?.let { app.flarebelt.scan.channelsLabel(it) }
+    }
+    if (res == null && hdr == null && au == null) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        res?.let { InfoPill(it, Color(0xFF3AA0FF), Color(0xFF1F5FE8), 0xAA2E8BFF) }
+        hdr?.let { InfoPill(it, Color(0xFF9B7BFF), Color(0xFF5B3DDC), 0xAA7B5CFF) }
+        au?.let {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.SurroundSound, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text(it, color = Color(0xFFE6ECF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(start = 5.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoPill(text: String, a: Color, b: Color, g: Long) {
     Text(
-        text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,
+        text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
         modifier = Modifier
             .drawBehind {
                 drawIntoCanvas { c ->
                     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = g.toInt(); setShadowLayer(9.dp.toPx(), 0f, 0f, g.toInt())
+                        color = g.toInt(); setShadowLayer(8.dp.toPx(), 0f, 0f, g.toInt())
                     }
-                    val r = 6.dp.toPx()
+                    val r = size.height / 2
                     c.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
                 }
             }
-            .background(Brush.linearGradient(listOf(a, b)), RoundedCornerShape(6.dp))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .background(Brush.linearGradient(listOf(a, b)), RoundedCornerShape(50))
+            .padding(horizontal = 11.dp, vertical = 3.dp),
     )
 }
 
 @Composable
 private fun HeroButtons(m: Movie, play: FocusRequester, compact: Boolean, modifier: Modifier) {
     val scope = rememberCoroutineScope()
-    val best = m.versions.firstOrNull { it.available } ?: m.versions.first()
+    val best = heroVersion(m)
     val w = m.watch
     val started = w?.started == true
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -341,6 +386,11 @@ private fun HeroButtons(m: Movie, play: FocusRequester, compact: Boolean, modifi
         }
         HeroButton("Más info", Icons.Outlined.Info, strong = false, me = Nav.mark("destacado/" + m.key)) {
             Nav.open(Level.MovieL(m.key), "destacado/" + m.key)
+        }
+        // Beta 81: «+» pasa a la versión siguiente (4K DV → 1080p…); el número dice cuántas hay.
+        if (m.versions.size > 1) PlusButton(m.versions.size) {
+            val cur = m.versions.indexOf(best).coerceAtLeast(0)
+            HeroState.pick[m.key] = (cur + 1) % m.versions.size
         }
     }
 }
@@ -439,3 +489,20 @@ fun Modifier.fadeSides(width: Dp = 34.dp): Modifier = graphicsLayer { compositin
         val f = (width.toPx() / size.width).coerceIn(0f, 0.3f)
         drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }
+
+/** Botón redondo «+» de versiones, de vidrio, con el número de versiones. */
+@Composable
+private fun PlusButton(n: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.size(42.dp).onFocusChanged { HeroState.onPlus = it.isFocused }.focusRing(shape)
+            .background(Color(0x22FFFFFF), shape).border(1.dp, Color(0x44FFFFFF), shape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Text(
+            "$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopEnd).background(Fb.Acento, RoundedCornerShape(50)).padding(horizontal = 5.dp),
+        )
+    }
+}

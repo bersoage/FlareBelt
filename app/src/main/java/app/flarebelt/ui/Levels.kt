@@ -374,12 +374,13 @@ internal fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false
 @Composable
 private fun Head(
     poster: String, title: String, lines: List<String>, overview: String, compact: Boolean,
-    below: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
+    below: @Composable () -> Unit = {}, info: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Big(poster, title, compact)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            info()
             lines.forEach { Text(it, color = Fb.Texto2) }
             if (overview.isNotBlank()) Text(overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp))
@@ -590,13 +591,18 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         Head(
             m.poster, m.title,
             listOfNotNull(
-                listOfNotNull(m.year.ifEmpty { null }, if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null).joinToString(" · ").ifEmpty { null },
+                if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null,
                 if (m.original.isNotBlank() && m.original != m.title) "Título original: ${m.original}" else null,
                 if (m.releaseDate.isNotBlank()) "Estreno: ${fecha(m.releaseDate)}" else null,
                 if (m.manual) "Corregida a mano" else null,
             ),
             m.overview, compact,
             below = { VersionPicker(m.versions, sel) { pick = it.fingerprint } },
+            // Beta 81: año · género · duración e insignias, como en el destacado.
+            info = {
+                InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, sel.tech?.durationMs ?: 0)
+                InfoBadges(sel, Modifier.padding(top = 4.dp, bottom = 4.dp))
+            },
         ) {
             PlayButtons(sel, m.watch, m.key, m.title, first, scope)
             Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
