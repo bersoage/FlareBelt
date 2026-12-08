@@ -83,7 +83,14 @@ fun FlareTheme(content: @Composable () -> Unit) {
         labelMedium = base.labelMedium.copy(fontFamily = Inter),
         labelSmall = base.labelSmall.copy(fontFamily = Inter),
     )
-    MaterialTheme(colorScheme = colors, typography = typo, content = content)
+    // Beta 79: sin el margen invisible de Material alrededor de los botones (en la tele no hace falta): así el foco
+    // queda justo en el borde del botón y no se ve un segundo óvalo más grande.
+    MaterialTheme(colorScheme = colors, typography = typo) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified,
+            content = content,
+        )
+    }
 }
 
 /**
@@ -99,13 +106,15 @@ fun Modifier.focusRing(shape: Shape = RoundedCornerShape(16.dp), grow: Boolean =
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
         .graphicsLayer { scaleX = s; scaleY = s }
         .drawBehind { if (focused) neon(shape, wide = grow) }
-        .padding(3.dp)
+        // Beta 79 (estilo Dune): en carátulas y tarjetas, un hueco oscuro entre la imagen y la luz; en botones,
+        // la luz ES el borde del botón (misma forma y tamaño).
+        .then(if (grow) Modifier.padding(4.dp) else Modifier)
 }
 
 /** Brillo neón: dos halos difuminados (uno ancho y suave, otro corto e intenso) y el borde celeste encima. */
 // [wide]: en tarjetas el halo es grande; en botones, más corto, para que no lo corte el borde de un cartel o una lista.
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.neon(shape: Shape, wide: Boolean) {
-    val w = 3.dp.toPx()
+    val w = 2.2.dp.toPx()
     // El trazo va apenas adentro del borde, como el `border` de antes.
     val inner = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
     val path = androidx.compose.ui.graphics.Path().apply {
@@ -116,8 +125,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.neon(shape: Shape, 
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE; strokeWidth = w; color = 0xFF2E8BFF.toInt()
         }
-        p.setShadowLayer((if (wide) 24 else 12).dp.toPx(), 0f, 0f, 0x992E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
-        p.setShadowLayer((if (wide) 9 else 5).dp.toPx(), 0f, 0f, 0xEE2E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
-        p.clearShadowLayer(); p.color = 0xFF9FD8FF.toInt(); c.nativeCanvas.drawPath(path, p)
+        // Halo ancho y suave, otro corto e intenso, y la línea casi blanca encima (como la carátula de Dune).
+        p.setShadowLayer((if (wide) 26 else 14).dp.toPx(), 0f, 0f, 0x882E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.setShadowLayer((if (wide) 8 else 5).dp.toPx(), 0f, 0f, 0xFF2E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.clearShadowLayer(); p.color = 0xFFCFEBFF.toInt(); c.nativeCanvas.drawPath(path, p)
     }
 }

@@ -350,7 +350,7 @@ private fun HeroButtons(m: Movie, play: FocusRequester, compact: Boolean, modifi
 private fun HeroButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, strong: Boolean, me: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
-        me.focusRing(shape, grow = true)
+        me.focusRing(shape)
             .then(if (strong) Modifier.drawBehind { menuPill(this) } else Modifier.background(Color(0x22FFFFFF), shape).border(1.dp, Color(0x44FFFFFF), shape))
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
