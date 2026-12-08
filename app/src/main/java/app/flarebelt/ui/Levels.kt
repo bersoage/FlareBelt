@@ -1101,7 +1101,7 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
         val cancel = remember { FocusRequester() }
         LaunchedEffect(list) { kotlinx.coroutines.delay(150); runCatching { cancel.requestFocus() } }
         AlertDialog(
-            onDismissRequest = { copies = null }, containerColor = Fb.Superficie,
+            onDismissRequest = { copies = null }, containerColor = Fb.Superficie, tonalElevation = 0.dp,
             title = { Text("Eliminar archivo", color = Fb.Texto) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1109,7 +1109,19 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
                     if (list.isEmpty()) Text("No está en ninguna fuente conectada.", color = Fb.Empezada)
                     else if (list.size > 1) Text("Está en ${list.size} lugares: elegí de cuál borrarlo.", color = Fb.Texto2)
                     list.forEach { c ->
-                        if (c.canDelete) TextButton(onClick = { copies = null; sure = c }, modifier = Modifier.focusRing()) { Text("Borrar de ${c.where}") }
+                        // Beta 92: la fuente en letra normal y la ruta entera abajo, bien chica (antes no entraba).
+                        if (c.canDelete) {
+                            val source = c.where.substringBefore(": ")
+                            val path = c.where.substringAfter(": ", "")
+                            Column(
+                                Modifier.fillMaxWidth().focusRing(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                                    .glass(RoundedCornerShape(12.dp)).clickable { copies = null; sure = c }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                            ) {
+                                Text("Borrar de $source", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                if (path.isNotBlank()) Text(path, color = Fb.Texto2, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
+                            }
+                        }
                         else Text("${c.where}\n${c.why}: no se puede borrar.", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
                     }
                 }
