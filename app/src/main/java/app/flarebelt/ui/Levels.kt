@@ -1034,6 +1034,9 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
         onNo = { quit = false },
     )
     copies?.let { list ->
+        // Beta 72: el foco arranca en «Cancelar», no en «Borrar de…» (un OK de más no tiene que llevar a borrar).
+        val cancel = remember { FocusRequester() }
+        LaunchedEffect(list) { kotlinx.coroutines.delay(150); runCatching { cancel.requestFocus() } }
         AlertDialog(
             onDismissRequest = { copies = null }, containerColor = Fb.Superficie,
             title = { Text("Eliminar archivo", color = Fb.Texto) },
@@ -1048,7 +1051,7 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRequester(cancel).focusRing()) { Text("Cancelar") } },
         )
     }
     // Sí / No con el foco en "No": un OK de más con el control no borra nada (beta 27).
