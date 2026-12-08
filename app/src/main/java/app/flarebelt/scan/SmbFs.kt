@@ -96,6 +96,10 @@ class SmbFs(host: String, private val share: String, private val root: String, u
 
     private fun smb(path: String) = joinPath(root, path).replace('/', '\\')
 
+    /** Beta 87: la más vieja entre creación y modificación (copiado de C a D, la de creación es la de la copia). */
+    private fun com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation.downloaded(): Long =
+        listOf(creationTime?.toEpochMillis() ?: 0L, lastWriteTime?.toEpochMillis() ?: 0L).filter { it > 0 }.minOrNull() ?: 0L
+
     override fun rootExists() = root.isBlank() || disk.folderExists(smb(""))
 
     override fun list(dir: String): Pair<List<String>, List<Listed>> {
@@ -104,7 +108,7 @@ class SmbFs(host: String, private val share: String, private val root: String, u
         for (f in disk.list(smb(dir))) {
             if (f.skip()) continue
             val p = joinPath(dir, f.fileName)
-            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else if (isVideo(f.fileName)) files += Listed(p, f.endOfFile)
+            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else if (isVideo(f.fileName)) files += Listed(p, f.endOfFile, f.downloaded())
         }
         return dirs.sortedWith(collator) to files
     }
@@ -115,7 +119,7 @@ class SmbFs(host: String, private val share: String, private val root: String, u
         for (f in disk.list(smb(dir))) {
             if (f.skip()) continue
             val p = joinPath(dir, f.fileName)
-            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else files += Listed(p, f.endOfFile)
+            if (f.isDir()) { if (!f.fileName.endsWith("$")) dirs += p } else files += Listed(p, f.endOfFile, f.downloaded())
         }
         return dirs.sortedWith(collator) to files
     }

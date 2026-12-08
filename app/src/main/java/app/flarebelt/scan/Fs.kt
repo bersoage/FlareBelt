@@ -3,8 +3,18 @@ package app.flarebelt.scan
 import java.io.Closeable
 import java.io.InputStream
 
-/** Un archivo de video encontrado en una fuente. [path] es relativo a la raíz de la fuente, con "/". */
-data class Listed(val path: String, val size: Long)
+/**
+ * Un archivo de video encontrado en una fuente. [path] es relativo a la raíz de la fuente, con "/".
+ * [modified] (beta 87): cuándo se bajó, según el disco (0 = no se sabe). Ver [downloadDate].
+ */
+data class Listed(val path: String, val size: Long, val modified: Long = 0)
+
+/**
+ * Beta 87: la fecha de "agregada" es la de la descarga, no la del escaneo. La más vieja entre lo que ya
+ * sabíamos y lo que dice el disco; fechas absurdas (antes del 2000 o en el futuro) no cuentan.
+ */
+fun downloadDate(known: Long, modified: Long, now: Long = System.currentTimeMillis()): Long =
+    if (modified in 946_684_800_000L..now && modified < known) modified else known
 
 /** Formatos que indexa FlareBelt (docs/REQUISITOS.md). */
 val VIDEO_EXT = setOf("mkv", "mp4")

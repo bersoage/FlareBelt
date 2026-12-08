@@ -16,7 +16,7 @@ class LocalFs(private val root: File) : SourceFs {
         val d = if (dir.isEmpty()) root else File(root, dir)
         val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
         val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") }.map { joinPath(dir, it.name) }.sortedWith(collator)
-        val files = all.filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }.map { Listed(joinPath(dir, it.name), it.length()) }
+        val files = all.filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
     }
 
@@ -24,7 +24,7 @@ class LocalFs(private val root: File) : SourceFs {
         val d = if (dir.isEmpty()) root else File(root, dir)
         val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
         val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") }.map { joinPath(dir, it.name) }.sortedWith(collator)
-        val files = all.filter { it.isFile && !it.name.startsWith(".") }.map { Listed(joinPath(dir, it.name), it.length()) }
+        val files = all.filter { it.isFile && !it.name.startsWith(".") }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
     }
 

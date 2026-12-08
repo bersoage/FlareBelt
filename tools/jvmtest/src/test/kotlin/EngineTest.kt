@@ -36,6 +36,30 @@ class EngineTest {
         assertEquals(added, st.files.first { it.path == "b/Peli.mkv" }.addedAt) // conserva la fecha
     }
 
+    /** Beta 87: "agregada" = fecha de descarga (la del archivo), también para lo que ya estaba indexado. */
+    @Test fun fechaDeDescarga() = runBlocking {
+        val d = tmp()
+        mk(d, "Vieja.mkv", "x"); mk(d, "Nueva.mkv", "y")
+        val jan2024 = 1_704_067_200_000L
+        val now0 = 1_780_000_000_000L
+        var now = now0
+        val clk = { now++ }
+        val st = MemStore(); val fs = LocalFs(d)
+        // Primer escaneo antes de saber la fecha: queda la del escaneo.
+        File(d, "Vieja.mkv").setLastModified(now0 + 5_000_000)
+        runPass(fs, newPass(1, clk(), false), st, ScanControl(), hash, clk)
+        assertTrue(st.files.first { it.path == "Vieja.mkv" }.addedAt >= now0)
+        // El archivo dice que se bajó en enero 2024: el próximo escaneo lo corrige.
+        File(d, "Vieja.mkv").setLastModified(jan2024)
+        now += 10_000_000
+        runPass(fs, newPass(1, clk(), false), st, ScanControl(), hash, clk)
+        assertEquals(jan2024, st.files.first { it.path == "Vieja.mkv" }.addedAt)
+        // Una fecha absurda (1970) o en el futuro no cuenta.
+        assertEquals(5L * 86400_000 + now0, downloadDate(5L * 86400_000 + now0, 0, now))
+        assertEquals(now0, downloadDate(now0, 1000, now))
+        assertEquals(now0, downloadDate(now0, now + 1, now))
+    }
+
     @Test fun pausarYSeguirDondeQuedo() = runBlocking {
         val d = tmp()
         for (i in 1..5) mk(d, "c$i/v$i.mkv", "x")

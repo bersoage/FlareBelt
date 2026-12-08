@@ -89,9 +89,10 @@ suspend fun runPass(
             val k = known[l.path]
             val now = clock()
             if (k != null && k.size == l.size) {
-                // Ya estaba: solo se marca como visto (una vez por pasada).
-                if (k.lastSeen < start.passStart || k.missing) {
-                    val u = k.copy(lastSeen = now, missing = false, keepMissing = false)
+                // Ya estaba: solo se marca como visto (una vez por pasada). Beta 87: y se corrige a la fecha de descarga.
+                val dl = downloadDate(k.addedAt, l.modified, now)
+                if (k.lastSeen < start.passStart || k.missing || dl < k.addedAt) {
+                    val u = k.copy(lastSeen = now, missing = false, keepMissing = false, addedAt = dl)
                     updates += u; known[l.path] = u
                 }
                 videos++
@@ -102,13 +103,13 @@ suspend fun runPass(
                 skipped -= l.path
                 if (k != null) {
                     // Mismo nombre, otro contenido: conserva su fecha.
-                    val u = k.copy(size = l.size, fingerprint = fp, lastSeen = now, missing = false, keepMissing = false)
+                    val u = k.copy(size = l.size, fingerprint = fp, lastSeen = now, missing = false, keepMissing = false, addedAt = downloadDate(k.addedAt, l.modified, now))
                     updates += u; known[l.path] = u; changed++
                 } else {
                     // Nuevo (o movido / copia de algo que ya estaba: conserva la fecha más vieja de esa huella).
                     val pending = inserts.firstOrNull { it.fingerprint == fp }?.addedAt
                     val row = FileRow(sourceId = sid, path = l.path, size = l.size, fingerprint = fp,
-                        addedAt = pending ?: store.firstAdded(fp) ?: now, lastSeen = now)
+                        addedAt = downloadDate(pending ?: store.firstAdded(fp) ?: now, l.modified, now), lastSeen = now)
                     inserts += row; known[l.path] = row; added++
                 }
                 videos++
