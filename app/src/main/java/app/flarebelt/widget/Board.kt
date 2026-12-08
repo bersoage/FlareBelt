@@ -4,6 +4,8 @@ import android.content.Context
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.SoonRepo
 import app.flarebelt.scan.countdown
+import app.flarebelt.scan.soonDay
+import app.flarebelt.scan.soonList
 import app.flarebelt.simkl.Simkl
 import app.flarebelt.tmdb.Tmdb
 import kotlinx.coroutines.flow.first
@@ -165,14 +167,17 @@ object Board {
                 SoonRepo.init(ctx)
                 val zone = ZoneId.systemDefault()
                 val now = System.currentTimeMillis()
-                SoonRepo.items.sortedBy { it.airDate }.map { u ->
+                // Beta 89: el mismo orden que la pantalla Próximamente (lo que sale antes primero, sin fecha al final).
+                soonList(SoonRepo.items, now, zone).map { u ->
                     val key = "t${u.tmdbId}"
+                    val announced = u.season > 0
                     val (n, unit) = countdown(u, now, zone)
                     Row(
                         id = "${u.tmdbId}:${u.season}:${u.episode}",
                         title = u.title,
-                        sub = "T%02d E%02d".format(u.season, u.episode) + if (u.name.isNotBlank()) " · ${u.name}" else "",
-                        right = "$n $unit".trim(),
+                        sub = if (!announced) "Sin capítulo anunciado"
+                            else "T%02d E%02d".format(u.season, u.episode) + if (u.name.isNotBlank()) " · ${u.name}" else "",
+                        right = if (announced && soonDay(u, zone) != null) "$n $unit".trim() else "",
                         poster = poster(key, if (u.poster.startsWith("http")) u.poster else Tmdb.poster(u.poster, 154)),
                         open = if (key in titles) key else page(u.tmdbId, true),
                         mark = null,
