@@ -465,8 +465,10 @@ private fun InfoBox(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 3.dp, horizontal = 4.dp)) {
-        Text(label, color = Fb.Texto2, modifier = Modifier.width(150.dp))
+    // Beta 93: la fila se ilumina entera, pero para el control está a la izquierda (lo enfocable es el nombre):
+    // así, al bajar, el foco va a lo de abajo a la izquierda (un botón chico) y no a la fila siguiente del medio.
+    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).padding(vertical = 3.dp, horizontal = 4.dp)) {
+        Text(label, color = Fb.Texto2, modifier = Modifier.width(150.dp).focusable())
         Text(value, color = Fb.Texto, modifier = Modifier.weight(1f))
     }
 }
@@ -478,8 +480,8 @@ private fun Table(head: List<String>, weights: List<Float>, rows: List<List<Stri
         head.forEachIndexed { i, h -> Text(h, color = Fb.Texto2, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(weights[i])) }
     }
     rows.forEach { r ->
-        Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
-            r.forEachIndexed { i, c -> Text(c, color = Fb.Texto, modifier = Modifier.weight(weights[i])) }
+        Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).padding(vertical = 4.dp, horizontal = 4.dp)) {
+            r.forEachIndexed { i, c -> Text(c, color = Fb.Texto, modifier = Modifier.weight(weights[i]).then(if (i == 0) Modifier.focusable() else Modifier)) }
         }
     }
 }
@@ -543,8 +545,8 @@ private fun TechPanel(v: Version) {
             @Composable fun grid(idx: List<Int>) {
                 val rows = (idx.size + 2) / 3
                 for (r in 0 until rows) {
-                    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).focusable().padding(vertical = 4.dp, horizontal = 4.dp)) {
-                        for (c in 0 until 3) Text(idx.getOrNull(c * rows + r)?.let { cells[it] }.orEmpty(), color = Fb.Texto, modifier = Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().focusRing(RoundedCornerShape(8.dp)).padding(vertical = 4.dp, horizontal = 4.dp)) {
+                        for (c in 0 until 3) Text(idx.getOrNull(c * rows + r)?.let { cells[it] }.orEmpty(), color = Fb.Texto, modifier = Modifier.weight(1f).then(if (c == 0) Modifier.focusable() else Modifier))
                     }
                 }
             }
