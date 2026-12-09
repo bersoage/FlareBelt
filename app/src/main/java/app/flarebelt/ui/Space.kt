@@ -22,7 +22,7 @@ import androidx.compose.ui.res.imageResource
  * sin deformarse. Si sobra a lo ancho (celular parado) se recorta corrida a la derecha, donde está la nebulosa.
  */
 @androidx.compose.runtime.Composable
-fun Modifier.spaceBackground(): Modifier {
+fun Modifier.spaceBackground(veil: Float = 0f): Modifier {
     val img = androidx.compose.ui.graphics.ImageBitmap.imageResource(app.flarebelt.R.drawable.fondo_nebulosa)
     return drawBehind {
         drawRect(Fb.Fondo)
@@ -35,6 +35,8 @@ fun Modifier.spaceBackground(): Modifier {
             dstSize = androidx.compose.ui.unit.IntSize(dw.toInt() + 1, dh.toInt() + 1),
             filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
         )
+        // Beta 100: en el teléfono la nebulosa va más apagada, con un velo azul noche.
+        if (veil > 0f) drawRect(Color(0xFF020612).copy(alpha = veil))
     }
 }
 

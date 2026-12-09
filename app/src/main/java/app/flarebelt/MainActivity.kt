@@ -54,7 +54,10 @@ import app.flarebelt.ui.spaceBackground
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -500,43 +503,40 @@ private fun PickPlayer(p: Player.Pick) {
 }
 
 /**
- * Teléfono (beta 61): abajo Inicio, Pelis, Series, Buscar y «Más» (Sagas, Empezadas, Próximamente, Index y Ajustes,
- * en tarjetas grandes para el dedo). Atrás cierra la ficha, después «Más» y después vuelve a Inicio.
+ * Teléfono (beta 100, diseño C de Ber): arriba el logo (es Inicio), la lupa (Buscar) y los botones Pelis, Series,
+ * Empezadas y Próximamente; abajo Inicio, Sagas, Index y Ajustes. El encabezado queda fijo y se funde con un
+ * degradado, sin cortes de caja. El fondo de nebulosa va oscurecido al 75 % con azul noche.
+ * Atrás cierra la ficha y después vuelve a Inicio.
  */
-private val phoneMain = listOf(Section.INICIO, Section.PELIS, Section.SERIES, Section.BUSCAR)
-private val phoneMore = listOf(Section.SAGAS, Section.EMPEZADAS, Section.PROXIMAMENTE, Section.INDEX, Section.AJUSTES)
+private val phoneNav = listOf(Section.INICIO, Section.SAGAS, Section.INDEX, Section.AJUSTES)
+private val phoneChips = listOf(Section.PELIS, Section.SERIES, Section.EMPEZADAS, Section.PROXIMAMENTE)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {
     var section by rememberSaveable { mutableStateOf(Section.INICIO) }
-    var more by rememberSaveable { mutableStateOf(false) }
-    val list = remember(section, more) { LazyListState() }
+    val list = remember(section) { LazyListState() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var headerH by remember { mutableStateOf(0.dp) }
     val navColors = NavigationBarItemDefaults.colors(
         selectedIconColor = Fb.AcentoSuave, selectedTextColor = Fb.Texto,
         indicatorColor = Fb.AcentoSuaveFondo,
         unselectedIconColor = Fb.Texto2, unselectedTextColor = Fb.Texto2,
     )
     Scaffold(
-        modifier = Modifier.spaceBackground(),
+        modifier = Modifier.spaceBackground(veil = 0.75f),
         containerColor = Color.Transparent,
         bottomBar = {
             NavigationBar(containerColor = Fb.Menu) {
-                phoneMain.forEach { s ->
+                phoneNav.forEach { s ->
                     NavigationBarItem(
-                        selected = s == section && !more,
-                        onClick = { section = s; more = false; Nav.clear() },
+                        // Inicio queda marcado también en las secciones de arriba (Pelis, Series, Buscar...).
+                        selected = if (s == Section.INICIO) section !in phoneNav || section == Section.INICIO else s == section,
+                        onClick = { section = s; Nav.clear() },
                         icon = { Icon(s.icon, null) },
                         label = { Text(s.label, maxLines = 1) },
                         colors = navColors,
                     )
                 }
-                NavigationBarItem(
-                    selected = more || section in phoneMore,
-                    onClick = { more = true; Nav.clear() },
-                    icon = { Icon(androidx.compose.material.icons.Icons.Outlined.MoreHoriz, null) },
-                    label = { Text("Más", maxLines = 1) },
-                    colors = navColors,
-                )
             }
         },
     ) { pad ->
@@ -545,7 +545,6 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
         LaunchedEffect(fromWidget) {
             val w = fromWidget ?: return@LaunchedEffect
             app.flarebelt.widget.WidgetNav.pending = null
-            more = false
             when {
                 w == app.flarebelt.widget.WidgetNav.LOGIN -> {
                     Nav.clear(); section = Section.AJUSTES
@@ -555,45 +554,84 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                 w.startsWith("t") -> { Nav.clear(); Nav.open(app.flarebelt.ui.Level.ShowL(w)) }
             }
         }
-        BackHandler(enabled = Nav.stack.isNotEmpty() || more || section != Section.INICIO) {
-            when {
-                Nav.stack.isNotEmpty() -> Nav.back()
-                more -> more = false
-                else -> section = Section.INICIO
-            }
+        BackHandler(enabled = Nav.stack.isNotEmpty() || section != Section.INICIO) {
+            if (Nav.stack.isNotEmpty()) Nav.back() else section = Section.INICIO
         }
-        Box(Modifier.fillMaxSize().padding(pad)) {
+        val top = pad.calculateTopPadding()
+        Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
             if (Nav.stack.isEmpty()) {
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = top + headerH + 4.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (more) {
-                        item { Text("Más", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-                        phoneMore.forEach { s ->
-                            item(key = "mas/" + s.name) {
-                                Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Fb.Superficie)
-                                        .clickable { section = s; more = false }.padding(horizontal = 18.dp, vertical = 20.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    Icon(s.icon, null, tint = if (s == section) Fb.AcentoSuave else Fb.Texto2)
-                                    Text(s.label, color = Fb.Texto, style = MaterialTheme.typography.titleLarge)
-                                }
-                            }
-                        }
-                    } else {
-                        item {
-                            if (section == Section.INICIO) Logo(30)
-                            else Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-                        }
-                        sectionItems(section, update, lib, compact = true, first = Modifier)
+                    if (section in phoneNav && section != Section.INICIO) item {
+                        Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
                     }
+                    sectionItems(section, update, lib, compact = true, first = Modifier)
                 }
+                PhoneHeader(
+                    section = section,
+                    onSection = { section = it; Nav.clear() },
+                    modifier = Modifier.fillMaxWidth()
+                        .onSizeChanged { headerH = with(density) { it.height.toDp() } - top - 22.dp }
+                        .drawBehind {
+                            // Degradado, no franja: oscuro arriba y se desvanece hacia el contenido.
+                            drawRect(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to Color(0xF2020612), 0.7f to Color(0xD9020612), 1f to Color.Transparent,
+                                ),
+                            )
+                        }
+                        .padding(top = top),
+                )
             } else {
-                LevelScreen(lib.lib, compact = true)
+                Box(Modifier.fillMaxSize().padding(top = top)) { LevelScreen(lib.lib, compact = true) }
+            }
+        }
+    }
+}
+
+/** Encabezado fijo del teléfono: logo (Inicio), lupa (Buscar) y los cuatro botones al 75 % (pedido de Ber). */
+@Composable
+private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier: Modifier) {
+    Column(modifier.padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 22.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp)).focusRing(RoundedCornerShape(10.dp))
+                    .clickable { onSection(Section.INICIO) }.padding(vertical = 4.dp, horizontal = 2.dp),
+            ) { Logo(24) }
+            Spacer(Modifier.weight(1f))
+            val buscando = section == Section.BUSCAR
+            Box(
+                Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .focusRing(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (buscando) Fb.Acento else Color(0x66000000))
+                    .border(1.dp, if (buscando) Fb.Acento else Color(0x26FFFFFF), androidx.compose.foundation.shape.CircleShape)
+                    .clickable { onSection(Section.BUSCAR) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Section.BUSCAR.icon, "Buscar", tint = if (buscando) Color(0xFF00131F) else Color.White, modifier = Modifier.size(22.dp)) }
+        }
+        Row(
+            Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            phoneChips.forEach { s ->
+                val on = s == section
+                val shape = RoundedCornerShape(12.dp)
+                Text(
+                    s.label,
+                    color = if (on) Color(0xFF00131F) else Fb.Texto,
+                    fontSize = 9.5.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    modifier = Modifier.clip(shape).focusRing(shape)
+                        .background(if (on) Fb.Acento else Color(0x59000000))
+                        .border(1.dp, if (on) Fb.Acento else Color(0x30FFFFFF), shape)
+                        .clickable { onSection(s) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
         }
     }
