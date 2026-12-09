@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.flarebelt.data.SourceRow
 import app.flarebelt.data.WatchRow
@@ -67,7 +68,7 @@ internal fun HomeBackdrop(path: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
-                alpha = 0.42f
+                alpha = 0.64f
             }
             .drawWithContent {
                 drawContent()
@@ -104,7 +105,9 @@ internal fun TvHomeHeader(sources: List<SourceRow>) {
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Inicio", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Inicio", style = MaterialTheme.typography.displaySmall, color = Fb.Texto)
+        }
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 sourceStatus,
@@ -135,11 +138,20 @@ internal fun ViewingProgress(watch: WatchRow, modifier: Modifier = Modifier) {
     }
 }
 
-internal fun LazyListScope.tvContinueRow(list: List<Any>, scroll: LazyListState, onBackdrop: (String) -> Unit) {
+internal fun LazyListScope.tvHomeShelf(
+    shelfKey: String,
+    title: String,
+    list: List<Any>,
+    scroll: LazyListState,
+    onBackdrop: (String) -> Unit,
+    showProgress: Boolean,
+) {
     if (list.isEmpty()) return
-    val keys = list.map { title -> "seguir/" + if (title is Movie) title.key else (title as Show).key }
-    item(key = "h/seguir") { Header("Seguir viendo") }
-    item(key = "r/seguir") {
+    val keys = list.map { item -> "$shelfKey/" + if (item is Movie) item.key else (item as Show).key }
+    item(key = "h/$shelfKey") {
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+    }
+    item(key = "r/$shelfKey") {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 16.dp
             val cardWidth = (maxWidth - gap * 2) / 3
@@ -149,19 +161,22 @@ internal fun LazyListScope.tvContinueRow(list: List<Any>, scroll: LazyListState,
                     val modifier = Modifier.width(cardWidth).keep(key, keys.getOrNull(index + 1), keys.getOrNull(index - 1))
                     when (item) {
                         is Movie -> ContinueCard(
-                            item.title, item.backdrop, item.poster, item.watch,
-                            if (item.available) null else "Fuente desconectada", key, modifier, onBackdrop,
+                            item.title, item.backdrop, item.poster, item.watch?.takeIf { showProgress && it.started },
+                            if (!item.available) "Fuente desconectada" else item.year.takeUnless { showProgress || it.isBlank() },
+                            key, modifier, onBackdrop,
                         ) { Nav.open(Level.MovieL(item.key), key) }
                         is Show -> {
                             val next = item.episodes.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 }
                                 ?: item.episodes.firstOrNull { !it.watched }
-                            val episode = next?.let { "T${it.season} · E${it.number}" }
+                            val episode = (if (showProgress) next else item.latest)?.let { "T${it.season} · E${it.number}" }
+                            val available = if (showProgress && next != null) next.versions.any { it.available }
+                                else item.episodes.any { e -> e.versions.any { it.available } }
                             val detail = listOfNotNull(
                                 episode,
-                                if (next?.versions?.any { it.available } == false) "Fuente desconectada" else null,
+                                if (!available) "Fuente desconectada" else null,
                             ).joinToString(" · ").ifEmpty { null }
                             ContinueCard(
-                                item.title, item.backdrop, item.poster, next?.watch?.takeIf { it.started },
+                                item.title, item.backdrop, item.poster, next?.watch?.takeIf { showProgress && it.started },
                                 detail, key, modifier, onBackdrop,
                             ) { Nav.open(Level.ShowL(item.key), key) }
                         }
@@ -207,7 +222,7 @@ private fun ContinueCard(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val subtitle = listOfNotNull(detail, watch?.let(::remainingTime)).joinToString(" · ")
             if (subtitle.isNotBlank()) {
                 Text(subtitle, color = Color(0xFFDBE4F6), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

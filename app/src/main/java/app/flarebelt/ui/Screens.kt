@@ -210,7 +210,7 @@ fun LazyListScope.sectionItems(
             val cinematic = continueScroll != null
             if (cinematic) item(key = "inicio-estado") { TvHomeHeader(lib.sources) }
             if (hero.isNotEmpty() || (cinematic && (l.movies.isNotEmpty() || l.shows.isNotEmpty()))) {
-                if (compact || continuing.isEmpty()) heroItem(Section.INICIO, l, compact)
+                if (!cinematic) heroItem(Section.INICIO, l, compact)
                 val st = listOfNotNull(Library.status, Library.tmdb, Library.analyzing)
                 if (st.isNotEmpty()) item(key = "estado") { Text(st.joinToString(" · "), color = Fb.AcentoSuave) }
             } else item {
@@ -232,17 +232,29 @@ fun LazyListScope.sectionItems(
             if (!cinematic && lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
             val cols = if (compact) 3 else 6
             // Seguir viendo: pelis y series empezadas, la última que se vio primero.
-            if (continueScroll != null) tvContinueRow(continuing, continueScroll, onHomeBackdrop)
-            else posterRow("seguir", "Seguir viendo", continuing, cols)
             // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
             val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
                 .sortedByDescending { it.first }.take(cols).map { it.second }
             val backdrop = onHomeBackdrop.takeIf { cinematic }
-            posterRow("recientes", "Recién agregadas", recent, cols, backdrop)
-            // Conserva el destacado configurable sin desplazar la fila de reproducción.
-            if (cinematic && continuing.isNotEmpty() && hero.isNotEmpty()) heroItem(Section.INICIO, l, compact)
+            if (continueScroll != null) {
+                val hasProgress = continuing.isNotEmpty()
+                tvHomeShelf(
+                    if (hasProgress) "seguir" else "recientes-panoramicas",
+                    if (hasProgress) "Seguir viendo" else "Recién agregadas",
+                    if (hasProgress) continuing else recent,
+                    continueScroll, onHomeBackdrop, showProgress = hasProgress,
+                )
+                if (hasProgress) posterRow("recientes", "Recién agregadas", recent, cols, backdrop)
+            } else {
+                posterRow("seguir", "Seguir viendo", continuing, cols)
+                posterRow("recientes", "Recién agregadas", recent, cols)
+            }
             // Más filas (las de "Seguir viendo" llegan con la reproducción).
             posterRow("estrenos", "Estrenos más nuevos", l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols, backdrop)
+            if (cinematic && hero.isNotEmpty()) {
+                item(key = "h/destacado-inicio") { Header("Destacado") }
+                heroItem(Section.INICIO, l, compact)
+            }
             posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols, backdrop)
             posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols, backdrop)
             posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols, backdrop)

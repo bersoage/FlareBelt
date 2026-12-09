@@ -434,9 +434,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .focusGroup(),
         ) {
             if (Nav.stack.isEmpty()) {
-                if (section == Section.INICIO && inContent) {
+                if (section == Section.INICIO) {
+                    val defaultBackdrop = lib.lib.movies.maxByOrNull { it.addedAt }?.backdrop.orEmpty()
+                        .ifBlank { lib.lib.shows.maxByOrNull { it.addedAt }?.backdrop.orEmpty() }
                     HomeBackdrop(
-                        homeBackdrop,
+                        if (inContent) homeBackdrop.ifBlank { defaultBackdrop } else defaultBackdrop,
                         Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).aspectRatio(16f / 9f),
                     )
                 }

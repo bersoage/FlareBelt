@@ -384,7 +384,10 @@ private fun Head(
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Big(poster, title, compact)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                title, style = if (playFirst) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge,
+                color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             info()
             lines.forEach { Text(it, color = Fb.Texto2) }
             if (!playFirst) DetailOverview(overview, compact)
@@ -409,15 +412,18 @@ private fun DetailOverview(overview: String, compact: Boolean) {
 }
 
 @Composable
-private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Composable () -> Unit) {
+private fun Screen(
+    backdrop: String = "", scroll: Boolean = true, cinematic: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Box(Modifier.fillMaxSize()) {
         // Fondo de TMDb arriba a la derecha, fundido con el fondo de la app (docs/UI.md, ficha de película).
-        if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).aspectRatio(16f / 9f)) {
+        if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(if (cinematic) 0.88f else 0.68f).aspectRatio(16f / 9f)) {
             // Beta 78: la imagen misma se vuelve transparente hacia la izquierda y hacia abajo (máscara): sin corte de caja.
             AsyncImage(
                 model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
-                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.55f }
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = if (cinematic) 0.76f else 0.55f }
                     .drawWithContent {
                         drawContent()
                         drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
@@ -615,7 +621,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
         SimklLink(m.tmdbId, show = false)
     }
-    Screen(m.backdrop) {
+    Screen(m.backdrop, cinematic = !compact) {
         Head(
             m.poster, m.title,
             listOfNotNull(
