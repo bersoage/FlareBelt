@@ -148,3 +148,13 @@ Regla acordada con Ber (2026-12-05). Vale para todas las pantallas, también las
 ## Pantallas sin maqueta todavía
 
 Ajustes (fuentes, Simkl, reproductor, umbral, carpeta de datos, backup, actualizaciones, Acerca de), Próximamente, Buscar, corrección manual de coincidencias, diálogo de "Reindexar y limpiar" y login de Simkl con código.
+
+## ☕ Invitame un cafecito (beta 106)
+
+Tarjeta en Ajustes, abajo de Acerca de, y en ningún otro lado: nada de carteles ni recordatorios (REGLAS.md, regla 6).
+Texto: «FlareBelt es gratis y sin publicidad. Si te sirve, podés invitarme un café.» Dos opciones: **Cafecito**
+(Argentina, Mercado Pago, `https://cafecito.app/bersoage`) y **PayPal** (resto del mundo, `https://paypal.me/bersoage`).
+- Teléfono: dos botones que abren el link en el navegador.
+- Tele: además, un QR de cada link (`util/Qr.kt`, codificador propio sin dependencias, probado con zxing en
+  `tools/jvmtest/QrTest`). Si el aparato no tiene navegador, solo los QR y la tarjeta toma el foco entera.
+- Foco: los botones no desaparecen ni cambian; tienen `keep` y Atrás desde el navegador vuelve al mismo botón.

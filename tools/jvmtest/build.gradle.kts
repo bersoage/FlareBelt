@@ -8,6 +8,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4") { isTransitive = false }
     implementation("org.json:json:20231013")
     testImplementation(kotlin("test-junit"))
+    testImplementation("com.google.zxing:core:3.5.3")
+    testImplementation("com.google.zxing:javase:3.5.3")
 }
 sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/scan")
 sourceSets["main"].kotlin.include("**/Fingerprint.kt", "**/Fs.kt", "**/LocalFs.kt", "**/SmbFs.kt", "**/NameParser.kt", "**/Items.kt", "**/Match.kt", "**/Engine.kt", "**/Sort.kt", "**/Watched.kt", "**/StreamServer.kt", "**/Tech.kt", "**/Marks.kt", "**/Soon.kt", "**/Sagas.kt", "**/Explore.kt", "**/Nest.kt", "**/Subs.kt", "**/Folders.kt", "**/Search.kt", "**/SubsOrder.kt", "**/Hevc.kt", "**/OsHash.kt")
@@ -19,3 +21,5 @@ sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/play")
 sourceSets["main"].kotlin.exclude("**/Player.kt")
 sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/simkl")
 sourceSets["main"].kotlin.include("**/SimklSync.kt")
+sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/util")
+sourceSets["main"].kotlin.include("**/Qr.kt")

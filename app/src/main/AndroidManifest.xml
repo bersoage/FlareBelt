@@ -30,6 +30,12 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" android:mimeType="video/*" />
         </intent>
+        <!-- ☕ Invitame un cafecito: saber si hay navegador (si no, solo los QR). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application

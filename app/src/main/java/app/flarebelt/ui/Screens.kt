@@ -200,6 +200,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { HeroPrefCard() }
             item { OpenSubsCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
+            item { CafecitoCard(tv = !compact) }
         }
         Section.INICIO -> {
             val l = lib.lib
