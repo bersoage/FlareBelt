@@ -28,6 +28,24 @@ object SizePref {
     }
 }
 
+enum class UiMode(val label: String) { AUTO("Automático"), PHONE("Teléfono"), TV("TV") }
+
+object UiModePref {
+    private const val KEY = "modo_interfaz"
+    var current by mutableStateOf(UiMode.AUTO)
+        private set
+
+    fun load(ctx: Context) {
+        val value = ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getString(KEY, null)
+        current = UiMode.entries.firstOrNull { it.name == value } ?: UiMode.AUTO
+    }
+
+    fun set(ctx: Context, mode: UiMode) {
+        current = mode
+        ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putString(KEY, mode.name).apply()
+    }
+}
+
 /** Achica (o agranda) todo lo que está adentro, carteles incluidos. */
 @Composable
 fun Sized(tv: Boolean, content: @Composable () -> Unit) {

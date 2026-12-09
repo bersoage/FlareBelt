@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -44,6 +47,15 @@ fun BackupCard(sources: List<SourceRow>) {
     var busy by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<List<Backup.Found>?>(null) }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val name = uri.lastPathSegment?.substringAfterLast('/').orEmpty().ifBlank { "Backup ZIP" }
+            found = listOf(Backup.Found("archivo elegido", name, 0) {
+                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw java.io.IOException("Android no pudo abrir el archivo")
+            })
+        }
+    }
     val smb = sources.filter { it.kind == "smb" }
     @Suppress("UNUSED_VARIABLE") val changed = Backup.targetChanged
     val target = Backup.target(ctx, sources)
@@ -65,6 +77,16 @@ fun BackupCard(sources: List<SourceRow>) {
                     modifier = Modifier.keep("bk/restaurar", "bk/exportar").focusRing(RoundedCornerShape(50)),
                 ) { Text(if (looking) "Buscando backups…" else "Restaurar un backup") }
             }
+            OutlinedButton(
+                onClick = {
+                    try {
+                        openBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed"))
+                    } catch (_: ActivityNotFoundException) {
+                        Backup.status = "Este dispositivo no tiene selector de archivos. Buscá el backup desde una fuente de la PC."
+                    }
+                },
+                modifier = Modifier.keep("bk/archivo", "bk/restaurar").focusRing(RoundedCornerShape(50)),
+            ) { Text("Importar backup ZIP") }
             Text("Copia automática, una vez por día (quedan las últimas 7), en la carpeta «${Backup.DIR}» de:", color = Fb.Texto2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ChoiceButton("Ninguna", target == null) { Backup.choose(ctx, 0) }

@@ -348,13 +348,20 @@ fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
 
 @Composable
 fun TmdbCard(lib: app.flarebelt.scan.Lib) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var editKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (editKey) InputDialog(
+        Input("Clave API v3 de TMDb", "", androidx.compose.ui.text.input.KeyboardType.Password, true) {
+            Tmdb.setLocalKey(ctx, it)
+        },
+    ) { editKey = false }
     val scope = rememberCoroutineScope()
     val busy = Library.tmdbBusy
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Identificación con TMDb", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (!Tmdb.hasKey) "Esta compilación no tiene clave de TMDb: no se puede identificar nada."
+                if (!Tmdb.hasKey) "Cargá una clave API v3 de TMDb para identificar videos."
                 else "${lib.movies.size} pelis, ${lib.shows.size} series (${lib.episodeCount} capítulos) y ${lib.others.size} otros videos" +
                     if (lib.pending > 0) ", ${lib.pending} todavía sin buscar." else ".",
                 color = Fb.Texto2,
@@ -367,6 +374,9 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
                 colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
                 modifier = Modifier.focusRing(RoundedCornerShape(50)),
             ) { Text(if (busy) "Identificando…" else "Volver a buscar los no reconocidos") }
+            if (Tmdb.acceptsLocalKey) {
+                Pill(if (Tmdb.hasKey) "Cambiar clave de TMDb" else "Cargar clave de TMDb") { editKey = true }
+            }
             Library.tmdb?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }

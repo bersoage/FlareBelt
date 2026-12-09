@@ -193,6 +193,7 @@ fun LazyListScope.sectionItems(
         }
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
+            item { ModeCard() }
             item { SizeCard() }
             item { PlayerCard() }
             item { BackupCard(lib.sources) }
@@ -482,6 +483,28 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
                 modifier = first.fillFocus(fs).focusRing(RoundedCornerShape(50)),
             ) { Text(when { update.checking -> "Buscando…"; newer != null -> "Actualizar a la beta $newer"; else -> "Buscar actualizaciones" }) }
             update.message?.let { Text(it, color = Fb.Texto2) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModeCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Modo de interfaz", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UiMode.entries.forEach { mode ->
+                    ChoiceButton(mode.label, UiModePref.current == mode) {
+                        if (UiModePref.current != mode) {
+                            Nav.clear()
+                            FocusKeep.forget()
+                            UiModePref.set(ctx, mode)
+                        }
+                    }
+                }
+            }
         }
     }
 }

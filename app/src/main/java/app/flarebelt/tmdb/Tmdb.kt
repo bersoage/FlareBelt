@@ -1,5 +1,9 @@
 package app.flarebelt.tmdb
 
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.flarebelt.BuildConfig
 import org.json.JSONObject
 import java.io.IOException
@@ -17,7 +21,21 @@ object Tmdb {
     private const val IMG = "https://image.tmdb.org/t/p/"
     private val LANGS = listOf("AR" to "es", "MX" to "es", "ES" to "es", "US" to "en")
 
-    val hasKey get() = BuildConfig.TMDB_API_KEY.isNotBlank()
+    private var localKey by mutableStateOf("")
+    private val key get() = BuildConfig.TMDB_API_KEY.ifBlank { localKey }
+    val hasKey get() = key.isNotBlank()
+    val acceptsLocalKey get() = BuildConfig.TMDB_API_KEY.isBlank()
+
+    fun loadKey(ctx: Context) {
+        localKey = ctx.getSharedPreferences("tmdb_credential", Context.MODE_PRIVATE)
+            .getString("api_v3", "").orEmpty()
+    }
+
+    fun setLocalKey(ctx: Context, value: String) {
+        localKey = value.trim()
+        ctx.getSharedPreferences("tmdb_credential", Context.MODE_PRIVATE).edit()
+            .putString("api_v3", localKey).apply()
+    }
 
     /** La clave no sirve (TMDb contestó 401). */
     class BadKey : IOException("TMDb no acepta la clave")
@@ -264,7 +282,7 @@ object Tmdb {
     }
 
     private fun get(path: String, query: Map<String, String>): JSONObject {
-        val params = (query + ("api_key" to BuildConfig.TMDB_API_KEY))
+        val params = (query + ("api_key" to key))
             .entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
         // Hasta 3 intentos si TMDb pide esperar (429) o se corta.
         var last: IOException? = null

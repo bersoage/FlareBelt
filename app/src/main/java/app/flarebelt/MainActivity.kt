@@ -79,6 +79,8 @@ import app.flarebelt.ui.HomeBackdrop
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.flarebelt.ui.SizePref
+import app.flarebelt.ui.UiMode
+import app.flarebelt.ui.UiModePref
 import app.flarebelt.ui.Sized
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -132,8 +134,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app.flarebelt.scan.Backup.applyPending(applicationContext) // beta 61: antes de tocar ajustes o índice
         Crash.install(this)
-        val tv = isTv()
-        if (!tv) enableEdgeToEdge()
+        val deviceIsTv = isTv()
+        UiModePref.load(this)
+        if (!deviceIsTv) enableEdgeToEdge()
         Updater.cleanup(this)
         Library.init(this)
         Player.init(this)
@@ -155,6 +158,17 @@ class MainActivity : ComponentActivity() {
         app.flarebelt.ui.HeroPref.load(this)
         app.flarebelt.widget.WidgetNav.take(intent)
         setContent {
+            val mode = UiModePref.current
+            val tv = when (mode) {
+                UiMode.AUTO -> deviceIsTv
+                UiMode.PHONE -> false
+                UiMode.TV -> true
+            }
+            LaunchedEffect(mode) {
+                if (!deviceIsTv) requestedOrientation = if (mode == UiMode.TV)
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
             FlareTheme {
                 Sized(tv) {
                     val lib = rememberLib()

@@ -137,6 +137,7 @@ object Library {
         get() = (lines.values.toList() + listOfNotNull(tmdbLine)).takeIf { it.isNotEmpty() }?.joinToString("\n")
 
     fun init(ctx: Context) {
+        Tmdb.loadKey(ctx.applicationContext)
         // Beta 61: si se pidió restaurar un backup, se pone en su lugar antes de abrir el índice o los ajustes.
         Backup.applyPending(ctx.applicationContext)
         app = ctx.applicationContext
