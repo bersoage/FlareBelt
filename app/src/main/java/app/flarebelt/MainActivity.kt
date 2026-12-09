@@ -593,7 +593,7 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
     }
 }
 
-/** Encabezado fijo del teléfono: logo (Inicio), lupa (Buscar) y los cuatro botones al 75 % (pedido de Ber). */
+/** Encabezado fijo del teléfono: logo (Inicio), lupa (Buscar) y los cuatro botones (beta 101: vuelven al tamaño de la primera maqueta; al 75 % quedaban muy chicos). */
 @Composable
 private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier: Modifier) {
     Column(modifier.padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 22.dp)) {
@@ -615,22 +615,22 @@ private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier
         }
         Row(
             Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             phoneChips.forEach { s ->
                 val on = s == section
-                val shape = RoundedCornerShape(12.dp)
+                val shape = RoundedCornerShape(16.dp)
                 Text(
                     s.label,
                     color = if (on) Color(0xFF00131F) else Fb.Texto,
-                    fontSize = 9.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
                     modifier = Modifier.clip(shape).focusRing(shape)
                         .background(if (on) Fb.Acento else Color(0x59000000))
                         .border(1.dp, if (on) Fb.Acento else Color(0x30FFFFFF), shape)
                         .clickable { onSection(s) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 11.dp, vertical = 5.dp),
                 )
             }
         }
