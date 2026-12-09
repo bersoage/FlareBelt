@@ -158,6 +158,8 @@ object HeroPref {
 object RankPrefs {
     var stars by androidx.compose.runtime.mutableStateOf<Set<Int>>(emptySet()); private set
     var kind by androidx.compose.runtime.mutableIntStateOf(0); private set
+    /** Beta 115: género elegido en la fila de géneros ("" = todos). */
+    var genre by androidx.compose.runtime.mutableStateOf(""); private set
     private var ctx: android.content.Context? = null
     private val prefs get() = ctx!!.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)
 
@@ -165,7 +167,10 @@ object RankPrefs {
         ctx = c.applicationContext
         stars = prefs.getString("ranking.estrellas", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.filter { it in 1..10 }.toSet()
         kind = prefs.getInt("ranking.tipo", 0).coerceIn(0, 2)
+        genre = prefs.getString("ranking.genero", "").orEmpty()
     }
+
+    fun pickGenre(g: String) { genre = g; prefs.edit().putString("ranking.genero", g).apply() }
 
     fun toggleStar(n: Int) { stars = if (n in stars) stars - n else stars + n; prefs.edit().putString("ranking.estrellas", stars.joinToString(",")).apply() }
     fun clearStars() { stars = emptySet(); prefs.edit().putString("ranking.estrellas", "").apply() }

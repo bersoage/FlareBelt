@@ -60,14 +60,14 @@ class SimklTest {
 }
 
 class SimklWatchingTest {
-    @org.junit.Test fun viendo() {
+    @Test fun viendo() {
         val j = org.json.JSONObject("""{"shows":[{"status":"watching","show":{"ids":{"tmdb":"100"}}},{"status":"completed","show":{"ids":{"tmdb":"200"}}},{"show":{"ids":{"imdb":"tt1"}}}]}""")
         kotlin.test.assertEquals(setOf(100L, 300L), app.flarebelt.simkl.parseWatching(j, mapOf("tt1" to 300L)))
     }
 }
 
 class SimklMissingTest {
-    @org.junit.Test fun faltan() {
+    @Test fun faltan() {
         val disk = setOf("m1", "m2", "t3", "t4", "t5")
         val missing = app.flarebelt.simkl.missingInSimkl(disk, inSimkl = setOf("m1"), watchedLocal = setOf("t4"), sent = setOf("t5"))
         kotlin.test.assertEquals(listOf("m2", "t3"), missing)
@@ -92,5 +92,27 @@ class SimklMissingTest {
         """)
         val r = parseRatings(j, mapOf("tt2" to 102L), mapOf("tt5" to 205L))
         assertEquals(mapOf("m101" to 9, "m102" to 6, "t205" to 10, "t206" to 3), r)
+    }
+}
+
+/** Beta 115: subir puntajes puestos en FlareBelt. */
+class RatingBodiesTest {
+    @Test fun poneYSaca() {
+        val ids = mapOf("m603" to app.flarebelt.simkl.TitleIds(603, "tt0133093"), "t1418" to app.flarebelt.simkl.TitleIds(1418))
+        val (add, remove) = app.flarebelt.simkl.ratingBodies(mapOf("m603" to 9, "t1418" to 0, "m999" to 5, "t1:1:1" to 3)) { ids[it] }
+        val m = add!!.getJSONArray("movies").getJSONObject(0)
+        kotlin.test.assertEquals(9, m.getInt("rating"))
+        kotlin.test.assertEquals(603L, m.getJSONObject("ids").getLong("tmdb"))
+        kotlin.test.assertEquals("tt0133093", m.getJSONObject("ids").getString("imdb"))
+        kotlin.test.assertFalse(add.has("shows"))
+        val s = remove!!.getJSONArray("shows").getJSONObject(0)
+        kotlin.test.assertEquals(1418L, s.getJSONObject("ids").getLong("tmdb"))
+        kotlin.test.assertFalse(s.has("rating"))
+        kotlin.test.assertFalse(remove.has("movies"))
+    }
+
+    @Test fun nadaQueSubir() {
+        val (add, remove) = app.flarebelt.simkl.ratingBodies(emptyMap()) { null }
+        kotlin.test.assertNull(add); kotlin.test.assertNull(remove)
     }
 }

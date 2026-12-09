@@ -259,3 +259,25 @@ fun parseRatings(j: JSONObject, movieImdb: Map<String, Long>, showImdb: Map<Stri
     }
     return out
 }
+
+/**
+ * Beta 115: puntajes puestos en FlareBelt para subir a Simkl (`POST /sync/ratings` y `/sync/ratings/remove`).
+ * [pending]: clave ("m<tmdb>" o "t<tmdb>") → estrellas 1 a 10, o 0 para sacarlo. Devuelve (poner, sacar).
+ */
+fun ratingBodies(pending: Map<String, Int>, ids: (String) -> TitleIds?): Pair<JSONObject?, JSONObject?> {
+    val addM = JSONArray(); val addS = JSONArray(); val remM = JSONArray(); val remS = JSONArray()
+    for ((k, r) in pending) {
+        if (k.contains(':') || !(k.startsWith("m") || k.startsWith("t"))) continue
+        val t = ids(k) ?: continue
+        val o = JSONObject().put("ids", idsJson(t))
+        val movie = k.startsWith("m")
+        when {
+            r in 1..10 -> (if (movie) addM else addS).put(o.put("rating", r))
+            r == 0 -> (if (movie) remM else remS).put(o)
+        }
+    }
+    fun body(m: JSONArray, s: JSONArray): JSONObject? =
+        if (m.length() + s.length() == 0) null
+        else JSONObject().apply { if (m.length() > 0) put("movies", m); if (s.length() > 0) put("shows", s) }
+    return body(addM, addS) to body(remM, remS)
+}

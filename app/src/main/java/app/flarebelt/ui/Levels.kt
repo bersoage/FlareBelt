@@ -2,6 +2,10 @@ package app.flarebelt.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -621,6 +625,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             SimklLink(m.tmdbId, show = false)
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
+        StarRow(m.key, m.title, compact)
         TechPanel(sel)
         CastRow(m.tmdbId, movie = true)
         ImagesBox("m${m.tmdbId}", m.tmdbId, true, m.title)
@@ -690,6 +695,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
             if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
             SimklLink(s.tmdbId, show = true)
         }
+        StarRow(s.key, s.title, compact)
         // Beta 49: con más de una temporada, acá van las tarjetas de temporada (nivel 3 = la temporada). Con una sola, los capítulos directo.
         val multi = s.seasons.size > 1
         if (multi) SeasonCards(s)
@@ -1769,4 +1775,64 @@ private fun PersonScreen(l: Level.PersonL, lib: Lib, first: FocusRequester, comp
             posterGrid(shows, cols, { "ps/" + it.key }, "gs") { x, mod -> ShowPoster(x, mod) }
         }
     }
+}
+
+
+/** Las palabras de Simkl para cada puntaje. */
+private fun starWord(n: Int) = when (n) {
+    10 -> "Obra maestra"; 9 -> "Excelente"; 8 -> "Muy buena"; 7 -> "Buena"; 6 -> "Está bien"
+    5 -> "Regular"; 4 -> "Mala"; 3 -> "Muy mala"; 2 -> "Horrible"; else -> "Pésima"
+}
+
+/**
+ * Beta 115 (Ber): «Tu puntaje», 10 estrellas en la ficha de la peli o la serie. Al enfocar una se iluminan hasta ahí
+ * (así se ve qué se va a poner) y con OK queda: primero en el aparato, después en Simkl. Tocar la que ya estaba lo saca.
+ * Las estrellas son siempre las mismas: el foco no se va al menú.
+ */
+@Composable
+private fun StarRow(key: String, title: String, compact: Boolean) {
+    val cur = app.flarebelt.simkl.Ratings.items[key] ?: 0
+    var preview by remember { mutableStateOf(0) }
+    var ask by remember { mutableStateOf(false) }
+    val shown = if (preview > 0) preview else cur
+    val gold = Color(0xFFFFC94D)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "Tu puntaje" + if (shown > 0) ":  $shown · ${starWord(shown)}" else ":  sin puntuar",
+            color = if (preview > 0) Fb.AcentoSuave else Fb.Texto2,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
+            (1..10).forEach { n ->
+                val on = n <= shown
+                Box(
+                    Modifier.size(if (compact) 32.dp else 46.dp)
+                        .onFocusChanged { if (it.isFocused) preview = n else if (preview == n) preview = 0 }
+                        .focusRing(androidx.compose.foundation.shape.CircleShape)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clickable {
+                            if (n == cur) ask = true
+                            else {
+                                app.flarebelt.simkl.Ratings.rate(key, n)
+                                app.flarebelt.simkl.Simkl.rated()
+                                Aviso.show("Tu puntaje: $n · ${starWord(n)}")
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        if (on) androidx.compose.material.icons.Icons.Filled.Star else androidx.compose.material.icons.Icons.Outlined.StarOutline,
+                        contentDescription = "$n",
+                        tint = if (on) gold else Fb.Texto2,
+                        modifier = Modifier.size(if (compact) 26.dp else 36.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (ask) Ask(
+        title, "Sacarlo", "Dejarlo",
+        title = "¿Sacar tu puntaje?",
+        onYes = { ask = false; app.flarebelt.simkl.Ratings.rate(key, 0); app.flarebelt.simkl.Simkl.rated(); Aviso.show("Puntaje sacado") },
+        onNo = { ask = false },
+    )
 }

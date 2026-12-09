@@ -257,13 +257,14 @@ private fun GenreRow(list: List<GenreGroup>, series: Boolean, compact: Boolean) 
 }
 
 @Composable
-private fun GenreCard(g: GenreGroup, series: Boolean, w: Dp) {
+private fun GenreCard(g: GenreGroup, series: Boolean, w: Dp, selected: Boolean = false, onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(12.dp)
     val art = g.art
     Box(
         Nav.mark("gen/" + g.id).width(w).height(w * 0.58f).focusRing(RoundedCornerShape(16.dp), grow = true)
             .clip(shape).background(Fb.Superficie)
-            .clickable { Nav.open(Level.GenreL(g.id, series), "gen/" + g.id) },
+            .then(if (selected) Modifier.border(2.dp, Color(0xFF58E1FF), shape) else Modifier)
+            .clickable { if (onClick != null) onClick() else Nav.open(Level.GenreL(g.id, series), "gen/" + g.id) },
     ) {
         if (art.isNotBlank()) AsyncImage(
             model = Tmdb.backdropSmall(art), contentDescription = null, contentScale = ContentScale.Crop,
@@ -588,3 +589,29 @@ private fun PlusButton(n: Int, onClick: () -> Unit) {
         )
     }
 }
+
+
+/**
+ * Beta 115 (Ber): fila de géneros de Rankings personales. Las mismas tarjetas que en Pelis y Series, pero filtran:
+ * la elegida queda con borde cian y tocándola de nuevo se saca. Pelis y series se juntan por nombre del género.
+ */
+@Composable
+fun RankGenreRow(list: List<GenreGroup>, selected: String, compact: Boolean, onPick: (String) -> Unit) {
+    val side = if (compact) 16.dp else 36.dp
+    LazyRow(
+        state = androidx.compose.foundation.lazy.rememberLazyListState(),
+        modifier = Modifier.bleed(side).fadeSides(),
+        contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(list, key = { "rgen/" + it.name }) { g ->
+            GenreCard(g, false, if (compact) 120.dp else 136.dp, selected = g.name == selected) { onPick(if (g.name == selected) "" else g.name) }
+        }
+    }
+}
+
+/** Géneros de lo puntuado: pelis y series juntas por nombre (la imagen, la primera que haya). */
+fun rankGenres(movies: List<Movie>, shows: List<Show>): List<GenreGroup> =
+    (genresOf(movies) + showGenresOf(shows)).groupBy { it.name }
+        .map { (name, gs) -> GenreGroup(gs.first().id, name, gs.flatMap { it.items }, gs.map { it.art }.firstOrNull { it.isNotBlank() }.orEmpty()) }
+        .sortedByDescending { it.items.size }

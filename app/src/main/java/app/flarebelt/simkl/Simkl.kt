@@ -275,6 +275,21 @@ object Simkl {
         synchronized(queueLock) { saveQueue(queue().filter { n -> q.none { it.key == n.key && it.at == n.at } }) }
     }
 
+    /** Beta 115: puntuaste en la ficha. Si hay sesión se sube ya; si no, al conectar o en la próxima sincronización. */
+    fun rated() { if (connected) scope.launch { runCatching { flushRatings() } } }
+
+    private val rateLock = Mutex()
+
+    private suspend fun flushRatings() = rateLock.withLock {
+        val p = Ratings.pendingNow()
+        if (p.isEmpty()) return@withLock
+        val known = p.keys.associateWith { ids(it) }
+        val (add, remove) = ratingBodies(p) { known[it] }
+        if (add != null) authed("POST", "/sync/ratings", json = add)
+        if (remove != null) authed("POST", "/sync/ratings/remove", json = remove)
+        Ratings.sent(p)
+    }
+
     // ------------------------------------------------------------------ Reproducción
 
     /** Abrió el reproductor: a Simkl, "estoy viendo esto" desde [progress] %. */
@@ -391,6 +406,8 @@ object Simkl {
             val changed = prev == null || act.optString("all") != prev.optString("all")
             runCatching { Board.pull(app, changed) { path, q -> authed("GET", path, q).json() } }
             runCatching { pullPlayback(movieImdb, showImdb) }
+            // Beta 115: primero sube lo puntuado acá, después baja lo de Simkl.
+            runCatching { flushRatings() }
             runCatching { pullRatings(act, prev, movieImdb, showImdb) }
             prefs.edit().putString("snapshot", act.toString()).putLong("lastSync", System.currentTimeMillis()).apply()
             lastSync = System.currentTimeMillis()

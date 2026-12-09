@@ -612,7 +612,7 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
                     Text("Todavía no hay puntajes", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                     Text(
                         if (!app.flarebelt.simkl.Simkl.connected) "Conectá Simkl en Index: acá aparecen las pelis y series que puntuaste allá (1 a 10 estrellas) y que tenés en el disco."
-                        else "Acá aparecen las pelis y series que puntuaste en Simkl (1 a 10 estrellas) y que tenés en el disco. Se actualiza con cada sincronización.",
+                        else "Acá aparecen las pelis y series que puntuaste (en Simkl o con las estrellas de la ficha) y que tenés en el disco.",
                         color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -634,13 +634,18 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
             }
         }
     }
-    val shown = all.filter { (n, x) ->
-        (RankPrefs.stars.isEmpty() || n in RankPrefs.stars) &&
-            when (RankPrefs.kind) { 1 -> x is Movie; 2 -> x is Show; else -> true }
+    // Beta 115: fila de géneros (de lo puntuado del tipo elegido). Filtra; la elegida se saca tocándola de nuevo.
+    val ofKind = all.filter { (_, x) -> when (RankPrefs.kind) { 1 -> x is Movie; 2 -> x is Show; else -> true } }
+    val genres = rankGenres(ofKind.mapNotNull { it.second as? Movie }, ofKind.mapNotNull { it.second as? Show })
+    val genre = RankPrefs.genre.takeIf { g -> genres.any { it.name == g } }.orEmpty()
+    if (genres.isNotEmpty()) item(key = "rank/generos") { RankGenreRow(genres, genre, compact) { RankPrefs.pickGenre(it) } }
+    val inGenre = genres.firstOrNull { it.name == genre }?.items?.toSet()
+    val shown = ofKind.filter { (n, x) ->
+        (RankPrefs.stars.isEmpty() || n in RankPrefs.stars) && (inGenre == null || x in inGenre)
     }
     item(key = "rank/cuenta") {
         val movies = shown.count { it.second is Movie }
-        Text("$movies pelis · ${shown.size - movies} series · de 10 a 1 estrellas", color = Fb.Texto2)
+        Text("$movies pelis · ${shown.size - movies} series" + (if (genre.isNotEmpty()) " · $genre" else "") + " · de 10 a 1 estrellas", color = Fb.Texto2)
     }
     if (shown.isEmpty()) item(key = "rank/nada") { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
     val cols = if (compact) 3 else 6

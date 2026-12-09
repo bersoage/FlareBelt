@@ -9,7 +9,8 @@ import org.json.JSONObject
 
 /**
  * Beta 108 (Ber): tus puntajes de Simkl (1 a 10 estrellas), para «Rankings personales» y el filtro «Mis favoritos».
- * Se guardan en el teléfono o la tele, así se ven aunque Simkl no responda. Solo se leen: puntuar se hace en Simkl.
+ * Se guardan en el teléfono o la tele, así se ven aunque Simkl no responda.
+ * Beta 115: también se puntúa desde la ficha; primero se guarda acá y después se sube (cola [pending]).
  */
 object Ratings {
     private lateinit var app: Context
@@ -40,8 +41,33 @@ object Ratings {
     val pulledAt get() = prefs.getLong("bajados", 0)
 
     fun save(map: Map<String, Int>) {
-        items = map
-        prefs.edit().putString("items", JSONObject(map).toString()).putLong("bajados", System.currentTimeMillis()).apply()
+        // Lo puntuado acá que todavía no subió manda sobre lo que trajo Simkl.
+        val merged = HashMap(map)
+        pendingNow().forEach { (k, v) -> if (v in 1..10) merged[k] = v else merged.remove(k) }
+        items = merged
+        prefs.edit().putString("items", JSONObject(merged as Map<*, *>).toString()).putLong("bajados", System.currentTimeMillis()).apply()
+    }
+
+    // ---- Puntuar desde FlareBelt (beta 115) ----
+
+    /** Puntajes por subir: clave → estrellas (0 = sacarlo). */
+    @Synchronized fun pendingNow(): Map<String, Int> = runCatching {
+        val j = JSONObject(prefs.getString("pend", "{}") ?: "{}")
+        j.keys().asSequence().associateWith { j.optInt(it) }
+    }.getOrDefault(emptyMap())
+
+    /** Puntúa [key] con [stars] (1 a 10) o lo saca (0): se ve al toque y queda en la cola para Simkl. */
+    @Synchronized fun rate(key: String, stars: Int) {
+        val v = stars.coerceIn(0, 10)
+        items = if (v == 0) items - key else items + (key to v)
+        val p = pendingNow() + (key to v)
+        prefs.edit().putString("items", JSONObject(items as Map<*, *>).toString()).putString("pend", JSONObject(p as Map<*, *>).toString()).apply()
+    }
+
+    /** Lo de [sent] ya subió (si se cambió de nuevo mientras tanto, queda). */
+    @Synchronized fun sent(sent: Map<String, Int>) {
+        val p = pendingNow().filter { (k, v) -> sent[k] != v }
+        prefs.edit().putString("pend", JSONObject(p as Map<*, *>).toString()).apply()
     }
 
     /** Al desconectar Simkl se borran (el ajuste «desde» queda). */
