@@ -331,18 +331,19 @@ private fun HeroArt(backdrop: String) {
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
             model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxHeight()
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().fillMaxHeight()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = 0.95f }
                 .drawWithContent {
                     drawContent()
                     // Oscurece la izquierda (para leer el texto) DENTRO de la imagen: así se desvanece con ella.
                     drawRect(Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x55000000), 0.75f to Color.Transparent))
-                    val c = Offset(size.width * 0.75f, size.height * 0.3f)
+                    // Beta 97 (Ber): el fondo abarca más, a la izquierda y hacia abajo.
+                    val c = Offset(size.width * 0.68f, size.height * 0.35f)
                     drawRect(
-                        Brush.radialGradient(0f to Color.Black, 0.42f to Color.Black, 1f to Color.Transparent, center = c, radius = size.width * 0.78f),
+                        Brush.radialGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent, center = c, radius = size.width * 0.95f),
                         blendMode = BlendMode.DstIn,
                     )
-                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black, 0.92f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 },
         )
     }
@@ -361,12 +362,12 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
             style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 30.sp else 40.sp,
                 lineHeight = if (compact) 32.sp else 42.sp, shadow = glowText),
         )
-        // Beta 81 (estilo que pasó Ber): año · género · duración.
+        // Beta 81 (estilo que pasó Ber), beta 97: año · duración · ★ · género.
         val m = x.movie
         val v = m?.let { heroVersion(it) }
         when {
-            m != null -> InfoLine(m.year, firstGenre(app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]), v?.tech?.durationMs ?: 0)
-            x.show != null -> InfoLine(x.year, firstGenre(app.flarebelt.scan.GenreRepo.byShow[x.show.tmdbId]), 0)
+            m != null -> InfoLine(m.year, firstGenre(app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]), v?.tech?.durationMs ?: 0, m.rating)
+            x.show != null -> InfoLine(x.year, firstGenre(app.flarebelt.scan.GenreRepo.byShow[x.show.tmdbId]), 0, x.show.rating)
             else -> InfoLine(x.year, null, 0)
         }
         x.show?.let { s -> Text("${s.seasons.size} temporadas · ${s.episodes.size} capítulos".replace("1 temporadas", "1 temporada"),
@@ -381,9 +382,11 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
 
 /** «2024 · Ciencia ficción · 2h 46min», con puntitos chicos. */
 @Composable
-fun InfoLine(year: String, genre: String?, durationMs: Long) {
-    val dur = durationMs.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) "${min / 60}h ${min % 60}min" else "${min}min" }
-    val parts = listOfNotNull(year.ifBlank { null }, genre, dur)
+fun InfoLine(year: String, genre: String?, durationMs: Long, rating: Double = 0.0) {
+    // Beta 97 (maqueta que eligió Ber): año · duración · ★ puntaje · géneros, en un solo renglón.
+    val dur = durationMs.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min" }
+    val stars = rating.takeIf { it > 0 }?.let { "★ %.1f".format(java.util.Locale("es"), it) }
+    val parts = listOfNotNull(year.ifBlank { null }, dur, stars, genre)
     if (parts.isEmpty()) return
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         parts.forEachIndexed { i, t ->
@@ -393,46 +396,42 @@ fun InfoLine(year: String, genre: String?, durationMs: Long) {
     }
 }
 
-/** Insignias redondeadas: la resolución en azul, el HDR en violeta y el audio con su ícono (Atmos, 5.1…). */
+/**
+ * Beta 97 (maqueta que eligió Ber): insignias iguales, de borde fino azul y texto celeste.
+ * Resolución, HDR10 y Dolby Vision por separado (si están los dos van los dos), el audio y «Subs: Español»
+ * si hay subtítulos en castellano: primero los del archivo; si no, los de afuera.
+ */
 @Composable
 fun InfoBadges(v: app.flarebelt.scan.Version, modifier: Modifier = Modifier) {
-    val vid = v.tech?.video
+    val t = v.tech
+    val vid = t?.video
     val res = vid?.let { app.flarebelt.scan.resolutionLabel(it.width, it.height) }?.ifEmpty { null } ?: v.quality.ifEmpty { null }
-    val hdr = vid?.let { if (it.dvProfile > 0) "Dolby Vision" else it.hdr.ifEmpty { null } }
-    val audio = v.tech?.audio.orEmpty()
+    val hdr = vid?.let { it.hdr.ifEmpty { if (it.dvProfile > 0 && it.dvCompat == 1) "HDR10" else null } }
+    val dv = vid?.takeIf { it.dvProfile > 0 }?.let { "Dolby Vision" }
+    val audio = t?.audio.orEmpty()
     val au = when {
-        audio.any { it.atmos } -> "Dolby Atmos"
+        audio.any { it.atmos } -> "Atmos"
         else -> audio.maxOfOrNull { it.channels }?.takeIf { it >= 6 }?.let { app.flarebelt.scan.channelsLabel(it) }
     }
-    if (res == null && hdr == null && au == null) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        res?.let { InfoPill(it, Color(0xFF33C4FF), Color(0xFF0A6FE0), 0xAA00B3FF) }
-        hdr?.let { InfoPill(it, Color(0xFF9B7BFF), Color(0xFF5B3DDC), 0xAA7B5CFF) }
-        au?.let {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.SurroundSound, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Text(it, color = Color(0xFFE6ECF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(start = 5.dp))
-            }
-        }
+    val inside = t?.subs.orEmpty().any { app.flarebelt.scan.langBase(it.lang) == "Español" }
+    val outside by androidx.compose.runtime.produceState(false, v.fingerprint, inside) {
+        if (!inside) value = runCatching { app.flarebelt.scan.Library.externalSubsOf(v.fingerprint).any { app.flarebelt.scan.langBase(it.lang) == "Español" } }.getOrDefault(false)
+    }
+    val list = listOfNotNull(res, hdr, dv, au, if (inside || outside) "Subs: Español" else null)
+    if (list.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        list.forEach { InfoPill(it) }
     }
 }
 
 @Composable
-private fun InfoPill(text: String, a: Color, b: Color, g: Long) {
+private fun InfoPill(text: String) {
     Text(
-        text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+        text, color = Color(0xFF7FDCFF), fontWeight = FontWeight.Medium, fontSize = 12.sp,
         modifier = Modifier
-            .drawBehind {
-                drawIntoCanvas { c ->
-                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = g.toInt(); setShadowLayer(8.dp.toPx(), 0f, 0f, g.toInt())
-                    }
-                    val r = size.height / 2
-                    c.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
-                }
-            }
-            .background(Brush.linearGradient(listOf(a, b)), RoundedCornerShape(50))
-            .padding(horizontal = 11.dp, vertical = 3.dp),
+            .background(Color(0xCC0B1A2B), RoundedCornerShape(6.dp))
+            .border(1.dp, Color(0xFF1D3A55), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 

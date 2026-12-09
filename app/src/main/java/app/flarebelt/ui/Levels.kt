@@ -402,16 +402,18 @@ private fun Head(
 private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         // Fondo de TMDb arriba a la derecha, fundido con el fondo de la app (docs/UI.md, ficha de película).
-        if (backdrop.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).aspectRatio(16f / 9f)) {
-            // Beta 78: la imagen misma se vuelve transparente hacia la izquierda y hacia abajo (máscara): sin corte de caja.
+        // Beta 97 (Ber): el fondo ocupa toda la pantalla y se funde recién abajo; a la izquierda se oscurece
+        // (dentro de la imagen) para que el texto se lea. Antes: 68% del ancho, 16:9, arriba a la derecha.
+        if (backdrop.isNotBlank()) Box(Modifier.fillMaxSize()) {
             AsyncImage(
                 model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize()
-                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.55f }
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.6f }
                     .drawWithContent {
                         drawContent()
-                        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        drawRect(Brush.horizontalGradient(0f to Color(0xE6000000), 0.4f to Color(0x88000000), 0.72f to Color.Transparent))
+                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                     },
             )
         }
@@ -597,7 +599,6 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         Head(
             m.poster, m.title,
             listOfNotNull(
-                if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null,
                 if (m.original.isNotBlank() && m.original != m.title) "Título original: ${m.original}" else null,
                 if (m.releaseDate.isNotBlank()) "Estreno: ${fecha(m.releaseDate)}" else null,
                 if (m.manual) "Corregida a mano" else null,
@@ -606,7 +607,7 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             below = { VersionPicker(m.versions, sel) { pick = it.fingerprint } },
             // Beta 81: año · género · duración e insignias, como en el destacado.
             info = {
-                InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, sel.tech?.durationMs ?: 0)
+                InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.mapNotNull { app.flarebelt.scan.GenreRepo.names[it] }?.take(2)?.joinToString(", ")?.ifEmpty { null }, sel.tech?.durationMs ?: 0, m.rating)
                 InfoBadges(sel, Modifier.padding(top = 4.dp, bottom = 4.dp))
             },
         ) {
