@@ -185,12 +185,12 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                     m, 3, sk.connected, "Simkl",
                     when {
                         !sk.hasId -> "Esta compilación todavía no tiene Simkl."
-                        login != null -> "En el teléfono entrá a ${login.url.removePrefix("https://")} y poné el código ${login.code}"
+                        login != null -> "Entrá a ${login.url.removePrefix("https://")} desde otro aparato y poné este código:"
                         sk.connected -> "Conectado: lo visto y tus puntajes se sincronizan."
                         else -> "Trae lo que ya viste y tus puntajes, y anota lo que veas acá."
                     },
                     when { login != null -> "Cancelar"; sk.connected -> "Conectado"; else -> "Conectar" }, false, Modifier,
-                    compact, Icons.Outlined.CloudSync, optional = true,
+                    compact, Icons.Outlined.CloudSync, optional = true, code = login?.code,
                 ) { if (!sk.hasId) Unit else if (login != null) sk.cancelLogin() else if (!sk.connected) sk.startLogin() }
             },
         )
@@ -205,7 +205,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
 @Composable
 private fun Step(
     modifier: Modifier, n: Int, done: Boolean, title: String, text: String, button: String, strong: Boolean, btnMod: Modifier,
-    compact: Boolean = false, icon: ImageVector? = null, optional: Boolean = false, onClick: () -> Unit,
+    compact: Boolean = false, icon: ImageVector? = null, optional: Boolean = false, code: String? = null, onClick: () -> Unit,
 ) {
     val fs = rememberFill()
     // Como la maqueta: la tarjeta del botón enfocado brilla.
@@ -221,7 +221,10 @@ private fun Step(
                 Text(title, style = MaterialTheme.typography.headlineSmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
                 if (optional) OptionalChip()
             }
-            Text(text, color = if (done) Color(0xFF3FE0A0) else Fb.Texto2, modifier = Modifier.weight(1f, fill = false))
+            // Beta 113: sin weight (en la lista del teléfono el alto no tiene tope y el texto quedaba en cero).
+            Text(text, color = if (done) Color(0xFF3FE0A0) else Fb.Texto2)
+            if (code != null) Text(code, style = MaterialTheme.typography.displaySmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
+            if (!compact) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             // Siempre el mismo botón: solo cambia el texto, así el foco no se va al menú.
             Button(
                 onClick = onClick,
