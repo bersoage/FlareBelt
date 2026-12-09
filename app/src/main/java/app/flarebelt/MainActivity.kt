@@ -19,6 +19,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +57,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -339,18 +343,28 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // ¿El foco viene de moverse dentro del menú? Solo así un ítem del menú cambia la sección
     // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
     val movingInMenu = remember { booleanArrayOf(false) }
-    LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
+    val railWidth = 76.dp
+    val menuWidth by animateDpAsState(
+        if (inMenu) 224.dp else railWidth, tween(180), label = "menú lateral",
+    )
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { content.requestFocus() }
+        withFrameNanos { }
+        if (!inContent && !inMenu) runCatching { menu.getValue(Section.INICIO).requestFocus() }
+    }
     // Beta 51: si el foco quedó en el menú con una ficha abierta, Volver sube un nivel (antes salía de la app).
     // El nivel que queda arriba se lleva el foco solo (LevelScreen).
     BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }
 
-    Row(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
+    Box(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
         Column(
             Modifier
-                .width(240.dp)
+                .zIndex(1f)
+                .width(menuWidth)
                 .fillMaxHeight()
-                // Beta 74: panel negro con el borde derecho curvo de luz azul (estilo épico).
-                .drawBehind { app.flarebelt.ui.menuPanel(this) }
+                .clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
+                .background(Fb.Menu.copy(alpha = 0.98f))
                 .onFocusChanged {
                     val was = inMenu
                     inMenu = it.hasFocus
@@ -363,15 +377,15 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
-                // A la derecha deja aire para que las pastillas no toquen la línea de luz.
-                .padding(start = 14.dp, end = 34.dp, top = 30.dp, bottom = 22.dp),
+                .padding(horizontal = 10.dp, vertical = 20.dp)
+                .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.padding(start = 14.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo() }
+            Box(Modifier.padding(start = 5.dp, bottom = 12.dp)) {
+                app.flarebelt.ui.MenuLogo(showName = inMenu)
+            }
             Section.entries.forEach { s ->
                 val selected = s == section
-                // Beta 85 (Ber): en el menú la elegida sigue siendo la pastilla azul brillante, también con el foco.
-                val white = false
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -385,27 +399,32 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         }
                         .focusRing(RoundedCornerShape(50))
                         // La sección elegida: pastilla azul brillante con reflejo arriba y resplandor.
-                        .then(if (white) Modifier.background(Color.White, RoundedCornerShape(50)) else if (selected) Modifier.drawBehind { app.flarebelt.ui.menuPill(this) } else Modifier)
+                        .then(if (selected) Modifier.drawBehind { app.flarebelt.ui.menuPill(this) } else Modifier)
                         .clip(RoundedCornerShape(50))
                         .clickable { section = s; Nav.clear(); FocusKeep.forget() }
                         .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(s.icon, null, tint = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        s.label,
-                        color = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    Icon(
+                        s.icon, contentDescription = if (inMenu) null else s.label,
+                        tint = if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp),
                     )
+                    if (inMenu) {
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            s.label, color = if (selected) Color.White else Fb.Texto,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1, overflow = TextOverflow.Clip,
+                        )
+                    }
                 }
             }
-            app.flarebelt.ui.MenuLibrary(lib.lib.movies.size, lib.lib.shows.size)
+            if (inMenu) app.flarebelt.ui.MenuLibrary(lib.lib.movies.size, lib.lib.shows.size)
         }
         Box(
             Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
+                .padding(start = railWidth)
                 // Beta 75: lo que se desplaza se funde a negro abajo (y apenas arriba) en vez de cortarse.
                 .then(Modifier.fadeEdges())
                 .onFocusChanged {

@@ -379,26 +379,21 @@ internal fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false
 private fun Head(
     poster: String, title: String, lines: List<String>, overview: String, compact: Boolean,
     below: @Composable () -> Unit = {}, info: @Composable () -> Unit = {},
-    playFirst: Boolean = false, afterOverview: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Big(poster, title, compact)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                title, style = if (playFirst) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge,
-                color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+            Text(title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
             info()
             lines.forEach { Text(it, color = Fb.Texto2) }
-            if (!playFirst) DetailOverview(overview, compact)
+            DetailOverview(overview, compact)
             // Si no entran en un renglón, bajan al siguiente (beta 26: la serie tiene más botones).
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(top = 12.dp),
             ) { buttons() }
             below()
-            if (playFirst) DetailOverview(overview, compact)
-            afterOverview()
         }
     }
 }
@@ -621,46 +616,82 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
         SimklLink(m.tmdbId, show = false)
     }
+    val play: @Composable () -> Unit = {
+        PlayButtons(sel, m.watch, m.key, m.title, first, scope, shortLabel = !compact)
+    }
+    val versions: @Composable () -> Unit = {
+        VersionPicker(m.versions, sel) { pick = it.fingerprint }
+    }
+    val genre = app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]
+        ?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }
     Screen(m.backdrop, cinematic = !compact) {
-        Head(
-            m.poster, m.title,
-            listOfNotNull(
-                if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null,
-                if (m.original.isNotBlank() && m.original != m.title) "Título original: ${m.original}" else null,
-                if (m.releaseDate.isNotBlank()) "Estreno: ${fecha(m.releaseDate)}" else null,
-                if (m.manual) "Corregida a mano" else null,
-            ),
-            m.overview, compact,
-            playFirst = !compact,
-            below = {
-                VersionPicker(m.versions, sel) { pick = it.fingerprint }
-                if (!compact) {
-                    if (!sel.available) Text("Fuente desconectada · se comprobará al reproducir", color = Fb.Empezada)
-                    m.watch?.takeIf { it.started }?.let { watch ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ViewingProgress(watch, Modifier.widthIn(max = 580.dp).fillMaxWidth())
-                            val elapsed = "Vas por ${clock(watch.position)}"
-                            Text(remainingTime(watch)?.let { "$it · $elapsed" } ?: elapsed, color = Fb.Texto2)
-                        }
+        if (compact) {
+            Head(
+                m.poster, m.title,
+                listOfNotNull(
+                    if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null,
+                    m.original.takeIf { it.isNotBlank() && it != m.title }?.let { "Título original: $it" },
+                    m.releaseDate.takeIf { it.isNotBlank() }?.let { "Estreno: ${fecha(it)}" },
+                    "Corregida a mano".takeIf { m.manual },
+                ),
+                m.overview, compact = true, below = versions,
+                info = {
+                    InfoLine(m.year, genre, sel.tech?.durationMs ?: 0)
+                    InfoBadges(sel, Modifier.padding(vertical = 4.dp))
+                },
+            ) {
+                play()
+                secondaryActions()
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Big(m.poster, m.title, compact = true)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            m.title, style = MaterialTheme.typography.displayMedium, color = Color.White,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOfNotNull(
+                                m.releaseDate.takeIf { it.isNotBlank() }?.let(::fecha), genre,
+                                sel.tech?.durationMs?.takeIf { it > 0 }?.let { "${it / 60_000} min" },
+                                if (m.rating > 0) "★ %.1f".format(Locale("es"), m.rating) else null,
+                            ).joinToString(" · "),
+                            color = Fb.Texto, style = MaterialTheme.typography.titleMedium,
+                        )
+                        InfoBadges(sel)
                     }
                 }
-            },
-            info = {
-                InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, sel.tech?.durationMs ?: 0)
-                if (compact) InfoBadges(sel, Modifier.padding(top = 4.dp, bottom = 4.dp))
-            },
-            afterOverview = {
-                if (!compact) {
-                    InfoBadges(sel, Modifier.padding(vertical = 4.dp))
+                val panel = RoundedCornerShape(18.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(panel).background(
+                        Brush.horizontalGradient(listOf(Color(0xF0142339), Color(0xEC0B1526))),
+                    ).border(1.dp, Color(0xFF3B5776), panel).padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { secondaryActions() }
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) { play() }
+                    versions()
+                    if (!sel.available) Text("Fuente desconectada · se comprobará al reproducir", color = Fb.Empezada)
+                    m.watch?.takeIf { it.started }?.let { watch ->
+                        ViewingProgress(watch, Modifier.widthIn(max = 580.dp).fillMaxWidth())
+                        val elapsed = "Vas por ${clock(watch.position)}"
+                        Text(remainingTime(watch)?.let { "$it · $elapsed" } ?: elapsed, color = Fb.Texto2)
+                    }
                 }
-            },
-        ) {
-            PlayButtons(sel, m.watch, m.key, m.title, first, scope, shortLabel = !compact)
-            if (compact) secondaryActions()
+                DetailOverview(m.overview, compact = false)
+                m.original.takeIf { it.isNotBlank() && it != m.title }?.let {
+                    Text("Título original: $it", color = Fb.Texto2)
+                }
+                if (m.manual) Text("Corregida a mano", color = Fb.Texto2)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { secondaryActions() }
+            }
         }
         if (compact || m.watched) watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)

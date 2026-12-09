@@ -20,10 +20,10 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 
@@ -85,25 +85,29 @@ fun menuPill(d: DrawScope) = with(d) {
     )
 }
 
-/** Logo del menú: el play azul (triángulo con hueco) arriba y FLAREBELT abajo. */
+/** Diafragma de la interfaz experimental y nombre al expandir el menú. */
 @Composable
-fun MenuLogo() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.size(46.dp)) {
-            val w = size.width; val h = size.height
-            val tri = Path().apply {
-                fillType = PathFillType.EvenOdd
-                moveTo(w * 0.16f, h * 0.08f); lineTo(w * 0.92f, h * 0.5f); lineTo(w * 0.16f, h * 0.92f); close()
-                moveTo(w * 0.36f, h * 0.36f); lineTo(w * 0.60f, h * 0.5f); lineTo(w * 0.36f, h * 0.64f); close()
-            }
-            drawIntoCanvas { c ->
-                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFF2E8BFF.toInt(); setShadowLayer(8.dp.toPx(), 0f, 0f, 0x992E8BFF.toInt())
+fun MenuLogo(showName: Boolean = true) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(40.dp)) {
+            val center = this.center
+            val radius = size.minDimension / 2
+            drawCircle(Color(0xFF14263B), radius = radius)
+            drawCircle(Color(0xFF63E0FD), radius = radius * 0.9f, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.07f))
+            for (blade in 0 until 6) {
+                rotate(blade * 60f, center) {
+                    val shard = Path().apply {
+                        moveTo(center.x - radius * 0.13f, center.y - radius * 0.18f)
+                        lineTo(center.x + radius * 0.09f, center.y - radius * 0.77f)
+                        lineTo(center.x + radius * 0.66f, center.y - radius * 0.40f)
+                        lineTo(center.x + radius * 0.36f, center.y - radius * 0.29f)
+                        close()
+                    }
+                    drawPath(shard, if (blade % 2 == 0) Color(0xFF71E7FD) else Color(0xFF4086ED))
                 }
-                c.nativeCanvas.drawPath(tri.asAndroidPath().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }, p)
             }
         }
-        Logo(26)
+        if (showName) Logo(23)
     }
 }
 
