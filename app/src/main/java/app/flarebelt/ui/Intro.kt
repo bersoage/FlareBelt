@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
@@ -58,15 +60,28 @@ fun IntroOverlay() {
     // Red de seguridad: si el video no arranca o se traba, a los 4 s se va igual.
     LaunchedEffect(Unit) { delay(4_000); IntroPref.playing = false }
     AnimatedVisibility(visible, enter = fadeIn(tween(0)), exit = fadeOut(tween(450))) {
+        // Beta 105 (Ber): en el teléfono el video no tiene que parecer una franja pegada sobre negro. Detrás va
+        // azul noche (el tono del video) que llega a negro en degradado arriba y abajo, y aparece de a poco junto
+        // con el video (que arranca negro); los bordes de arriba y abajo del video se funden con ese fondo.
+        var lit by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { lit = true }
+        val k by androidx.compose.animation.core.animateFloatAsState(
+            if (lit) 1f else 0f, tween(durationMillis = 900, delayMillis = 250), label = "introFondo",
+        )
+        val navy = Color(0xFF000814).copy(alpha = k)
         Box(
             Modifier.fillMaxSize().background(Color.Black)
+                .drawBehind {
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.3f to navy, 0.7f to navy, 1f to Color.Transparent))
+                }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { IntroPref.playing = false },
             contentAlignment = Alignment.Center,
         ) {
             val player = remember { arrayOfNulls<MediaPlayer>(1) }
             DisposableEffect(Unit) { onDispose { runCatching { player[0]?.release() }; player[0] = null } }
+            Box(Modifier.aspectRatio(16f / 9f)) {
             AndroidView(
-                modifier = Modifier.aspectRatio(16f / 9f),
+                modifier = Modifier.fillMaxSize(),
                 factory = { c ->
                     TextureView(c).apply {
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -90,6 +105,21 @@ fun IntroOverlay() {
                     }
                 },
             )
+            // Bordes de arriba y abajo del video fundidos con el fondo (18 % de su alto cada uno), solo si el video
+            // no llena el alto de la pantalla (teléfono parado); en la tele queda tal cual.
+            val conf = androidx.compose.ui.platform.LocalConfiguration.current
+            if (conf.screenHeightDp > conf.screenWidthDp * 9 / 16 + 8) Box(
+                Modifier.matchParentSize().drawBehind {
+                    val f = size.height * 0.18f
+                    val edge = Color.Black.copy(alpha = 1f).let { androidx.compose.ui.graphics.lerp(it, Color(0xFF000814), k) }
+                    drawRect(Brush.verticalGradient(0f to edge, 1f to edge.copy(alpha = 0f), startY = 0f, endY = f), size = size.copy(height = f))
+                    drawRect(
+                        Brush.verticalGradient(0f to edge.copy(alpha = 0f), 1f to edge, startY = size.height - f, endY = size.height),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - f), size = size.copy(height = f),
+                    )
+                },
+            )
+            }
         }
     }
 }
