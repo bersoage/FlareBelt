@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.sp
@@ -600,8 +602,24 @@ private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.clip(RoundedCornerShape(10.dp)).focusRing(RoundedCornerShape(10.dp))
-                    .clickable { onSection(Section.INICIO) }.padding(vertical = 4.dp, horizontal = 2.dp),
-            ) { Logo(24) }
+                    .clickable { onSection(Section.INICIO) }.padding(vertical = 2.dp, horizontal = 2.dp),
+            ) {
+                // Beta 101: como el banner de Ber: diafragma con el destello entero, FLAREBELT y la bajada.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(R.drawable.diafragma_flare), null,
+                        Modifier.height(46.dp).offset(x = (-10).dp),
+                    )
+                    Column(Modifier.offset(x = (-14).dp)) {
+                        Logo(22)
+                        Text(
+                            "MOVIES · SERIES · EPISODES", fontFamily = app.flarebelt.ui.Exo, fontSize = 7.6.sp,
+                            letterSpacing = 1.6.sp, color = Color(0xFFD6DDE8), maxLines = 1,
+                            modifier = Modifier.padding(start = 2.dp),
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.weight(1f))
             val buscando = section == Section.BUSCAR
             Box(
