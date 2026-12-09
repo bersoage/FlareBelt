@@ -212,6 +212,15 @@ object Library {
         ok
     }
 
+    /**
+     * Beta 107: al abrir la app, prueba las fuentes marcadas desconectadas (sin escanear nada). Si un escaneo falló
+     * con la PC dormida, quedaban desconectadas hasta el próximo escaneo aunque la PC ya respondiera.
+     */
+    suspend fun recheck() = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext
+        dao.sourcesNow().filter { !it.connected }.map { s -> async { probe(s) } }.forEach { it.await() }
+    }
+
     /** Abre la fuente. Tira IOException con un mensaje entendible si no se puede ver. */
     fun open(s: SourceRow): SourceFs = try {
         when (s.kind) {

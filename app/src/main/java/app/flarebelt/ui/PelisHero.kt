@@ -141,7 +141,10 @@ fun heroFor(section: Section, l: app.flarebelt.scan.Lib, movies: List<Movie> = l
     fun series(ss: List<Show>) = ss.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.lastAired }.map { it.hero() }
     return when (section) {
         Section.INICIO, Section.EMPEZADAS -> mix(following(l).ifEmpty { if (section == Section.INICIO) latest() else emptyList() })
-        Section.PELIS -> mix(pelis(movies).ifEmpty { pelis(l.movies) })
+        // Beta 107: si no hay ninguna disponible (la PC no responde), igual van las que tienen fondo: el banner no desaparece.
+        Section.PELIS -> mix(pelis(movies).ifEmpty { pelis(l.movies) }.ifEmpty {
+            l.movies.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.rating }.map { it.hero() }
+        })
         Section.SERIES -> mix(series(shows).ifEmpty { series(l.shows) })
         Section.SAGAS -> mix(app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
             val info = app.flarebelt.scan.SagaRepo.info[s.id]

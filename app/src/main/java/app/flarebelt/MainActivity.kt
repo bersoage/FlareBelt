@@ -211,7 +211,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch { update.checkOnStart() }
-        lifecycleScope.launch { Library.autoScan() }
+        // Beta 107: primero se fija si volvieron las fuentes desconectadas (la PC pudo prenderse), después escanea.
+        lifecycleScope.launch { Library.recheck(); Library.autoScan() }
         lifecycleScope.launch { Library.fillCollections() }
         // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada tanto (beta 31: lo elige el usuario).
         simklLoop?.cancel()
