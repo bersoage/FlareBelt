@@ -155,6 +155,11 @@ class MainActivity : ComponentActivity() {
         app.flarebelt.ui.SubsPref.load(this)
         app.flarebelt.ui.HeroPref.load(this)
         app.flarebelt.widget.WidgetNav.take(intent)
+        // Beta 99: animación de inicio solo al abrir la app desde cero (no al rearmar la pantalla).
+        if (savedInstanceState == null && !app.flarebelt.ui.IntroPref.shown && app.flarebelt.ui.IntroPref.on(this)) {
+            app.flarebelt.ui.IntroPref.playing = true
+        }
+        app.flarebelt.ui.IntroPref.shown = true
         setContent {
             FlareTheme {
                 Sized(tv) {
@@ -182,8 +187,19 @@ class MainActivity : ComponentActivity() {
                     app.flarebelt.ui.BackupOfferDialog()
                     app.flarebelt.ui.AvisoHost()
                 }
+                // Encima de todo, fuera de Sized: a pantalla completa.
+                app.flarebelt.ui.IntroOverlay()
             }
         }
+    }
+
+    /** Beta 99: mientras se ve la animación de inicio, cualquier botón del control la saltea (y no llega a la app). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (app.flarebelt.ui.IntroPref.playing) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) app.flarebelt.ui.IntroPref.playing = false
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** Cada vez que se entra: busca betas nuevas y escanea (docs/REQUISITOS.md §2 y §11). */
@@ -292,7 +308,7 @@ private fun sourceBases(ctx: Context, sources: List<SourceRow>, pcs: List<PcRow>
 }
 
 /** Ancho del menú lateral cerrado (beta 98): solo los íconos. */
-private val MENU_CLOSED = 76.dp
+private val MENU_CLOSED = 84.dp
 
 /** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -332,10 +348,10 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // El nivel que queda arriba se lleva el foco solo (LevelScreen).
     BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }
 
-    // Beta 98 (Ber, estilo A): el menú queda en una columna de íconos y se despliega, por encima del contenido
-    // y sin moverlo, cuando le llega el foco. Sin borde: negro que se funde con lo de atrás.
+    // Beta 98 (Ber): el menú queda en una columna de íconos y se despliega, por encima del contenido
+    // y sin moverlo, cuando le llega el foco. Beta 99: vuelve la línea curva sutil, que se desliza con el borde.
     val open = inMenu
-    val menuWidth by androidx.compose.animation.core.animateDpAsState(if (open) 300.dp else MENU_CLOSED, label = "menu")
+    val menuWidth by androidx.compose.animation.core.animateDpAsState(if (open) 240.dp else MENU_CLOSED, label = "menu")
     Box(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
         Column(
             Modifier
@@ -355,8 +371,8 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
-                // Abierto: a la derecha queda la franja donde el negro se funde.
-                .padding(start = if (open) 14.dp else 10.dp, end = if (open) 94.dp else 10.dp, top = 30.dp, bottom = 22.dp),
+                // A la derecha deja aire para que las pastillas no toquen la línea curva.
+                .padding(start = if (open) 14.dp else 10.dp, end = if (open) 34.dp else 18.dp, top = 30.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(Modifier.padding(start = if (open) 14.dp else 0.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo(open) }

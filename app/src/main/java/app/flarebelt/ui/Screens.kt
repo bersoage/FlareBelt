@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -192,6 +193,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { UpdateCard(update, first) }
             item { SizeCard() }
             item { UiModeCard() }
+            item { IntroCard() }
             item { PlayerCard() }
             item { BackupCard(lib.sources) }
             item { SubsPrefCard() }
@@ -524,6 +526,41 @@ private fun UiModeCard() {
     }
 }
 
+/** Beta 99: la animación de inicio, prendida o no y con o sin sonido. */
+@Composable
+private fun IntroCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val onS = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntroPref.on(ctx)) }
+    val soundS = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntroPref.sound(ctx)) }
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Animación de inicio", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(true to "Sí", false to "No").forEach { (v, label) ->
+                    val sel = onS.value == v
+                    val fs = rememberFill()
+                    Button(
+                        onClick = { onS.value = v; IntroPref.setOn(ctx, v) },
+                        colors = fillColors(fs, sel),
+                        modifier = Modifier.keep("intro/$v").fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
+                    ) { Text(if (sel) "✓ $label" else label) }
+                }
+                listOf(true to "Con sonido", false to "Sin sonido").forEach { (v, label) ->
+                    val sel = soundS.value == v
+                    val fs = rememberFill()
+                    Button(
+                        onClick = { soundS.value = v; IntroPref.setSound(ctx, v) },
+                        colors = fillColors(fs, sel),
+                        modifier = Modifier.keep("intro/sonido/$v").fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
+                    ) { Text(if (sel) "✓ $label" else label) }
+                }
+            }
+            Text("Se ve solo al abrir FlareBelt desde cero. Cualquier botón del control (o un toque) la saltea.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 /** Acerca de: texto a la izquierda y el ícono grande a la derecha, con la firma. */
 @Composable
 private fun AboutCard(logo: Dp) {
@@ -547,7 +584,8 @@ private fun AboutCard(logo: Dp) {
                     style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(16.dp))
-            Image(painterResource(R.drawable.diafragma), contentDescription = "FlareBelt", modifier = Modifier.size(logo))
+            // Beta 99 (Ber): el diafragma con el destello entero, como el ícono.
+            Image(painterResource(R.drawable.diafragma_flare), contentDescription = "FlareBelt", modifier = Modifier.height(logo))
         }
     }
 }

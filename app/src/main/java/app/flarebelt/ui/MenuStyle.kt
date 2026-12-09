@@ -33,15 +33,46 @@ import androidx.compose.ui.unit.dp
  * Regla de Ber: los bordes siempre en degradado, nunca una línea seca.
  */
 
+/** Borde derecho del panel: una curva suave que se mete un poco hacia adentro a media altura. */
+private fun DrawScope.menuEdge(): Path {
+    val w = size.width; val h = size.height
+    return Path().apply {
+        moveTo(w - 4.dp.toPx(), 0f)
+        quadraticTo(w - 22.dp.toPx(), h / 2, w - 8.dp.toPx(), h)
+    }
+}
+
 /**
- * Fondo del menú (beta 98, estilo A que eligió Ber): sin borde ni línea de luz. Negro que se funde hacia
- * la derecha con lo que hay atrás; abierto, la franja del fundido queda sobre el contenido.
+ * Fondo del menú: negro azulado y, en el borde, la línea curva de la beta 74 (Ber: «me gustaba esa línea sutil
+ * curva»). Beta 99: sutil, como un flare: casi invisible en las puntas y con un resplandor suave hacia el medio.
+ * El borde va con el ancho del menú, así que se desliza cuando se abre y se cierra.
  */
+@Suppress("UNUSED_PARAMETER")
 fun menuPanel(d: DrawScope, open: Boolean) = with(d) {
-    drawRect(
-        if (open) Brush.horizontalGradient(0f to Color.Black, 0.68f to Color(0xF2000000), 1f to Color.Transparent)
-        else Brush.horizontalGradient(0f to Color(0xF2000000), 0.7f to Color(0xB3000000), 1f to Color(0x66000000)),
+    val edge = menuEdge()
+    val w = size.width; val h = size.height
+    val fill = Path().apply {
+        moveTo(0f, 0f); lineTo(w - 4.dp.toPx(), 0f)
+        quadraticTo(w - 22.dp.toPx(), h / 2, w - 8.dp.toPx(), h)
+        lineTo(0f, h); close()
+    }
+    drawPath(fill, Brush.horizontalGradient(0f to Color(0xFF010203), 0.85f to Color(0xFF02040A), 1f to Color(0xFF061024)))
+    // Resplandor: trazo tenue con sombra azul, más fuerte en el centro (como el destello del diafragma).
+    drawIntoCanvas { c ->
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.5.dp.toPx()
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(0x0000B3FF, 0x5500B3FF, 0x9900B3FF.toInt(), 0x5500B3FF, 0x0000B3FF),
+                floatArrayOf(0f, 0.3f, 0.5f, 0.7f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            setShadowLayer(10.dp.toPx(), 0f, 0f, 0x6600B3FF)
+        }
+        c.nativeCanvas.drawPath(edge.asAndroidPath(), p)
+    }
+    // La línea misma: finita, apenas visible arriba y abajo, clara en el medio.
+    val line = Brush.verticalGradient(
+        0f to Color(0x0000B3FF), 0.3f to Color(0x6600B3FF), 0.5f to Color(0xCC7FDCFF), 0.7f to Color(0x6600B3FF), 1f to Color(0x0000B3FF),
     )
+    drawPath(edge, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
 }
 
 /** Pastilla de la sección elegida: degradado azul con reflejo arriba y resplandor alrededor. */

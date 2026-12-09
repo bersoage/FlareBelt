@@ -67,4 +67,4 @@ Tests JVM de la lógica pura: [`tools/jvmtest/`](tools/jvmtest/README.md).
 ## Diseño
 
 - Maquetas: `design/mockups/*.png`. Fuente editable: `design/fuente/*.dc.html` (formato del canvas de diseño de Claude; sirve de referencia de colores, tamaños y textos).
-- Marca: `design/marca/` (guía de Ber: `guia-marca.webp`). Montserrat cursiva + Exo, azul `#00B3FF`. El destello del diafragma nunca se corta en el círculo. Ícono del lanzador: diafragma con destello y FLAREBELT abajo (`icono-app.png`). Banner de TV de 320×180.
+- Marca: `design/marca/` (guía de Ber: `guia-marca.webp`). Montserrat cursiva + Exo, azul `#00B3FF`. El destello del diafragma nunca se corta en el círculo. Ícono del lanzador y Acerca de: solo el diafragma con el destello entero, sin texto (`diafragma-destello.png`). Banner de TV de 320×180.

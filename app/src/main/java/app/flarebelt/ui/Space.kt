@@ -10,31 +10,31 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.random.Random
+import androidx.compose.ui.res.imageResource
 
 /*
  * Beta 75: fondo "espacial" (nebulosas y estrellas) y fundidos a negro en los bordes de lo que se desplaza.
  * Todo con degradados, sin líneas secas (regla de Ber). Se dibuja sin capas extra para no cargar la tele.
  */
 
-/** Estrellas fijas (siempre las mismas): posición relativa, tamaño y brillo. */
-private class Star(val x: Float, val y: Float, val r: Float, val a: Float)
-
-private val stars: List<Star> = Random(73).let { rnd ->
-    List(170) { Star(rnd.nextFloat(), rnd.nextFloat(), if (rnd.nextFloat() < 0.08f) 1.6f else 0.9f, 0.18f + rnd.nextFloat() * 0.55f) }
-}
-
-/** Fondo opaco: negro azulado, tres nebulosas suaves y estrellas chiquitas. */
-fun Modifier.spaceBackground(): Modifier = drawBehind {
-    drawRect(Fb.Fondo)
-    val w = size.width; val h = size.height
-    fun nebula(cx: Float, cy: Float, r: Float, c: Color) =
-        drawCircle(Brush.radialGradient(0f to c, 1f to Color.Transparent, center = Offset(cx, cy), radius = r), r, Offset(cx, cy))
-    nebula(w * 0.78f, h * 0.05f, w * 0.55f, Color(0x161B3D8A))
-    nebula(w * 0.30f, h * 0.45f, w * 0.45f, Color(0x0E3A1F7A))
-    nebula(w * 0.70f, h * 0.90f, w * 0.55f, Color(0x0C0D4A7A))
-    stars.forEach { s ->
-        drawCircle(Color(0xFFDDE6F5).copy(alpha = s.a * 0.8f), s.r.dp.toPx(), Offset(s.x * w, s.y * h))
+/**
+ * Fondo opaco (beta 99, Ber): su imagen de nebulosa (violeta y azul a la derecha), cubriendo toda la pantalla
+ * sin deformarse. Si sobra a lo ancho (celular parado) se recorta corrida a la derecha, donde está la nebulosa.
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.spaceBackground(): Modifier {
+    val img = androidx.compose.ui.graphics.ImageBitmap.imageResource(app.flarebelt.R.drawable.fondo_nebulosa)
+    return drawBehind {
+        drawRect(Fb.Fondo)
+        val w = size.width; val h = size.height
+        val k = maxOf(w / img.width, h / img.height)
+        val dw = img.width * k; val dh = img.height * k
+        drawImage(
+            img,
+            dstOffset = androidx.compose.ui.unit.IntOffset(((w - dw) * 0.75f).toInt(), ((h - dh) / 2).toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize(dw.toInt() + 1, dh.toInt() + 1),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+        )
     }
 }
 
