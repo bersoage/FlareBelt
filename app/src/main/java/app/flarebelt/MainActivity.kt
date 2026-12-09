@@ -565,7 +565,7 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = top + headerH + 4.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = top + headerH + 20.dp), // Beta 103: más aire bajo los botones
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     if (section in phoneNav && section != Section.INICIO) item {
@@ -580,9 +580,12 @@ private fun PhoneRoot(update: UpdateState, lib: LibView) {
                         .onSizeChanged { headerH = with(density) { it.height.toDp() } - top - 22.dp }
                         .drawBehind {
                             // Degradado, no franja: oscuro arriba y se desvanece hacia el contenido.
+                            // Beta 103 (Ber): opaco hasta los botones, así no se empasta lo que pasa por abajo;
+                            // se funde recién en los últimos 22 dp.
+                            val fade = ((size.height - 22.dp.toPx()) / size.height).coerceIn(0f, 1f)
                             drawRect(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    0f to Color(0xF2020612), 0.7f to Color(0xD9020612), 1f to Color.Transparent,
+                                    0f to Color(0xFF020612), fade to Color(0xFF020612), 1f to Color.Transparent,
                                 ),
                             )
                         }
