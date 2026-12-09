@@ -35,3 +35,29 @@ fun Sized(tv: Boolean, content: @Composable () -> Unit) {
     val f = (if (tv) 0.75f else 1f) * SizePref.current.factor
     CompositionLocalProvider(LocalDensity provides Density(d.density * f, d.fontScale), content = content)
 }
+
+/**
+ * Ajustes › Modo de pantalla (beta 94, pedido de Ber): Automático (según el aparato), TV o Teléfono.
+ * Sirve para probar la interfaz de la tele desde el celular (y al revés). Al cambiarlo, la pantalla se rearma.
+ */
+enum class UiMode(val label: String) { AUTO("Automático"), TV("TV"), TELEFONO("Teléfono") }
+
+object UiModePref {
+    private const val KEY = "modo_pantalla"
+
+    fun get(ctx: Context): UiMode {
+        val v = ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getString(KEY, null)
+        return UiMode.entries.firstOrNull { it.name == v } ?: UiMode.AUTO
+    }
+
+    fun set(ctx: Context, m: UiMode) {
+        ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().putString(KEY, m.name).commit()
+    }
+
+    /** ¿Interfaz de tele? [deviceIsTv] es lo que dice el aparato; el ajuste manda si no está en Automático. */
+    fun isTv(ctx: Context, deviceIsTv: Boolean): Boolean = when (get(ctx)) {
+        UiMode.TV -> true
+        UiMode.TELEFONO -> false
+        UiMode.AUTO -> deviceIsTv
+    }
+}

@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app.flarebelt.scan.Backup.applyPending(applicationContext) // beta 61: antes de tocar ajustes o índice
         Crash.install(this)
-        val tv = isTv()
+        val tv = app.flarebelt.ui.UiModePref.isTv(this, isTv())
         if (!tv) enableEdgeToEdge()
         Updater.cleanup(this)
         Library.init(this)

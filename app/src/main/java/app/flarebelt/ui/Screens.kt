@@ -189,6 +189,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
             item { SizeCard() }
+            item { UiModeCard() }
             item { PlayerCard() }
             item { BackupCard(lib.sources) }
             item { SubsPrefCard() }
@@ -484,6 +485,39 @@ private fun SizeCard() {
                     ) { Text(if (on) "✓ " + sz.label else sz.label) }
                 }
             }
+        }
+    }
+}
+
+/** Ajustes › Modo de pantalla (beta 94): Automático / TV / Teléfono. Al elegir, la app se rearma en ese modo. */
+@Composable
+private fun UiModeCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val now = androidx.compose.runtime.remember { UiModePref.get(ctx) }
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Modo de pantalla", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UiMode.entries.forEach { m ->
+                    val on = now == m
+                    val fs = rememberFill()
+                    Button(
+                        onClick = {
+                            if (!on) {
+                                UiModePref.set(ctx, m)
+                                (ctx as? android.app.Activity)?.recreate()
+                            }
+                        },
+                        colors = fillColors(fs, on),
+                        modifier = Modifier.keep("modo/" + m.name).fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
+                    ) { Text(if (on) "✓ " + m.label else m.label) }
+                }
+            }
+            Text(
+                "Automático usa la interfaz que corresponde al aparato. TV o Teléfono la fuerzan (por ejemplo, para ver la de la tele en el celular). " +
+                    "Al cambiarlo, la pantalla se rearma.",
+                color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
