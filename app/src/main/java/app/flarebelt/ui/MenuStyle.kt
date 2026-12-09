@@ -33,36 +33,15 @@ import androidx.compose.ui.unit.dp
  * Regla de Ber: los bordes siempre en degradado, nunca una línea seca.
  */
 
-/** Borde derecho del panel: una curva suave que se mete un poco hacia adentro a media altura. */
-private fun DrawScope.menuEdge(): Path {
-    val w = size.width; val h = size.height
-    return Path().apply {
-        moveTo(w - 4.dp.toPx(), 0f)
-        quadraticTo(w - 22.dp.toPx(), h / 2, w - 8.dp.toPx(), h)
-    }
-}
-
-/** Fondo del menú: negro azulado que se aclara hacia el borde, y la línea de luz con su resplandor. */
-fun menuPanel(d: DrawScope) = with(d) {
-    val edge = menuEdge()
-    val w = size.width; val h = size.height
-    val fill = Path().apply {
-        moveTo(0f, 0f); lineTo(w - 4.dp.toPx(), 0f)
-        quadraticTo(w - 22.dp.toPx(), h / 2, w - 8.dp.toPx(), h)
-        lineTo(0f, h); close()
-    }
-    drawPath(fill, Brush.horizontalGradient(0f to Color(0xFF010203), 0.85f to Color(0xFF02040A), 1f to Color(0xFF061024)))
-    val line = Brush.verticalGradient(
-        0f to Color(0x3300B3FF), 0.25f to Color(0xFF5FD3FF), 0.6f to Color(0xFF00B3FF), 1f to Color(0x4000B3FF),
+/**
+ * Fondo del menú (beta 98, estilo A que eligió Ber): sin borde ni línea de luz. Negro que se funde hacia
+ * la derecha con lo que hay atrás; abierto, la franja del fundido queda sobre el contenido.
+ */
+fun menuPanel(d: DrawScope, open: Boolean) = with(d) {
+    drawRect(
+        if (open) Brush.horizontalGradient(0f to Color.Black, 0.68f to Color(0xF2000000), 1f to Color.Transparent)
+        else Brush.horizontalGradient(0f to Color(0xF2000000), 0.7f to Color(0xB3000000), 1f to Color(0x66000000)),
     )
-    drawIntoCanvas { c ->
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.dp.toPx(); color = 0xFF00B3FF.toInt()
-            setShadowLayer(14.dp.toPx(), 0f, 0f, 0xCC00B3FF.toInt())
-        }
-        c.nativeCanvas.drawPath(edge.asAndroidPath(), p)
-    }
-    drawPath(edge, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
 }
 
 /** Pastilla de la sección elegida: degradado azul con reflejo arriba y resplandor alrededor. */
@@ -85,15 +64,15 @@ fun menuPill(d: DrawScope) = with(d) {
     )
 }
 
-/** Logo del menú (beta 96, marca de Ber): el diafragma con su destello entero y FLAREBELT abajo. */
+/** Logo del menú (beta 96, marca de Ber): el diafragma con su destello entero y FLAREBELT abajo. Cerrado, solo el diafragma. */
 @Composable
-fun MenuLogo() {
+fun MenuLogo(open: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(app.flarebelt.R.drawable.diafragma_flare), contentDescription = null,
-            modifier = Modifier.height(54.dp),
+            androidx.compose.ui.res.painterResource(app.flarebelt.R.drawable.diafragma_flare), contentDescription = "FlareBelt",
+            modifier = Modifier.height(if (open) 54.dp else 30.dp),
         )
-        Logo(24)
+        if (open) Logo(24)
     }
 }
 

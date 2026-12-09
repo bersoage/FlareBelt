@@ -17,6 +17,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 | Empezada | `#F5C451` sobre `#2B2410` | Estado "empezada" |
 
 - Tipografías (beta 96, guía de marca de Ber en [`design/marca/guia-marca.webp`](../design/marca/guia-marca.webp)): **Montserrat cursiva** (700/800) para títulos y el logotipo, **Exo** para el resto. Licencia OFL, en `design/marca/OFL-*.txt`.
+- Menú lateral de TV (beta 98, Ber): cerrado es una columna de íconos de 76 dp; con el foco se despliega **por encima** del contenido (sin moverlo) con los nombres, el logo y la cuenta de la biblioteca. Sin borde ni línea de luz: negro que se funde hacia la derecha (estilo A).
 - Foco del control remoto: **contorno de 3 px `#00B3FF`** separado del elemento, más una leve ampliación (1.04) en tarjetas.
 - Logo: el diafragma de [`design/marca/`](../design/marca), con el **destello entero, sin cortarse en el círculo** (`diafragma-destello.png`; Ber). Ícono del lanzador (beta 96, Ber): como [`icono-app.png`](../design/marca/icono-app.png), diafragma con destello y FLARE**BELT** abajo, dentro de la zona segura. Banner de TV de 320×180: diafragma a la izquierda, FLARE**BELT** en Montserrat cursiva y «MOVIES · SERIES · EPISODES».
 

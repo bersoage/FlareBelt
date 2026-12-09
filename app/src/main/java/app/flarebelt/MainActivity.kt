@@ -52,6 +52,7 @@ import app.flarebelt.ui.fadeEdges
 import app.flarebelt.ui.fillFocus
 import app.flarebelt.ui.spaceBackground
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.ui.Modifier
@@ -290,6 +291,9 @@ private fun sourceBases(ctx: Context, sources: List<SourceRow>, pcs: List<PcRow>
     }
 }
 
+/** Ancho del menú lateral cerrado (beta 98): solo los íconos. */
+private val MENU_CLOSED = 76.dp
+
 /** Android TV: menú lateral a la izquierda (docs/UI.md), todo navegable con el control. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -328,13 +332,17 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // El nivel que queda arriba se lleva el foco solo (LevelScreen).
     BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }
 
-    Row(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
+    // Beta 98 (Ber, estilo A): el menú queda en una columna de íconos y se despliega, por encima del contenido
+    // y sin moverlo, cuando le llega el foco. Sin borde: negro que se funde con lo de atrás.
+    val open = inMenu
+    val menuWidth by androidx.compose.animation.core.animateDpAsState(if (open) 300.dp else MENU_CLOSED, label = "menu")
+    Box(Modifier.fillMaxSize().then(Modifier.spaceBackground())) {
         Column(
             Modifier
-                .width(240.dp)
+                .zIndex(1f)
+                .width(menuWidth)
                 .fillMaxHeight()
-                // Beta 74: panel negro con el borde derecho curvo de luz azul (estilo épico).
-                .drawBehind { app.flarebelt.ui.menuPanel(this) }
+                .drawBehind { app.flarebelt.ui.menuPanel(this, open) }
                 .onFocusChanged {
                     val was = inMenu
                     inMenu = it.hasFocus
@@ -347,11 +355,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 }
                 // Si algún día no entran todos, el menú se desplaza al bajar con el control.
                 .verticalScroll(rememberScrollState())
-                // A la derecha deja aire para que las pastillas no toquen la línea de luz.
-                .padding(start = 14.dp, end = 34.dp, top = 30.dp, bottom = 22.dp),
+                // Abierto: a la derecha queda la franja donde el negro se funde.
+                .padding(start = if (open) 14.dp else 10.dp, end = if (open) 94.dp else 10.dp, top = 30.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.padding(start = 14.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo() }
+            Box(Modifier.padding(start = if (open) 14.dp else 0.dp, bottom = 26.dp)) { app.flarebelt.ui.MenuLogo(open) }
             Section.entries.forEach { s ->
                 val selected = s == section
                 // Beta 85 (Ber): en el menú la elegida sigue siendo la pastilla azul brillante, también con el foco.
@@ -375,21 +383,25 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                         .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(s.icon, null, tint = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        s.label,
-                        color = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    Icon(s.icon, s.label, tint = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto2, modifier = Modifier.size(24.dp))
+                    // Cerrado, solo el ícono (el renglón sigue siendo el mismo Row enfocable).
+                    if (open) {
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            s.label, maxLines = 1,
+                            color = if (white) app.flarebelt.ui.FocusInk else if (selected) Color.White else Fb.Texto,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
                 }
             }
-            app.flarebelt.ui.MenuLibrary(lib.lib.movies.size, lib.lib.shows.size)
+            if (open) app.flarebelt.ui.MenuLibrary(lib.lib.movies.size, lib.lib.shows.size)
         }
         Box(
             Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
+                .padding(start = MENU_CLOSED)
+                .zIndex(0f)
                 // Beta 75: lo que se desplaza se funde a negro abajo (y apenas arriba) en vez de cortarse.
                 .then(Modifier.fadeEdges())
                 .onFocusChanged {
