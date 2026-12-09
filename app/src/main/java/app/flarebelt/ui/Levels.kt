@@ -1328,7 +1328,7 @@ private fun SuggestBox(
                         runCatching { Library.correct(listOf(fp), s.movie, s.id) }
                             .onSuccess { key ->
                                 if (inFicha && Nav.stack.isNotEmpty()) Nav.stack[Nav.stack.lastIndex] = if (s.movie) Level.MovieL(key) else Level.ShowL(key)
-                                Aviso.show("Listo: ${s.title} pasó a ${if (s.movie) "Pelis" else "Series"}")
+                                Aviso.show("Listo: ${s.title} pasó a ${if (s.movie) "Pelis" else "Series"}" + Library.followed.let { if (it > 0) ", con $it capítulos más" else "" })
                             }
                             .onFailure { error = Library.friendly(it) }
                         busy = false
@@ -1445,6 +1445,8 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
             runCatching { Library.correct(fps, movie, h.id) }
                 .onSuccess { key ->
                     Nav.back() // sale de la búsqueda
+                    // Beta 110: los demás capítulos con el mismo nombre de serie pasaron solos.
+                    Library.followed.let { if (it > 0) Aviso.show("Listo: también pasaron $it capítulos más con ese nombre") }
                     // La ficha que estaba abierta pasa a ser la correcta.
                     if (Nav.stack.isNotEmpty()) Nav.stack[Nav.stack.lastIndex] = if (movie) Level.MovieL(key) else Level.ShowL(key)
                 }

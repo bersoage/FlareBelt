@@ -570,8 +570,46 @@ object Library {
                     MatchRow(fp, "episode", tmdbId, se.first, se.second, manual = true, triedAt = now)
                 }
             })
+            followed = if (movie) 0 else learnShow(fps, tmdbId)
             key
         }
+
+    /** Beta 110: cuántos capítulos más se arreglaron solos con la última corrección (para el aviso). */
+    @Volatile var followed = 0
+        private set
+
+    // ---------------- Nombres aprendidos (beta 110) ----------------
+    // Al corregir un capítulo a mano, el nombre de serie del archivo («La Teoria del Big Bang») queda asociado a
+    // la serie elegida: pasan en el momento todos los capítulos con ese nombre que estaban en Otros videos, y los
+    // que lleguen después se identifican solos. «Volver a lo automático» lo olvida.
+
+    private fun aliases() = app.getSharedPreferences("alias_series", Context.MODE_PRIVATE)
+
+    private fun showName(path: String): String? = (NameParser.parse(path) as? Guess.Episode)?.let { NameParser.normalize(it.show) }?.ifEmpty { null }
+
+    private suspend fun learnShow(fps: List<String>, tmdbId: Long): Int {
+        if (!::app.isInitialized) return 0
+        val names = fps.flatMap { dao.filesWith(it) }.mapNotNull { showName(it.path) }.toSet()
+        if (names.isEmpty()) return 0
+        aliases().edit().apply { names.forEach { putLong(it, tmdbId) } }.apply()
+        val mine = fps.toSet()
+        val others = dao.matchesNow().filter { it.kind == "other" && !it.manual && it.fingerprint !in mine }.map { it.fingerprint }.toSet()
+        val now = System.currentTimeMillis()
+        val rows = dao.filesNow().filter { it.fingerprint in others }.distinctBy { it.fingerprint }.mapNotNull { f ->
+            val g = NameParser.parse(f.path) as? Guess.Episode ?: return@mapNotNull null
+            if (NameParser.normalize(g.show) !in names) return@mapNotNull null
+            MatchRow(f.fingerprint, "episode", tmdbId, g.season, g.episode, triedAt = now)
+        }
+        if (rows.isNotEmpty()) {
+            dao.putMatches(rows)
+            rows.forEach { SuggestRepo.done(it.fingerprint); WhyRepo.clear(it.fingerprint) }
+            kickIdentify() // nombres y fechas de los capítulos nuevos
+        }
+        return rows.size
+    }
+
+    private fun aliasOf(name: String): Long? =
+        if (::app.isInitialized) aliases().getLong(name, 0L).takeIf { it > 0 } else null
 
     /** Explorar (beta 38): una carpeta de la fuente. [offline]: no respondió y se muestra lo que sabe el índice (no se borra nada). */
     data class Explored(val entries: List<Entry>, val offline: Boolean, val error: String = "")
@@ -655,6 +693,10 @@ object Library {
 
     /** "Volver a lo automático": olvida la corrección y TMDb lo vuelve a buscar solo. */
     suspend fun automatic(fps: List<String>) = withContext(Dispatchers.IO) {
+        if (::app.isInitialized) {
+            val names = fps.flatMap { dao.filesWith(it) }.mapNotNull { showName(it.path) }
+            if (names.isNotEmpty()) aliases().edit().apply { names.forEach { remove(it) } }.apply()
+        }
         dao.deleteMatches(fps)
         showIds.clear()
         kickIdentify()
@@ -774,7 +816,7 @@ object Library {
      * Beta 59: versión de las reglas de reconocimiento (NameParser, Match, findMovie/findShow). Subirla cada vez que
      * cambian: la primera vez que se abre la beta nueva se vuelve a buscar lo no reconocido.
      */
-    private const val RECOGNIZER = 59
+    private const val RECOGNIZER = 110
     private const val RETRY_EVERY = 7 * 24 * 3600_000L
 
     /** Cuándo se buscó de nuevo lo no reconocido por última vez (a mano o sola). */
@@ -996,7 +1038,7 @@ object Library {
             is Guess.Movie -> findMovie(g, added, why)?.let { MatchRow(fp, "movie", it, triedAt = now) }
             is Guess.Episode -> {
                 val key = NameParser.normalize(g.show) + "|" + (g.year ?: "")
-                val id = showLock.withLock {
+                val id = aliasOf(NameParser.normalize(g.show)) ?: showLock.withLock {
                     if (key in showIds) showIds[key].also { if (it == null) why.append(showWhy[key].orEmpty()) }
                     else findShow(g, added, why).also { showIds[key] = it; showWhy[key] = why.toString() }
                 }
@@ -1048,6 +1090,14 @@ object Library {
 
     private fun cands(hits: List<Tmdb.Hit>) = hits.map { Candidate(it.title, it.original, it.date) }
 
+    /** Beta 110: los 3 primeros resultados, comparados también con sus otros nombres de TMDb. */
+    private fun byAltTitles(query: String, year: Int?, hits: List<Tmdb.Hit>, tv: Boolean): Int? {
+        val top = hits.take(3)
+        if (top.isEmpty()) return null
+        val alts = top.map { h -> runCatching { Tmdb.altTitles(h.id, tv) }.getOrDefault(emptyList()) }
+        return pickByAltTitles(query, year, cands(top), alts, show = tv)
+    }
+
     private suspend fun findMovie(g: Guess.Movie, added: Long, why: StringBuilder = StringBuilder()): Long? {
         val first = Tmdb.searchMovie(g.title, g.year)
         var hits = if (first.isEmpty() && g.year != null) Tmdb.searchMovie(g.title, null) else first
@@ -1071,6 +1121,8 @@ object Library {
             val more = if (y.isEmpty() && g.year != null) Tmdb.searchMovie(g.title, null, lang) else y
             take(more, pickCandidate(g.title, g.year, cands(more)))
         }
+        // Beta 110: con los títulos alternativos de TMDb (latino, argentino…).
+        if (i == null) take(shown, byAltTitles(g.title, g.year, shown, tv = false))
         val k = i ?: run { why.append(missWhy("peli", g.title, g.year, shown.firstOrNull())); return null }
         val id = hits[k].id
         saveTitle("m$id", "movie", id, added)
@@ -1093,6 +1145,7 @@ object Library {
             val more = if (y.isEmpty() && g.year != null) Tmdb.searchTv(g.show, null, lang) else y
             take(more, pickCandidate(g.show, g.year, cands(more), show = true))
         }
+        if (i == null) take(shown, byAltTitles(g.show, g.year, shown, tv = true))
         val k = i ?: run { why.append(missWhy("serie", g.show, g.year, shown.firstOrNull())); return null }
         val id = hits[k].id
         saveTitle("t$id", "tv", id, added)

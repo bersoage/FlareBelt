@@ -94,6 +94,22 @@ object Tmdb {
         return get("/search/tv", q).optJSONArray("results").hits("name", "original_name", "first_air_date")
     }
 
+    /**
+     * Beta 110: todos los nombres que TMDb conoce de una peli o serie: títulos alternativos y traducciones
+     * («La teoría del Big Bang» en México, aunque en castellano figure «Big Bang»). Una sola consulta.
+     */
+    fun altTitles(id: Long, tv: Boolean): List<String> {
+        val j = get(if (tv) "/tv/$id" else "/movie/$id", mapOf("append_to_response" to "alternative_titles,translations"))
+        val out = LinkedHashSet<String>()
+        j.optJSONObject("alternative_titles")?.optJSONArray(if (tv) "results" else "titles")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.optString("title")?.takeIf { it.isNotBlank() }?.let { out += it }
+        }
+        j.optJSONObject("translations")?.optJSONArray("translations")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.optJSONObject("data")?.optString(if (tv) "name" else "title")?.takeIf { it.isNotBlank() }?.let { out += it }
+        }
+        return out.toList()
+    }
+
     fun movie(id: Long): Details = details("/movie/$id", "title", "original_title", "release_date")
     fun tv(id: Long): Details = details("/tv/$id", "name", "original_name", "first_air_date")
 

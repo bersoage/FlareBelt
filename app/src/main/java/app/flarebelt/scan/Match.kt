@@ -35,6 +35,20 @@ fun pickCandidate(query: String, year: Int?, list: List<Candidate>, show: Boolea
 }
 
 
+/**
+ * Beta 110: segunda vuelta con los otros nombres que TMDb conoce de cada resultado (títulos alternativos y
+ * traducciones). «La Teoria del Big Bang» no se parece a «Big Bang» ni a «The Big Bang Theory», pero sí al título
+ * latino. Mismas exigencias que [pickCandidate]; gana el primero de la lista de TMDb que coincida.
+ */
+fun pickByAltTitles(query: String, year: Int?, list: List<Candidate>, alts: List<List<String>>, show: Boolean = false): Int? {
+    list.forEachIndexed { i, c ->
+        val names = alts.getOrNull(i).orEmpty()
+        if (names.isEmpty()) return@forEachIndexed
+        if (pickCandidate(query, year, names.map { Candidate(it, c.original, c.date) }, show) != null) return i
+    }
+    return null
+}
+
 // ---------------- ¿Es esta? (beta 37) ----------------
 
 /**
