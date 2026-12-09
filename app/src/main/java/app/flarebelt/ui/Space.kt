@@ -54,7 +54,7 @@ fun Modifier.fadeEdges(top: Dp = 18.dp, bottom: Dp = 56.dp): Modifier = drawWith
 
 /** Borde de vidrio para tarjetas y cuadros: luz azul arriba a la izquierda que se apaga hacia el otro lado. */
 val glassEdge: Brush = Brush.linearGradient(
-    0f to Color(0x665FB0FF), 0.45f to Color(0x142E8BFF), 1f to Color(0x332E8BFF),
+    0f to Color(0x665FD3FF), 0.45f to Color(0x1400B3FF), 1f to Color(0x3300B3FF),
 )
 
 /** Vidrio: fondo apenas marcado y borde de luz que se apaga (nunca una caja lisa). */

@@ -268,7 +268,7 @@ private fun GenreCard(g: GenreGroup, series: Boolean, w: Dp) {
         )
         Box(
             Modifier.fillMaxSize()
-                .background(Brush.linearGradient(0f to Color(0x332E8BFF), 0.5f to Color.Transparent))
+                .background(Brush.linearGradient(0f to Color(0x3300B3FF), 0.5f to Color.Transparent))
                 .background(Brush.verticalGradient(0f to Color(0x66000000), 1f to Color(0xDD000000)))
                 .border(1.dp, glassEdge, shape),
         )
@@ -276,7 +276,7 @@ private fun GenreCard(g: GenreGroup, series: Boolean, w: Dp) {
             Icon(
                 genreIcon(g.id), null, tint = Color.White,
                 modifier = Modifier.size(24.dp).drawBehind {
-                    drawCircle(Brush.radialGradient(0f to Color(0x882E8BFF), 1f to Color.Transparent), radius = size.minDimension)
+                    drawCircle(Brush.radialGradient(0f to Color(0x8800B3FF), 1f to Color.Transparent), radius = size.minDimension)
                 },
             )
             Text(g.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
@@ -348,7 +348,7 @@ private fun HeroArt(backdrop: String) {
     }
 }
 
-private val glowText = Shadow(Color(0x882E8BFF), Offset.Zero, 30f)
+private val glowText = Shadow(Color(0x8800B3FF), Offset.Zero, 30f)
 private val darkText = Shadow(Color(0xCC000000), Offset(0f, 3f), 18f)
 
 @Composable
@@ -358,7 +358,7 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
     ) {
         Text(
             x.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White,
-            style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 30.sp else 40.sp,
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 30.sp else 40.sp,
                 lineHeight = if (compact) 32.sp else 42.sp, shadow = glowText),
         )
         // Beta 81 (estilo que pasó Ber): año · género · duración.
@@ -406,7 +406,7 @@ fun InfoBadges(v: app.flarebelt.scan.Version, modifier: Modifier = Modifier) {
     }
     if (res == null && hdr == null && au == null) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        res?.let { InfoPill(it, Color(0xFF3AA0FF), Color(0xFF1F5FE8), 0xAA2E8BFF) }
+        res?.let { InfoPill(it, Color(0xFF33C4FF), Color(0xFF0A6FE0), 0xAA00B3FF) }
         hdr?.let { InfoPill(it, Color(0xFF9B7BFF), Color(0xFF5B3DDC), 0xAA7B5CFF) }
         au?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -502,13 +502,13 @@ private fun Dots(n: Int, on: Int, modifier: Modifier) {
                     .drawBehind {
                         drawIntoCanvas { c ->
                             val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                color = 0xFF2E8BFF.toInt(); setShadowLayer(6.dp.toPx(), 0f, 0f, 0xFF2E8BFF.toInt())
+                                color = 0xFF00B3FF.toInt(); setShadowLayer(6.dp.toPx(), 0f, 0f, 0xFF00B3FF.toInt())
                             }
                             val r = size.height / 2
                             c.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
                         }
                     }
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF58E1FF), Color(0xFF2E8BFF))), RoundedCornerShape(50)),
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF58E1FF), Color(0xFF00B3FF))), RoundedCornerShape(50)),
             ) else Box(Modifier.size(6.dp).background(Color(0x73FFFFFF), RoundedCornerShape(50)))
         }
     }

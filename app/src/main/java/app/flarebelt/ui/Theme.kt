@@ -35,25 +35,30 @@ object Fb {
     val Linea2 = Color(0xFF2A3756)
     val Texto = Color(0xFFE8EEF8)
     val Texto2 = Color(0xFF8D9AB3)
-    val Acento = Color(0xFF2E8BFF)
-    val AcentoSuave = Color(0xFF8EC2FF)
-    val AcentoSuaveFondo = Color(0xFF13233F)
+    val Acento = Color(0xFF00B3FF)
+    val AcentoSuave = Color(0xFF7FDCFF)
+    val AcentoSuaveFondo = Color(0xFF0B1A2B)
     /** Beta 67: botón de «hay actualización» (Flare y Just), para que se destaque. */
     val Alerta = Color(0xFFE53935)
     val Empezada = Color(0xFFF5C451)
     val EmpezadaFondo = Color(0xFF2B2410)
 }
 
-/** Space Grotesk para títulos y el logotipo; Inter para el resto. */
-val SpaceGrotesk = FontFamily(
-    Font(R.font.space_grotesk_500, FontWeight.Medium),
-    Font(R.font.space_grotesk_700, FontWeight.Bold),
+/**
+ * Beta 96, la marca de Ber (design/marca/guia-marca.webp): Montserrat **cursiva** para títulos y el logotipo,
+ * Exo para el resto. Montserrat solo trae las cursivas: todo título sale en cursiva aunque no se lo pida.
+ */
+val Montserrat = FontFamily(
+    Font(R.font.montserrat_700_italic, FontWeight.Medium),
+    Font(R.font.montserrat_700_italic, FontWeight.SemiBold),
+    Font(R.font.montserrat_800_italic, FontWeight.Bold),
+    Font(R.font.montserrat_800_italic, FontWeight.ExtraBold),
 )
-val Inter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
+val Exo = FontFamily(
+    Font(R.font.exo_400, FontWeight.Normal),
+    Font(R.font.exo_500, FontWeight.Medium),
+    Font(R.font.exo_600, FontWeight.SemiBold),
+    Font(R.font.exo_700, FontWeight.Bold),
 )
 
 @Composable
@@ -68,20 +73,20 @@ fun FlareTheme(content: @Composable () -> Unit) {
     )
     val base = MaterialTheme.typography
     val typo = base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = SpaceGrotesk),
-        displayMedium = base.displayMedium.copy(fontFamily = SpaceGrotesk),
-        headlineLarge = base.headlineLarge.copy(fontFamily = SpaceGrotesk),
-        headlineMedium = base.headlineMedium.copy(fontFamily = SpaceGrotesk),
-        headlineSmall = base.headlineSmall.copy(fontFamily = SpaceGrotesk),
-        titleLarge = base.titleLarge.copy(fontFamily = SpaceGrotesk),
-        titleMedium = base.titleMedium.copy(fontFamily = Inter),
-        titleSmall = base.titleSmall.copy(fontFamily = Inter),
-        bodyLarge = base.bodyLarge.copy(fontFamily = Inter),
-        bodyMedium = base.bodyMedium.copy(fontFamily = Inter),
-        bodySmall = base.bodySmall.copy(fontFamily = Inter),
-        labelLarge = base.labelLarge.copy(fontFamily = Inter),
-        labelMedium = base.labelMedium.copy(fontFamily = Inter),
-        labelSmall = base.labelSmall.copy(fontFamily = Inter),
+        displayLarge = base.displayLarge.copy(fontFamily = Montserrat),
+        displayMedium = base.displayMedium.copy(fontFamily = Montserrat),
+        headlineLarge = base.headlineLarge.copy(fontFamily = Montserrat),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Montserrat),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Montserrat),
+        titleLarge = base.titleLarge.copy(fontFamily = Montserrat),
+        titleMedium = base.titleMedium.copy(fontFamily = Exo),
+        titleSmall = base.titleSmall.copy(fontFamily = Exo),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Exo),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Exo),
+        bodySmall = base.bodySmall.copy(fontFamily = Exo),
+        labelLarge = base.labelLarge.copy(fontFamily = Exo),
+        labelMedium = base.labelMedium.copy(fontFamily = Exo),
+        labelSmall = base.labelSmall.copy(fontFamily = Exo),
     )
     // Beta 79: sin el margen invisible de Material alrededor de los botones (en la tele no hace falta): así el foco
     // queda justo en el borde del botón y no se ve un segundo óvalo más grande.
@@ -123,11 +128,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.neon(shape: Shape, 
     }.asAndroidPath()
     drawIntoCanvas { c ->
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = w; color = 0xFF2E8BFF.toInt()
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = w; color = 0xFF00B3FF.toInt()
         }
         // Halo ancho y suave, otro corto e intenso, y la línea casi blanca encima (como la carátula de Dune).
-        p.setShadowLayer((if (wide) 26 else 14).dp.toPx(), 0f, 0f, 0x882E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
-        p.setShadowLayer((if (wide) 8 else 5).dp.toPx(), 0f, 0f, 0xFF2E8BFF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.setShadowLayer((if (wide) 26 else 14).dp.toPx(), 0f, 0f, 0x8800B3FF.toInt()); c.nativeCanvas.drawPath(path, p)
+        p.setShadowLayer((if (wide) 8 else 5).dp.toPx(), 0f, 0f, 0xFF00B3FF.toInt()); c.nativeCanvas.drawPath(path, p)
         p.clearShadowLayer(); p.color = 0xFFCFEBFF.toInt(); c.nativeCanvas.drawPath(path, p)
     }
 }
@@ -141,7 +146,7 @@ fun rememberFill(): FillState = remember { FillState() }
 fun Modifier.fillFocus(s: FillState): Modifier = this.onFocusChanged { s.focused = it.isFocused || it.hasFocus }
 
 /** Azul texto sobre el botón blanco enfocado. */
-val FocusInk = Color(0xFF1556D6)
+val FocusInk = Color(0xFF0A6FE0)
 
 /** Colores de un botón: el elegido ([on]) es azul lleno y, con el foco, blanco con letras azules. */
 @Composable

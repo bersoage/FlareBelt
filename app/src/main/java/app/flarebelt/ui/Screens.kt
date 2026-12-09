@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -113,10 +114,11 @@ enum class Section(val label: String, val icon: ImageVector, val soon: String) {
 fun Logo(size: Int = 34) {
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = Fb.Texto)) { append("FLARE") }
-            withStyle(SpanStyle(color = Fb.Acento)) { append("BELT") }
+            // Beta 96: como el logo de Ber, FLARE plateado y BELT azul, los dos con degradé.
+            withStyle(SpanStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFC9D1DC))))) { append("FLARE") }
+            withStyle(SpanStyle(brush = Brush.verticalGradient(listOf(Color(0xFF5FD3FF), Fb.Acento, Color(0xFF0A6FE0))))) { append("BELT") }
         },
-        fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = size.sp, letterSpacing = 0.5.sp,
+        fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = size.sp, letterSpacing = 0.5.sp,
     )
 }
 
@@ -411,7 +413,7 @@ private fun Chip(text: String, icon: ImageVector, on: Boolean, me: Modifier, dir
     Row(
         me.fillFocus(fs).focusRing(shape).clip(shape)
             .background(if (white) Color.White else if (on) Fb.Acento else Color(0xCC0B1220))
-            .border(1.dp, if (on) Fb.Acento else Color(0x992E8BFF), shape)
+            .border(1.dp, if (on) Fb.Acento else Color(0x9900B3FF), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

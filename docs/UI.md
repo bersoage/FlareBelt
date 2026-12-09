@@ -12,13 +12,13 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 | Línea | `#1C2740` / `#2A3756` | Bordes |
 | Texto | `#E8EEF8` | Texto principal |
 | Texto secundario | `#8D9AB3` | Fechas, metadatos |
-| Acento | `#2E8BFF` | Foco, progreso, botón principal, "BELT" del logo |
-| Acento suave | `#8EC2FF` sobre `#13233F` | Insignias destacadas (4K, DV, HDR) |
+| Acento | `#00B3FF` (azul flare, beta 96) | Foco, progreso, botón principal, "BELT" del logo |
+| Acento suave | `#7FDCFF` sobre `#0B1A2B` (azul oscuro de la marca) | Insignias destacadas (4K, DV, HDR) |
 | Empezada | `#F5C451` sobre `#2B2410` | Estado "empezada" |
 
-- Tipografías: **Space Grotesk** para títulos y el logotipo, **Inter** para el resto.
-- Foco del control remoto: **contorno de 3 px `#2E8BFF`** separado del elemento, más una leve ampliación (1.04) en tarjetas.
-- Logo: el diafragma de [`design/marca/`](../design/marca). Para el ícono del lanzador, **solo el diafragma, sin texto**. Para el banner de TV de 320×180, el diafragma con "FLARE**BELT**".
+- Tipografías (beta 96, guía de marca de Ber en [`design/marca/guia-marca.webp`](../design/marca/guia-marca.webp)): **Montserrat cursiva** (700/800) para títulos y el logotipo, **Exo** para el resto. Licencia OFL, en `design/marca/OFL-*.txt`.
+- Foco del control remoto: **contorno de 3 px `#00B3FF`** separado del elemento, más una leve ampliación (1.04) en tarjetas.
+- Logo: el diafragma de [`design/marca/`](../design/marca), con el **destello entero, sin cortarse en el círculo** (`diafragma-destello.png`; Ber). Ícono del lanzador (beta 96, Ber): como [`icono-app.png`](../design/marca/icono-app.png), diafragma con destello y FLARE**BELT** abajo, dentro de la zona segura. Banner de TV de 320×180: diafragma a la izquierda, FLARE**BELT** en Montserrat cursiva y «MOVIES · SERIES · EPISODES».
 
 ## TV · Inicio
 

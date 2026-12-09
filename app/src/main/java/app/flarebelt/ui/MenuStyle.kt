@@ -53,12 +53,12 @@ fun menuPanel(d: DrawScope) = with(d) {
     }
     drawPath(fill, Brush.horizontalGradient(0f to Color(0xFF010203), 0.85f to Color(0xFF02040A), 1f to Color(0xFF061024)))
     val line = Brush.verticalGradient(
-        0f to Color(0x332E8BFF), 0.25f to Color(0xFF5FB0FF), 0.6f to Color(0xFF2E8BFF), 1f to Color(0x402E8BFF),
+        0f to Color(0x3300B3FF), 0.25f to Color(0xFF5FD3FF), 0.6f to Color(0xFF00B3FF), 1f to Color(0x4000B3FF),
     )
     drawIntoCanvas { c ->
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.dp.toPx(); color = 0xFF2E8BFF.toInt()
-            setShadowLayer(14.dp.toPx(), 0f, 0f, 0xCC2E8BFF.toInt())
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.dp.toPx(); color = 0xFF00B3FF.toInt()
+            setShadowLayer(14.dp.toPx(), 0f, 0f, 0xCC00B3FF.toInt())
         }
         c.nativeCanvas.drawPath(edge.asAndroidPath(), p)
     }
@@ -70,12 +70,12 @@ fun menuPill(d: DrawScope) = with(d) {
     val r = size.height / 2
     drawIntoCanvas { c ->
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF2E8BFF.toInt(); setShadowLayer(16.dp.toPx(), 0f, 0f, 0xBB2E8BFF.toInt())
+            color = 0xFF00B3FF.toInt(); setShadowLayer(16.dp.toPx(), 0f, 0f, 0xBB00B3FF.toInt())
         }
         c.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
     }
     drawRoundRect(
-        Brush.verticalGradient(0f to Color(0xFF6CC0FF), 0.38f to Color(0xFF2E8BFF), 1f to Color(0xFF1556D6)),
+        Brush.verticalGradient(0f to Color(0xFF59D0FF), 0.38f to Color(0xFF00B3FF), 1f to Color(0xFF0A6FE0)),
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
     )
     // Reflejo: una franja clara arriba que se desvanece.
@@ -85,25 +85,15 @@ fun menuPill(d: DrawScope) = with(d) {
     )
 }
 
-/** Logo del menú: el play azul (triángulo con hueco) arriba y FLAREBELT abajo. */
+/** Logo del menú (beta 96, marca de Ber): el diafragma con su destello entero y FLAREBELT abajo. */
 @Composable
 fun MenuLogo() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.size(46.dp)) {
-            val w = size.width; val h = size.height
-            val tri = Path().apply {
-                fillType = PathFillType.EvenOdd
-                moveTo(w * 0.16f, h * 0.08f); lineTo(w * 0.92f, h * 0.5f); lineTo(w * 0.16f, h * 0.92f); close()
-                moveTo(w * 0.36f, h * 0.36f); lineTo(w * 0.60f, h * 0.5f); lineTo(w * 0.36f, h * 0.64f); close()
-            }
-            drawIntoCanvas { c ->
-                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFF2E8BFF.toInt(); setShadowLayer(8.dp.toPx(), 0f, 0f, 0x992E8BFF.toInt())
-                }
-                c.nativeCanvas.drawPath(tri.asAndroidPath().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }, p)
-            }
-        }
-        Logo(26)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(app.flarebelt.R.drawable.diafragma_flare), contentDescription = null,
+            modifier = Modifier.height(54.dp),
+        )
+        Logo(24)
     }
 }
 
@@ -113,7 +103,7 @@ fun MenuLibrary(movies: Int, shows: Int) {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp, start = 8.dp)) {
         Spacer(
             Modifier.fillMaxWidth().height(1.dp).background(
-                Brush.horizontalGradient(0f to Color(0x002E8BFF), 0.5f to Color(0x992E8BFF), 1f to Color(0x002E8BFF)),
+                Brush.horizontalGradient(0f to Color(0x0000B3FF), 0.5f to Color(0x9900B3FF), 1f to Color(0x0000B3FF)),
             ),
         )
         Row(Modifier.padding(top = 18.dp, start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
