@@ -131,6 +131,9 @@ class MainActivity : ComponentActivity() {
         Crash.install(this)
         val tv = app.flarebelt.ui.UiModePref.isTv(this, isTv())
         if (!tv) enableEdgeToEdge()
+        // Beta 95 (Ber): con la interfaz de TV forzada en un celu, siempre acostado (las dos horizontales).
+        requestedOrientation = if (tv && !isTv()) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         Updater.cleanup(this)
         Library.init(this)
         Player.init(this)
