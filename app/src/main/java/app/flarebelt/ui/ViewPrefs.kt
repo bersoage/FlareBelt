@@ -32,6 +32,9 @@ object ViewPrefs {
     var showFmt by mutableStateOf(FormatFilter.TODOS); private set
     var movieEsp by mutableStateOf(false); private set
     var showEsp by mutableStateOf(false); private set
+    /** Beta 108: «Mis favoritos» (tu puntaje de Simkl desde lo elegido en Ajustes). */
+    var movieFav by mutableStateOf(false); private set
+    var showFav by mutableStateOf(false); private set
     /** Beta 55: subtítulos en el idioma de la tele: todas, con o sin. */
     var movieSubs by mutableStateOf(SubFilter.TODAS); private set
     var showSubs by mutableStateOf(SubFilter.TODAS); private set
@@ -55,6 +58,7 @@ object ViewPrefs {
         movieFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.pelis", null) } ?: FormatFilter.TODOS
         showFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.series", null) } ?: FormatFilter.TODOS
         movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
+        movieFav = p.getBoolean("fav.pelis", false); showFav = p.getBoolean("fav.series", false)
         episodesNewest = p.getBoolean("capitulos.nuevos", false)
         movieSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.pelis", null) } ?: SubFilter.TODAS
         showSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.series", null) } ?: SubFilter.TODAS
@@ -87,6 +91,11 @@ object ViewPrefs {
     fun toggleEsp(series: Boolean) {
         if (series) { showEsp = !showEsp; prefs.edit().putBoolean("esp.series", showEsp).apply() }
         else { movieEsp = !movieEsp; prefs.edit().putBoolean("esp.pelis", movieEsp).apply() }
+    }
+
+    fun toggleFav(series: Boolean) {
+        if (series) { showFav = !showFav; prefs.edit().putBoolean("fav.series", showFav).apply() }
+        else { movieFav = !movieFav; prefs.edit().putBoolean("fav.pelis", movieFav).apply() }
     }
 
     /** Un solo botón que pasa por todas → con → sin (siempre el mismo botón: el foco no se mueve). */
@@ -143,4 +152,22 @@ object HeroPref {
     fun load(c: android.content.Context) { ctx = c.applicationContext; seconds = prefs.getInt("destacado.segundos", 5) }
 
     fun pick(s: Int) { seconds = s; prefs.edit().putInt("destacado.segundos", s).apply() }
+}
+
+/** Beta 108: filtros de Rankings personales. [stars] vacío = todas; varias a la vez. [kind]: 0 todo, 1 pelis, 2 series. */
+object RankPrefs {
+    var stars by androidx.compose.runtime.mutableStateOf<Set<Int>>(emptySet()); private set
+    var kind by androidx.compose.runtime.mutableIntStateOf(0); private set
+    private var ctx: android.content.Context? = null
+    private val prefs get() = ctx!!.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)
+
+    fun load(c: android.content.Context) {
+        ctx = c.applicationContext
+        stars = prefs.getString("ranking.estrellas", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.filter { it in 1..10 }.toSet()
+        kind = prefs.getInt("ranking.tipo", 0).coerceIn(0, 2)
+    }
+
+    fun toggleStar(n: Int) { stars = if (n in stars) stars - n else stars + n; prefs.edit().putString("ranking.estrellas", stars.joinToString(",")).apply() }
+    fun clearStars() { stars = emptySet(); prefs.edit().putString("ranking.estrellas", "").apply() }
+    fun pickKind(k: Int) { kind = k; prefs.edit().putInt("ranking.tipo", k).apply() }
 }

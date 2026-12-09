@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
         app.flarebelt.ui.ViewPrefs.load(this)
         app.flarebelt.ui.SubsPref.load(this)
         app.flarebelt.ui.HeroPref.load(this)
+        app.flarebelt.ui.RankPrefs.load(this)
         app.flarebelt.widget.WidgetNav.take(intent)
         // Beta 99: animación de inicio solo al abrir la app desde cero (no al rearmar la pantalla).
         if (savedInstanceState == null && !app.flarebelt.ui.IntroPref.shown && app.flarebelt.ui.IntroPref.on(this)) {
@@ -460,7 +461,7 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 ) {
                     // En Pelis el título lo pone el destacado (beta 75).
                     if (app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
-                        item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+                        item { Text(section.title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
                     sectionItems(section, update, lib, compact = false, first = Modifier)
                 }
             } else {
@@ -512,7 +513,7 @@ private fun PickPlayer(p: Player.Pick) {
  * Atrás cierra la ficha y después vuelve a Inicio.
  */
 private val phoneNav = listOf(Section.INICIO, Section.SAGAS, Section.INDEX, Section.AJUSTES)
-private val phoneChips = listOf(Section.PELIS, Section.SERIES, Section.EMPEZADAS, Section.PROXIMAMENTE)
+private val phoneChips = listOf(Section.PELIS, Section.SERIES, Section.EMPEZADAS, Section.PROXIMAMENTE, Section.RANKINGS)
 
 @Composable
 private fun PhoneRoot(update: UpdateState, lib: LibView) {

@@ -77,4 +77,20 @@ class SimklMissingTest {
         kotlin.test.assertEquals(3L, body.getJSONArray("shows").getJSONObject(0).getJSONObject("ids").getLong("tmdb"))
         kotlin.test.assertEquals(null, app.flarebelt.simkl.addToListBody(listOf("m9"), { null }))
     }
+
+    /** Beta 108: puntajes personales. Por TMDb (texto o número) o por IMDb; lo que no está en la biblioteca, afuera. */
+    @Test fun puntajes() {
+        val j = JSONObject("""
+        {"movies":[
+          {"user_rating":9,"user_rated_at":"2026-05-14T06:43:20Z","movie":{"title":"A","ids":{"simkl":1,"imdb":"tt1","tmdb":"101"}}},
+          {"user_rating":6,"movie":{"title":"B","ids":{"simkl":2,"imdb":"tt2"}}},
+          {"user_rating":7,"movie":{"title":"C","ids":{"simkl":3,"imdb":"tt3"}}},
+          {"user_rating":null,"movie":{"title":"D","ids":{"simkl":4,"tmdb":104}}}
+         ],
+         "shows":[{"user_rating":10,"show":{"title":"S","ids":{"simkl":5,"imdb":"tt5","tvdb":"9"}}}],
+         "anime":[{"user_rating":3,"show":{"title":"N","ids":{"simkl":6,"tmdb":"206","mal":"1"}}}]}
+        """)
+        val r = parseRatings(j, mapOf("tt2" to 102L), mapOf("tt5" to 205L))
+        assertEquals(mapOf("m101" to 9, "m102" to 6, "t205" to 10, "t206" to 3), r)
+    }
 }

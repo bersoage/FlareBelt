@@ -241,3 +241,21 @@ private fun idsJson(t: TitleIds) = JSONObject().put("tmdb", t.tmdb).also { if (t
 private inline fun JSONArray.forEachObj(f: (JSONObject) -> Unit) {
     for (i in 0 until length()) optJSONObject(i)?.let(f)
 }
+
+/**
+ * Beta 108: puntajes personales (`/sync/ratings/{type}/1,…,10`): clave de FlareBelt → estrellas (1 a 10).
+ * Pelis "m<tmdb>"; series y anime "t<tmdb>". Lo que no está en la biblioteca (sin TMDb ni IMDb conocido) se descarta.
+ */
+fun parseRatings(j: JSONObject, movieImdb: Map<String, Long>, showImdb: Map<String, Long>): Map<String, Int> {
+    val out = HashMap<String, Int>()
+    fun stars(o: JSONObject) = o.optInt("user_rating", 0).takeIf { it in 1..10 }
+    j.optJSONArray("movies")?.forEachObj { m ->
+        val r = stars(m) ?: return@forEachObj
+        tmdbOf(m.optJSONObject("movie")?.optJSONObject("ids"), movieImdb)?.let { out["m$it"] = r }
+    }
+    for (kind in listOf("shows", "anime")) j.optJSONArray(kind)?.forEachObj { s ->
+        val r = stars(s) ?: return@forEachObj
+        tmdbOf(s.optJSONObject("show")?.optJSONObject("ids"), showImdb)?.let { out["t$it"] = r }
+    }
+    return out
+}

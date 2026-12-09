@@ -67,6 +67,7 @@ object Simkl {
         connected = hasId && prefs.getString("refresh", "").orEmpty().isNotBlank()
         lastSync = prefs.getLong("lastSync", 0)
         every = prefs.getInt("every", 10)
+        Ratings.load(ctx)
         if (prefs.getBoolean("reconnect", false)) status = "Simkl cortó la sesión: tocá «Conectar con Simkl» otra vez."
     }
 
@@ -217,6 +218,7 @@ object Simkl {
         val rt = prefs.getString("refresh", "").orEmpty()
         if (rt.isNotBlank()) runCatching { http("POST", "/oauth2/revoke", form = mapOf("client_id" to clientId, "token" to rt)) }
         prefs.edit().clear().apply()
+        Ratings.clear()
         connected = false
         lastSync = 0
         status = "Desconectado de Simkl. Lo visto queda en FlareBelt."
@@ -389,6 +391,7 @@ object Simkl {
             val changed = prev == null || act.optString("all") != prev.optString("all")
             runCatching { Board.pull(app, changed) { path, q -> authed("GET", path, q).json() } }
             runCatching { pullPlayback(movieImdb, showImdb) }
+            runCatching { pullRatings(act, prev, movieImdb, showImdb) }
             prefs.edit().putString("snapshot", act.toString()).putLong("lastSync", System.currentTimeMillis()).apply()
             lastSync = System.currentTimeMillis()
             status = null
@@ -419,6 +422,24 @@ object Simkl {
         }
         val upd = applyPlayback(list, dao.watchesNow().associateBy { it.key }, durations)
         if (upd.isNotEmpty()) dao.putWatches(upd)
+    }
+
+    /**
+     * Beta 108: tus puntajes. Se bajan enteros (son pocos) la primera vez, cuando Simkl avisa que cambió alguno
+     * (`rated_at` de /sync/activities) o cada 6 horas (por si entraron a la biblioteca pelis que ya tenían puntaje).
+     */
+    private suspend fun pullRatings(act: JSONObject, prev: JSONObject?, movieImdb: Map<String, Long>, showImdb: Map<String, Long>) {
+        val changed = prev == null || Ratings.pulledAt == 0L || System.currentTimeMillis() - Ratings.pulledAt > 6 * 3600_000L ||
+            listOf("movies", "tv_shows", "anime").any { act.optJSONObject(it)?.optString("rated_at") != prev.optJSONObject(it)?.optString("rated_at") }
+        if (!changed) return
+        val all = HashMap<String, Int>()
+        for (type in listOf("movies", "shows", "anime")) {
+            val r = authed("GET", "/sync/ratings/$type/1,2,3,4,5,6,7,8,9,10")
+            // Si una falla no se pisa lo guardado (mejor viejo que vacío).
+            if (r.code != 200) return
+            all += parseRatings(r.json(), movieImdb, showImdb)
+        }
+        Ratings.save(all)
     }
 
     /** Página de Simkl de una peli o serie (obligatorio por las reglas de Simkl). */

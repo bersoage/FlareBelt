@@ -35,6 +35,8 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.History
@@ -99,13 +101,15 @@ import app.flarebelt.update.Updater
 import kotlinx.coroutines.launch
 
 /** Secciones del menú (docs/UI.md). */
-enum class Section(val label: String, val icon: ImageVector, val soon: String) {
+enum class Section(val label: String, val icon: ImageVector, val soon: String, val title: String = label) {
     INICIO("Inicio", Icons.Outlined.Home, "«Seguir viendo» y «Recién agregadas» aparecen cuando FlareBelt tenga fuentes para leer."),
     PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
     SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
     SAGAS("Sagas", Icons.Outlined.CollectionsBookmark, ""),
     EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
     PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, ""),
+    // Beta 108 (Ber): tus puntajes de Simkl, solo de lo que está en el disco.
+    RANKINGS("Rankings", Icons.Outlined.Leaderboard, "", title = "Rankings personales"),
     BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
     INDEX("Index", Icons.Outlined.Storage, ""),
     AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
@@ -176,6 +180,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         }
         // Como el "Next" de Simkl (beta 32).
         Section.PROXIMAMENTE -> soonItems(lib.lib, first)
+        Section.RANKINGS -> rankingItems(lib.lib, compact, first)
         // Beta 61: buscar en lo que hay en el disco.
         Section.BUSCAR -> searchItems(lib.lib, compact, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
@@ -198,6 +203,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             item { BackupCard(lib.sources) }
             item { SubsPrefCard() }
             item { HeroPrefCard() }
+            item { FavPrefCard() }
             item { OpenSubsCard() }
             item { AboutCard(if (compact) 96.dp else 150.dp) }
             item { CafecitoCard(tv = !compact) }
@@ -266,11 +272,11 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val ext = app.flarebelt.scan.ExtSubsRepo.items
                 val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && (!ViewPrefs.showFav || app.flarebelt.simkl.Ratings.isFav(it.key)) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && (!ViewPrefs.movieFav || app.flarebelt.simkl.Ratings.isFav(it.key)) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
@@ -284,11 +290,12 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
                     val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
                     val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
+                    val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
                     val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
                     Text(
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
-                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") +
+                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (if (fav) " · mis favoritos" else "") +
                             (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
                         color = Fb.Texto2,
                     )
@@ -390,6 +397,9 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         Chip("Formato: ${fm.label}", Icons.Outlined.Movie, fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
         Chip("Audio en español", Icons.Outlined.VolumeUp, esp, Modifier) { ViewPrefs.toggleEsp(series) }
+        // Beta 108 (Ber): tu puntaje de Simkl desde lo elegido en Ajustes › Mis favoritos.
+        val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
+        Chip("Mis favoritos", Icons.Outlined.StarOutline, fav, Modifier) { ViewPrefs.toggleFav(series) }
         val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
         Chip("Subtítulos: ${subs.label}", Icons.Outlined.Subtitles, subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
     }
@@ -590,3 +600,63 @@ private fun AboutCard(logo: Dp) {
         }
     }
 }
+
+/**
+ * Beta 108 (Ber): Rankings personales. Tus puntajes de Simkl (1 a 10) de lo que está en el disco, de mayor a menor,
+ * agrupados por estrellas. Arriba: Todo / Pelis / Series y las estrellas, que se prenden de a varias (ninguna = todas).
+ * Los botones son siempre los mismos: al filtrar, el foco se queda donde está.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier) {
+    val r = app.flarebelt.simkl.Ratings.items
+    val all = l.movies.mapNotNull { m -> r[m.key]?.let { it to (m as Any) } } + l.shows.mapNotNull { s -> r[s.key]?.let { it to (s as Any) } }
+    if (all.isEmpty()) {
+        item {
+            Card(first.fillMaxWidth()) {
+                Column {
+                    Text("Todavía no hay puntajes", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                    Text(
+                        if (!app.flarebelt.simkl.Simkl.connected) "Conectá Simkl en Index: acá aparecen las pelis y series que puntuaste allá (1 a 10 estrellas) y que tenés en el disco."
+                        else "Acá aparecen las pelis y series que puntuaste en Simkl (1 a 10 estrellas) y que tenés en el disco. Se actualiza con cada sincronización.",
+                        color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+        return
+    }
+    item(key = "rank/filtros") {
+        Column {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Todo", "Pelis", "Series").forEachIndexed { i, t ->
+                    val ic = when (i) { 0 -> Icons.Outlined.Leaderboard; 1 -> Icons.Outlined.Movie; else -> Icons.Outlined.Tv }
+                    Chip(t, ic, RankPrefs.kind == i, if (i == 0) first else Modifier) { RankPrefs.pickKind(i) }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Chip("Todas", Icons.Outlined.StarOutline, RankPrefs.stars.isEmpty(), Modifier) { RankPrefs.clearStars() }
+                (10 downTo 1).forEach { n -> Chip("$n", Icons.Outlined.Star, n in RankPrefs.stars, Modifier) { RankPrefs.toggleStar(n) } }
+            }
+        }
+    }
+    val shown = all.filter { (n, x) ->
+        (RankPrefs.stars.isEmpty() || n in RankPrefs.stars) &&
+            when (RankPrefs.kind) { 1 -> x is Movie; 2 -> x is Show; else -> true }
+    }
+    item(key = "rank/cuenta") {
+        val movies = shown.count { it.second is Movie }
+        Text("$movies pelis · ${shown.size - movies} series · de 10 a 1 estrellas", color = Fb.Texto2)
+    }
+    if (shown.isEmpty()) item(key = "rank/nada") { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
+    val cols = if (compact) 3 else 6
+    val collator = java.text.Collator.getInstance(Locale("es"))
+    shown.groupBy { it.first }.toSortedMap(compareByDescending { it }).forEach { (n, group) ->
+        item(key = "rank/h$n") { Header("★ $n") }
+        val list = group.map { it.second }.sortedWith { a, b -> collator.compare(titleOf(a), titleOf(b)) }
+        posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }, prefix = "r$n") { x, m ->
+            when (x) { is Movie -> MoviePoster(x, m); is Show -> ShowPoster(x, m) }
+        }
+    }
+}
+
+private fun titleOf(x: Any) = when (x) { is Movie -> x.title; is Show -> x.title; else -> "" }

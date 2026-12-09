@@ -594,6 +594,24 @@ fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
     ) { Text(if (on) "✓ $label" else label) }
 }
 
+/** Beta 108 (Ber): desde cuántas estrellas tuyas de Simkl una peli o serie es «Mis favoritos». */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FavPrefCard() {
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Mis favoritos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text("Desde cuántas estrellas (tu puntaje en Simkl) una peli o serie va a «Mis favoritos».", color = Fb.Texto2)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                (6..10).forEach { n ->
+                    val r = app.flarebelt.simkl.Ratings
+                    ChoiceButton(if (n == 10) "★ 10" else "★ $n o más", r.favFrom == n) { r.pickFavFrom(n) }
+                }
+            }
+        }
+    }
+}
+
 /** Ajustes › Destacado (beta 85): cada cuánto cambia el destacado de cada sección. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
