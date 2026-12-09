@@ -152,6 +152,9 @@ fun StatusChip(text: String, on: Boolean) {
     }
 }
 
+/** Beta 111: los diálogos de fuentes que se abren desde Inicio. */
+object HomeFlow { val flow = SourceFlow() }
+
 /** Lo que la pantalla necesita de la biblioteca. */
 data class LibView(
     val sources: List<SourceRow>, val lib: Lib, val counts: Map<Long, Int>, val pcs: List<PcRow> = emptyList(),
@@ -212,25 +215,17 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             val l = lib.lib
             // Beta 82: con biblioteca, Inicio arranca con el destacado (lo último que entró); la bienvenida, si no hay nada.
             val hero = heroFor(Section.INICIO, l)
+            // Beta 111: diálogos de las fuentes (sin la tarjeta) para los botones de la bienvenida y del USB nuevo.
+            item(key = "fuentes") { SourcesCard(lib.sources, lib.pcs, lib.counts, HomeFlow.flow, showCard = false) }
+            val usb = NewVolumes.pending(lib.sources)
+            if (usb != null) item(key = "usb/${usb.id}") { NewVolumeCard(usb, HomeFlow.flow, compact, first) }
             if (hero.isNotEmpty()) {
                 heroItem(Section.INICIO, l, compact)
                 val st = listOfNotNull(Library.status, Library.tmdb, Library.analyzing)
                 if (st.isNotEmpty()) item(key = "estado") { Text(st.joinToString(" · "), color = Fb.AcentoSuave) }
-            } else item {
-                Card(first.fillMaxWidth()) {
-                    Column {
-                        Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                        Text(
-                            if (lib.sources.isEmpty()) "Para empezar, agregá tus carpetas de videos en Index → Fuentes de video."
-                            else "${l.movies.size} pelis, ${l.shows.size} series (${l.episodeCount} capítulos) y ${l.others.size} otros videos " +
-                                "en ${lib.sources.size} fuentes.",
-                            color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Library.status?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 6.dp)) }
-                        Library.tmdb?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 4.dp)) }
-                        Library.analyzing?.let { Text(it, color = Fb.AcentoSuave, modifier = Modifier.padding(top = 4.dp)) }
-                    }
-                }
+            } else item(key = "bienvenida") {
+                // Beta 111: bienvenida con 3 pasos (maqueta design/mockups/inicio-vacio).
+                WelcomeSteps(lib.sources, lib.counts, HomeFlow.flow, compact, if (usb == null) first else Modifier)
             }
             if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
             val cols = if (compact) 3 else 6

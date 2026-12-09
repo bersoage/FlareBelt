@@ -214,6 +214,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { update.checkOnStart() }
         // Beta 107: primero se fija si volvieron las fuentes desconectadas (la PC pudo prenderse), después escanea.
         lifecycleScope.launch { Library.recheck(); Library.autoScan() }
+        // Beta 111: USB, disco o tarjeta SD nuevos (aviso en Inicio).
+        app.flarebelt.ui.NewVolumes.watch(this)
         lifecycleScope.launch { Library.fillCollections() }
         // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada tanto (beta 31: lo elige el usuario).
         simklLoop?.cancel()
@@ -226,6 +228,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        app.flarebelt.ui.NewVolumes.unwatch(this)
         simklLoop?.cancel(); simklLoop = null
         // Widgets del teléfono (beta 86): al salir quedan con lo último (pelis nuevas, lo marcado).
         app.flarebelt.widget.Widgets.updateAll(this)

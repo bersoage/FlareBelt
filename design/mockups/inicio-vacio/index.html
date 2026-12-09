@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>FlareBelt · Inicio vacío y USB nuevo (propuesta)</title>
+<style>
+  :root{--fondo:#04070F;--texto:#EEF3FF;--texto2:#93A3C4;--azul:#2E8BFF;--azul2:#5FB0FF;--cian:#58E1FF;--verde:#3FE0A0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#000;color:var(--texto);font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+  .pant{position:relative;overflow:hidden;background:var(--fondo)}
+  .tv{width:1920px;height:1080px}
+  .tel{width:412px;height:915px}
+  .espacio{position:absolute;inset:0;pointer-events:none;background:
+      radial-gradient(1100px 700px at 78% 8%,#1b3d8a55,transparent 60%),
+      radial-gradient(900px 600px at 30% 40%,#3a1f7a40,transparent 65%),
+      radial-gradient(1200px 900px at 70% 80%,#0d4a7a2e,transparent 60%),
+      radial-gradient(800px 500px at 10% 95%,#2E8BFF1f,transparent 60%),var(--fondo)}
+  .estrellas{position:absolute;top:0;left:0;width:1px;height:1px;border-radius:50%}
+
+  /* Menú lateral de la tele */
+  nav{position:absolute;top:0;left:0;height:1080px;width:390px;z-index:5}
+  nav .forma{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  nav .cont{position:relative}
+  .logo{display:flex;flex-direction:column;gap:10px;padding:64px 0 60px 64px}
+  .logo img{width:150px;filter:drop-shadow(0 0 14px #2E8BFF88)}
+  .logo b{font:italic 800 40px Montserrat,"Space Grotesk",Inter,Arial,sans-serif;letter-spacing:.5px}
+  .logo b span{color:#00B3FF}
+  .item{display:flex;align-items:center;gap:22px;height:72px;margin:0 80px 14px 30px;padding:0 26px;border-radius:999px;color:#cfd6e4;font-size:25px}
+  .item svg{width:30px;height:30px;fill:#c9d0dc}
+  .item.sel{color:#fff;background:#ffffff12;box-shadow:inset 0 0 0 1.5px #2E8BFF66}
+
+  /* Botones */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;font-weight:700;border-radius:999px;color:#fff;white-space:nowrap;
+       background:#ffffff10;box-shadow:inset 0 0 0 1.5px #ffffff30}
+  .btn.prim{background:linear-gradient(180deg,#4aa8ff,#1f6bf0);box-shadow:0 0 0 1.5px #a9d4ff88 inset,0 0 24px 4px #2E8BFF99,0 0 60px 8px #2E8BFF44}
+  .btn.foco{transform:scale(1.07);box-shadow:0 0 0 2.5px #fff inset,0 0 30px 8px #2E8BFFcc,0 0 90px 16px #2E8BFF66}
+  .btn.link{background:none;box-shadow:none;color:var(--texto2);font-weight:500}
+
+  /* Tarjetas con borde degradado y glow */
+  .card{position:relative;border-radius:28px;background:linear-gradient(180deg,#0b1428e6,#070c1ad9);backdrop-filter:blur(8px)}
+  .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
+       background:linear-gradient(135deg,#5FB0FFaa,#2E8BFF22 40%,#7B5CFF22 70%,#58E1FF88);
+       -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+  .card.foco{box-shadow:0 0 40px 6px #2E8BFF55,0 0 120px 20px #2E8BFF22}
+  .card.foco::before{background:linear-gradient(135deg,#8fd0ff,#2E8BFF 40%,#58E1FF)}
+
+  .num{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;color:#fff;
+       background:radial-gradient(circle at 35% 30%,#6cc0ff,#1f6bf0);box-shadow:0 0 18px 3px #2E8BFFaa}
+  .num.ok{background:radial-gradient(circle at 35% 30%,#7af0c0,#18a874);box-shadow:0 0 18px 3px #3FE0A088}
+  .opc{display:inline-block;font-size:.62em;font-weight:600;color:var(--cian);border:1px solid #58E1FF66;border-radius:999px;padding:2px 12px;vertical-align:middle;margin-left:8px}
+  .ic{fill:none;stroke:#8fd0ff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px #2E8BFFaa)}
+  .barra{height:8px;border-radius:99px;background:#ffffff14;overflow:hidden}
+  .barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2E8BFF,#58E1FF);box-shadow:0 0 12px #58E1FF}
+
+  /* Pósters */
+  .fila{display:flex;gap:26px}
+  .poster{flex:0 0 auto;border-radius:16px;background-size:cover;background-position:center;box-shadow:0 10px 30px #0008}
+  .poster.foco{box-shadow:0 0 0 3px #8fd0ff,0 0 30px 6px #2E8BFFaa}
+
+  /* Teléfono */
+  .tbar{position:absolute;top:0;left:0;right:0;height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:13px;color:#dfe6f5;z-index:3}
+  .thead{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:42px 18px 0}
+  .thead img{width:64px;filter:drop-shadow(0 0 8px #2E8BFF88)}
+  .thead b{font:italic 800 21px Montserrat,Inter,Arial,sans-serif;letter-spacing:.4px;line-height:1}
+  .thead b span{color:#00B3FF}
+  .thead small{display:block;font-size:7.5px;letter-spacing:2.4px;color:#9fb2d6;margin-top:4px}
+  .lupa{margin-left:auto;width:42px;height:42px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff30;display:flex;align-items:center;justify-content:center}
+  .chips{position:relative;z-index:2;display:flex;gap:8px;padding:14px 14px 0;overflow:hidden;
+       -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .chip{flex:0 0 auto;font-size:13.5px;color:#cfd6e4;padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff30}
+  .tnav{position:absolute;left:0;right:0;bottom:0;height:78px;display:flex;justify-content:space-around;align-items:center;z-index:4;
+       background:linear-gradient(180deg,#04070F00,#04070Ff2 30%)}
+  .tnav div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:#8a97b2}
+  .tnav svg{width:24px;height:24px;fill:#8a97b2}
+  .tnav .on{color:#fff}.tnav .on svg{fill:#8fd0ff;filter:drop-shadow(0 0 6px #2E8BFF)}
+
+  .notif{position:absolute;z-index:6;left:10px;right:10px;top:36px;border-radius:22px;padding:12px 14px;display:flex;gap:12px;align-items:center;
+       background:#1a2233f2;box-shadow:0 12px 40px #000c,inset 0 0 0 1px #ffffff18}
+</style>
+</head>
+<body>
+
+<!-- ================= TELE · INICIO VACÍO ================= -->
+<div class="pant tv" id="tv-vacio">
+  <div class="espacio"><div class="estrellas"></div></div>
+  <nav>
+    <svg class="forma" viewBox="0 0 360 1080" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="nb" x1="0" x2="1"><stop offset="0" stop-color="#03060d"/><stop offset=".8" stop-color="#060c1a"/><stop offset="1" stop-color="#0a1a38"/></linearGradient>
+        <linearGradient id="nl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E8BFF" stop-opacity=".2"/><stop offset=".25" stop-color="#5FB0FF"/><stop offset=".6" stop-color="#2E8BFF"/><stop offset="1" stop-color="#2E8BFF" stop-opacity=".25"/></linearGradient>
+        <filter id="gl" x="-50%" y="-5%" width="200%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>
+      </defs>
+      <path d="M0 0 H352 Q318 540 340 1080 H0 Z" fill="url(#nb)"/>
+      <path d="M352 0 Q318 540 340 1080" fill="none" stroke="#2E8BFF" stroke-width="14" opacity=".55" filter="url(#gl)"/>
+      <path d="M352 0 Q318 540 340 1080" fill="none" stroke="url(#nl)" stroke-width="2.5"/>
+    </svg>
+    <div class="cont">
+      <div class="logo"><img src="diafragma-destello.png"><b>FLARE<span>BELT</span></b></div>
+      <div class="item sel"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h5v-6h4v6h5V11h3z"/></svg>Inicio</div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5v8l6-4z" fill-rule="evenodd"/></svg>Pelis</div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm6 4v7l5-3.5z" fill-rule="evenodd"/></svg>Series</div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM3 7v13a2 2 0 0 0 2 2h13v-2H5V7z"/></svg>Sagas</div>
+      <div class="item"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1.5"/><rect x="3" y="10" width="18" height="4" rx="1.5"/><rect x="3" y="16" width="18" height="4" rx="1.5"/></svg>Index</div>
+      <div class="item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="#c9d0dc" stroke-width="2"/></svg>Ajustes</div>
+    </div>
+  </nav>
+
+  <div style="position:absolute;left:390px;right:0;top:0;bottom:0;z-index:2;padding:110px 90px 0 110px">
+    <div style="display:flex;align-items:center;gap:40px">
+      <img src="diafragma-destello.png" style="width:300px;filter:drop-shadow(0 0 30px #2E8BFF99)">
+      <div>
+        <div style="font:italic 800 76px/1.05 Montserrat,Inter,Arial,sans-serif;text-shadow:0 0 30px #2E8BFF66">¡Bienvenido a FlareBelt!</div>
+        <div style="font-size:30px;color:#c6d2ea;margin-top:16px;line-height:1.4">Armemos tu biblioteca con las pelis y series que tenés. Son 3 pasos.</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:40px;margin-top:70px">
+      <!-- Paso 1 -->
+      <div class="card foco" style="flex:1;padding:40px 38px 42px">
+        <div style="display:flex;align-items:center;gap:20px"><div class="num" style="width:58px;height:58px;font-size:28px">1</div>
+          <svg class="ic" viewBox="0 0 48 48" width="64" height="64"><rect x="6" y="10" width="36" height="22" rx="3"/><path d="M18 38h12M24 32v6"/><path d="M36 30v-6h-5v-6h10v6h-5"/></svg></div>
+        <div style="font-size:34px;font-weight:700;margin-top:26px">La tele y tus USB</div>
+        <div style="font-size:23px;color:var(--texto2);margin-top:12px;line-height:1.45;height:100px">Videos guardados en la memoria de la tele, un pendrive, un disco o una tarjeta SD.</div>
+        <div class="btn prim foco" style="height:72px;padding:0 38px;font-size:25px;margin-top:22px">Agregar carpeta</div>
+      </div>
+      <!-- Paso 2 -->
+      <div class="card" style="flex:1;padding:40px 38px 42px">
+        <div style="display:flex;align-items:center;gap:20px"><div class="num" style="width:58px;height:58px;font-size:28px">2</div>
+          <svg class="ic" viewBox="0 0 48 48" width="64" height="64"><rect x="8" y="8" width="32" height="22" rx="3"/><path d="M18 36h12M24 30v6"/><path d="M6 42h36"/></svg></div>
+        <div style="font-size:34px;font-weight:700;margin-top:26px">Tu PC en la red</div>
+        <div style="font-size:23px;color:var(--texto2);margin-top:12px;line-height:1.45;height:100px">Carpetas compartidas de una computadora de tu casa, por wifi o cable.</div>
+        <div class="btn" style="height:72px;padding:0 38px;font-size:25px;margin-top:22px">Buscar PCs</div>
+      </div>
+      <!-- Paso 3 -->
+      <div class="card" style="flex:1;padding:40px 38px 42px">
+        <div style="display:flex;align-items:center;gap:20px"><div class="num" style="width:58px;height:58px;font-size:28px">3</div>
+          <svg class="ic" viewBox="0 0 48 48" width="64" height="64"><path d="M14 34a9 9 0 1 1 2-17.8A11 11 0 0 1 37 19a7.5 7.5 0 0 1-1 15z"/><path d="M19 26l4 4 7-8"/></svg></div>
+        <div style="font-size:34px;font-weight:700;margin-top:26px">Simkl <span class="opc">opcional</span></div>
+        <div style="font-size:23px;color:var(--texto2);margin-top:12px;line-height:1.45;height:100px">Trae lo que ya viste y tus puntajes, y anota lo que veas acá.</div>
+        <div class="btn" style="height:72px;padding:0 38px;font-size:25px;margin-top:22px">Conectar</div>
+      </div>
+    </div>
+    <div style="font-size:21px;color:#7f8fb0;margin-top:44px;text-align:center">Todo esto se puede cambiar después en Index › Fuentes de video.</div>
+  </div>
+</div>
+
+<!-- ================= TELE · USB NUEVO ================= -->
+<div class="pant tv" id="tv-usb">
+  <div class="espacio"><div class="estrellas"></div></div>
+  <nav></nav>
+  <div style="position:absolute;left:390px;right:0;top:0;bottom:0;z-index:2;padding:70px 0 0 110px">
+    <div class="card foco" style="margin-right:90px;padding:38px 44px;display:flex;align-items:center;gap:40px">
+      <svg class="ic" viewBox="0 0 48 48" width="110" height="110" style="flex:0 0 auto"><rect x="16" y="4" width="16" height="10" rx="1.5"/><path d="M20 8h2M26 8h2"/><rect x="12" y="14" width="24" height="30" rx="5"/><path d="M24 22v12M20 30l4 4 4-4"/></svg>
+      <div style="flex:1">
+        <div style="font-size:22px;color:var(--cian);letter-spacing:3px;font-weight:600">NUEVO</div>
+        <div style="font-size:42px;font-weight:800;margin-top:6px">Encontré un USB: «disk» · 64 GB</div>
+        <div style="font-size:24px;color:var(--texto2);margin-top:10px">¿Agrego sus videos a la biblioteca?</div>
+        <div style="display:flex;gap:22px;align-items:center;margin-top:28px">
+          <div class="btn prim foco" style="height:70px;padding:0 38px;font-size:24px">Buscar mis videos</div>
+          <div class="btn" style="height:70px;padding:0 36px;font-size:24px">Elegir carpeta</div>
+          <div class="btn" style="height:70px;padding:0 36px;font-size:24px">Ahora no</div>
+          <div class="btn link" style="height:70px;padding:0 20px;font-size:22px">No preguntar por este</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:34px;font-weight:700;margin:56px 0 24px">Seguir viendo</div>
+    <div class="fila" id="seguir" style="-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)"></div>
+    <div style="font-size:34px;font-weight:700;margin:50px 0 24px">Recientes</div>
+    <div class="fila" id="recientes" style="-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)"></div>
+  </div>
+</div>
+
+<!-- ================= TELÉFONO · INICIO VACÍO (paso 1 hecho) ================= -->
+<div class="pant tel" id="tel-vacio">
+  <div class="espacio"><div class="estrellas"></div></div>
+  <div class="tbar"><span>17:35</span><span>▲ ◆ 34%</span></div>
+  <div class="thead"><img src="diafragma-destello.png"><div><b>FLARE<span>BELT</span></b><small>MOVIES · SERIES · EPISODES</small></div>
+    <div class="lupa"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#cfd6e4" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5"/></svg></div></div>
+  <div class="chips"><span class="chip">Pelis</span><span class="chip">Series</span><span class="chip">Empezadas</span><span class="chip">Próximamente</span><span class="chip">Rankings</span></div>
+
+  <div style="position:relative;z-index:2;padding:22px 16px 0">
+    <div style="font:italic 800 27px/1.1 Montserrat,Inter,Arial,sans-serif;text-shadow:0 0 20px #2E8BFF66">¡Bienvenido a FlareBelt!</div>
+    <div style="font-size:14.5px;color:#c6d2ea;margin-top:8px;line-height:1.4">Armemos tu biblioteca con las pelis y series que tenés. Son 3 pasos.</div>
+
+    <div class="card" style="margin-top:18px;padding:16px 16px 16px">
+      <div style="display:flex;align-items:center;gap:12px"><div class="num ok" style="width:32px;height:32px;font-size:17px">✓</div>
+        <div style="font-size:17px;font-weight:700">El teléfono y tus USB</div></div>
+      <div style="font-size:13.5px;color:var(--verde);margin-top:10px">2 carpetas · 340 videos</div>
+      <div style="font-size:12.5px;color:#c6d2ea;margin-top:10px">Identificando con TMDb… 120 de 340</div>
+      <div class="barra" style="margin-top:7px"><i style="width:35%"></i></div>
+      <div class="btn" style="height:38px;padding:0 18px;font-size:13.5px;margin-top:12px">Agregar otra carpeta</div>
+    </div>
+
+    <div class="card foco" style="margin-top:14px;padding:16px">
+      <div style="display:flex;align-items:center;gap:12px"><div class="num" style="width:32px;height:32px;font-size:16px">2</div>
+        <div style="font-size:17px;font-weight:700">Tu PC en la red</div></div>
+      <div style="font-size:13px;color:var(--texto2);margin-top:8px;line-height:1.4">Carpetas compartidas de una computadora de tu casa.</div>
+      <div class="btn prim" style="height:40px;padding:0 20px;font-size:14px;margin-top:12px">Buscar PCs</div>
+    </div>
+
+    <div class="card" style="margin-top:14px;padding:16px">
+      <div style="display:flex;align-items:center;gap:12px"><div class="num" style="width:32px;height:32px;font-size:16px">3</div>
+        <div style="font-size:17px;font-weight:700">Simkl <span class="opc">opcional</span></div></div>
+      <div style="font-size:13px;color:var(--texto2);margin-top:8px;line-height:1.4">Trae lo que ya viste y tus puntajes.</div>
+      <div class="btn" style="height:40px;padding:0 20px;font-size:14px;margin-top:12px">Conectar</div>
+    </div>
+  </div>
+  <div class="tnav">
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h5v-6h4v6h5V11h3z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM3 7v13a2 2 0 0 0 2 2h13v-2H5V7z"/></svg>Sagas</div>
+    <div><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1.5"/><rect x="3" y="10" width="18" height="4" rx="1.5"/><rect x="3" y="16" width="18" height="4" rx="1.5"/></svg>Index</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="#8a97b2" stroke-width="2"/></svg>Ajustes</div>
+  </div>
+</div>
+
+<!-- ================= TELÉFONO · USB NUEVO ================= -->
+<div class="pant tel" id="tel-usb">
+  <div class="espacio"><div class="estrellas"></div></div>
+  <div class="tbar"><span>17:35</span><span>▲ ◆ 34%</span></div>
+  <div class="notif">
+    <img src="diafragma-destello.png" style="width:40px">
+    <div style="flex:1"><div style="font-size:12px;color:#9fb2d6">FlareBelt · ahora</div>
+      <div style="font-size:14px;font-weight:700;margin-top:2px">Encontré una tarjeta SD nueva</div>
+      <div style="font-size:12.5px;color:#c6d2ea">Tocá para agregar sus videos</div></div>
+  </div>
+  <div class="thead" style="padding-top:132px"><img src="diafragma-destello.png"><div><b>FLARE<span>BELT</span></b><small>MOVIES · SERIES · EPISODES</small></div>
+    <div class="lupa"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#cfd6e4" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5"/></svg></div></div>
+  <div class="chips"><span class="chip">Pelis</span><span class="chip">Series</span><span class="chip">Empezadas</span><span class="chip">Próximamente</span><span class="chip">Rankings</span></div>
+  <div style="position:relative;z-index:2;padding:18px 16px 0">
+    <div class="card foco" style="padding:16px">
+      <div style="display:flex;gap:12px;align-items:center">
+        <svg class="ic" viewBox="0 0 48 48" width="46" height="46"><path d="M12 4h18l8 8v30a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M17 10v7M22 10v7M27 10v7"/></svg>
+        <div><div style="font-size:11px;color:var(--cian);letter-spacing:2px;font-weight:600">NUEVA</div>
+          <div style="font-size:17px;font-weight:800">Tarjeta SD · 128 GB</div></div>
+      </div>
+      <div style="font-size:13.5px;color:var(--texto2);margin-top:10px">¿Agrego sus videos a la biblioteca?</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <div class="btn prim" style="height:40px;padding:0 18px;font-size:14px">Buscar mis videos</div>
+        <div class="btn" style="height:40px;padding:0 16px;font-size:14px">Elegir carpeta</div>
+        <div class="btn" style="height:40px;padding:0 16px;font-size:14px">Ahora no</div>
+        <div class="btn link" style="height:40px;padding:0 8px;font-size:13px">No preguntar por esta</div>
+      </div>
+    </div>
+    <div style="font-size:17px;font-weight:700;margin:22px 0 12px">Seguir viendo</div>
+    <div class="fila" id="tseguir" style="gap:12px;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)"></div>
+    <div style="font-size:17px;font-weight:700;margin:20px 0 12px">Recientes</div>
+    <div class="fila" id="trecientes" style="gap:12px;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)"></div>
+  </div>
+  <div class="tnav">
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h5v-6h4v6h5V11h3z"/></svg>Inicio</div>
+    <div><svg viewBox="0 0 24 24"><path d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM3 7v13a2 2 0 0 0 2 2h13v-2H5V7z"/></svg>Sagas</div>
+    <div><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1.5"/><rect x="3" y="10" width="18" height="4" rx="1.5"/><rect x="3" y="16" width="18" height="4" rx="1.5"/></svg>Index</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="#8a97b2" stroke-width="2"/></svg>Ajustes</div>
+  </div>
+</div>
+
+<script>
+// Una sola pantalla por vez: ?v=tv-vacio | tv-usb | tel-vacio | tel-usb
+const v = new URLSearchParams(location.search).get('v') || 'tv-vacio';
+document.querySelectorAll('.pant').forEach(p => p.style.display = p.id === v ? 'block' : 'none');
+// El menú de la tele es el mismo en las dos pantallas.
+document.querySelector('#tv-usb nav').outerHTML = document.querySelector('#tv-vacio nav').outerHTML;
+document.querySelectorAll('.estrellas').forEach(e => {
+  const w = e.closest('.pant').offsetWidth || 1920, h = e.closest('.pant').offsetHeight || 1080;
+  let s = [];
+  for (let i = 0; i < (w > 1000 ? 260 : 90); i++)
+    s.push(`${(Math.random()*w)|0}px ${(Math.random()*h)|0}px 0 ${Math.random() < .08 ? 1 : 0}px rgba(200,220,255,${(Math.random()*.7+.2).toFixed(2)})`);
+  e.style.boxShadow = s.join(',');
+});
+const img = ['p0','p3','p5','j0','b3','j3','p2','b0'];
+const pos = (id, w, h, n, f) => document.getElementById(id).innerHTML =
+  img.slice(0, n).map((k, i) => `<div class="poster${f && i === 0 ? '' : ''}" style="width:${w}px;height:${h}px;background-image:url(../pelis-nuevo/img/${k}.jpg)"></div>`).join('');
+pos('seguir', 220, 330, 7); pos('recientes', 220, 330, 7);
+document.getElementById('recientes').innerHTML = img.slice(3).concat(img.slice(0,3)).slice(0,7).map(k => `<div class="poster" style="width:220px;height:330px;background-image:url(../pelis-nuevo/img/${k}.jpg)"></div>`).join('');
+pos('tseguir', 104, 156, 4);
+document.getElementById('trecientes').innerHTML = img.slice(4).map(k => `<div class="poster" style="width:104px;height:156px;background-image:url(../pelis-nuevo/img/${k}.jpg)"></div>`).join('');
+</script>
+</body>
+</html>

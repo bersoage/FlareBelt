@@ -77,7 +77,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private sealed interface Dlg {
+internal sealed interface Dlg {
     data object NoPermission : Dlg
     data object PickVolume : Dlg
     data class BrowseLocal(val vol: Volume) : Dlg
@@ -96,13 +96,22 @@ private sealed interface Dlg {
 private val fecha = SimpleDateFormat("dd/MM HH:mm", Locale("es"))
 private val btnRound = RoundedCornerShape(50)
 
-/** Index → Fuentes de video: memoria de la tele y USB, y PCs en red con sus carpetas. */
+/**
+ * Beta 111: para abrir los diálogos de las fuentes desde otra pantalla (la bienvenida de Inicio y el aviso de USB nuevo).
+ * [request]: "local" (¿De dónde?), "pc" (buscar PCs), "all:<volumen>" (indexar el volumen entero) o "pick:<volumen>".
+ */
+class SourceFlow {
+    internal var dlg by mutableStateOf<Dlg?>(null)
+    var request by mutableStateOf<String?>(null)
+}
+
+/** Index → Fuentes de video: memoria de la tele y USB, y PCs en red con sus carpetas. [showCard] = false: solo los diálogos. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, Int>) {
+fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, Int>, flow: SourceFlow = remember { SourceFlow() }, showCard: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var dlg by remember { mutableStateOf<Dlg?>(null) }
+    var dlg by flow::dlg
     // Beta 109: en el teléfono es «Memoria del teléfono», no «de la tele».
     val device = remember {
         val tv = ctx.getSystemService(android.app.UiModeManager::class.java)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -123,8 +132,21 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
         if (o != null) dlg = Dlg.Nested(row, o.first, o.second)
         else scope.launch { val id = Library.addSource(row); app.flarebelt.scan.Backup.checkNewSource(Library.app, id); Library.scanAll(clean = false, only = id) }
     }
+    // Pedidos desde Inicio (beta 111). Sin permiso para leer videos, primero se pide.
+    LaunchedEffect(flow.request) {
+        val req = flow.request ?: return@LaunchedEffect
+        flow.request = null
+        val vol = req.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let { id -> Volumes.list(ctx).firstOrNull { it.id == id } }
+        when {
+            req == "pc" -> dlg = Dlg.Discover
+            !Volumes.canRead(ctx) -> perm.launch(Volumes.readPermission)
+            req.startsWith("all:") && vol != null -> add(SourceRow(kind = if (vol.usb) "usb" else "local", name = vol.name + " · todo", volume = vol.id, root = ""))
+            req.startsWith("pick:") && vol != null -> dlg = Dlg.BrowseLocal(vol)
+            else -> dlg = Dlg.PickVolume
+        }
+    }
 
-    Card(Modifier.fillMaxWidth(), focusable = false) {
+    if (showCard) Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Fuentes de video", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
 
