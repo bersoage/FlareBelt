@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,9 +93,6 @@ private object HeroState {
     val genreRows = HashMap<Boolean, androidx.compose.foundation.lazy.LazyListState>()
     /** Beta 81: versión elegida con «+» en cada peli (índice en sus versiones). */
     val pick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
-    /** Última tecla del control adentro del destacado: mientras se usa, no rota. */
-    var lastKey = 0L
-    var onPlus = false
 }
 
 /** La versión que muestra y reproduce el destacado: la elegida con «+», o la mejor disponible. */
@@ -137,11 +135,15 @@ private fun following(l: app.flarebelt.scan.Lib): List<HeroItem> =
 fun heroFor(section: Section, l: app.flarebelt.scan.Lib, movies: List<Movie> = l.movies, shows: List<Show> = l.shows): List<HeroItem> {
     fun latest() = (l.movies.filter { it.backdrop.isNotBlank() && it.available }.map { it.addedAt to it.hero() } +
         l.shows.filter { it.backdrop.isNotBlank() }.map { it.addedAt to it.hero() }).sortedByDescending { it.first }.map { it.second }
-    fun pelis(ms: List<Movie>) = ms.filter { it.backdrop.isNotBlank() && it.available }.sortedByDescending { it.rating }.map { it.hero() }
+    fun pelis(ms: List<Movie>): List<HeroItem> {
+        val candidates = ms.ifEmpty { l.movies }
+        return candidates.filter { it.available }.ifEmpty { candidates }
+            .sortedByDescending { it.rating }.map { it.hero() }
+    }
     fun series(ss: List<Show>) = ss.filter { it.backdrop.isNotBlank() }.sortedByDescending { it.lastAired }.map { it.hero() }
     return when (section) {
         Section.INICIO, Section.EMPEZADAS -> mix(following(l).ifEmpty { if (section == Section.INICIO) latest() else emptyList() })
-        Section.PELIS -> mix(pelis(movies).ifEmpty { pelis(l.movies) })
+        Section.PELIS -> mix(pelis(movies))
         Section.SERIES -> mix(series(shows).ifEmpty { series(l.shows) })
         Section.SAGAS -> mix(app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
             val info = app.flarebelt.scan.SagaRepo.info[s.id]
@@ -291,12 +293,14 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
     // Beta 81: rota cada 8 s aunque el foco esté en el botón (Ber: «el banner no rota»). Se frena mientras se
     // aprietan teclas adentro, y sobre «+» (que aparece solo en las pelis con más de una versión).
     val secs = HeroPref.seconds
+    var lastKey by remember(section) { mutableStateOf(0L) }
+    var onPlus by remember(section) { mutableStateOf(false) }
     LaunchedEffect(section, list.size, secs) {
         if (list.size < 2 || secs <= 0) return@LaunchedEffect
         val ms = secs * 1000L
         while (true) {
             delay(ms)
-            if (System.currentTimeMillis() - HeroState.lastKey >= ms && !HeroState.onPlus)
+            if (android.os.SystemClock.elapsedRealtime() - lastKey >= ms && !onPlus)
                 HeroState.index[section] = ((HeroState.index[section] ?: 0) + 1) % list.size
         }
     }
@@ -311,23 +315,32 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
     val h = if (compact) 250.dp else 330.dp
     Box(
         Modifier.bleed(if (compact) 16.dp else 36.dp).height(h)
-            .onPreviewKeyEvent { HeroState.lastKey = System.currentTimeMillis(); false },
+            .onPreviewKeyEvent { lastKey = android.os.SystemClock.elapsedRealtime(); false },
     ) {
         // Arte y textos con fundido; los botones, aparte y siempre los mismos.
         Crossfade(targetState = it, animationSpec = tween(900), label = "destacado") { x ->
             Box(Modifier.fillMaxSize()) {
-                HeroArt(x.backdrop)
+                HeroArt(x.backdrop, x.movie?.poster.orEmpty())
                 HeroText(x, compact)
             }
         }
-        HeroButtons(it, play, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 34.dp))
+        HeroButtons(it, play, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 34.dp)) { onPlus = it }
         Dots(list.size, idx, Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 12.dp))
     }
 }
 
 /** El fondo de la peli a la derecha, desvanecido hacia la izquierda y hacia abajo (nunca un borde seco). */
 @Composable
-private fun HeroArt(backdrop: String) {
+private fun HeroArt(backdrop: String, poster: String) {
+    if (backdrop.isBlank()) {
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Fb.Fondo, Fb.Superficie)))) {
+            if (poster.isNotBlank()) AsyncImage(
+                model = Tmdb.poster(poster, 500), contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.34f).fillMaxHeight().padding(12.dp),
+            )
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
             model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
@@ -372,6 +385,7 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
         x.show?.let { s -> Text("${s.seasons.size} temporadas · ${s.episodes.size} capítulos".replace("1 temporadas", "1 temporada"),
             color = Color(0xFFC6D2EA), style = TextStyle(fontSize = 13.sp, shadow = darkText), modifier = Modifier.padding(top = 6.dp)) }
         if (v != null) InfoBadges(v, Modifier.padding(top = 10.dp))
+        if (m?.available == false) Text("Fuente desconectada", color = Fb.Empezada)
         if (x.overview.isNotBlank() && !compact && looksSpanish(x.overview)) Text(
             x.overview, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFFD4DCEE),
             style = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, shadow = darkText), modifier = Modifier.padding(top = 12.dp),
@@ -437,7 +451,7 @@ private fun InfoPill(text: String, a: Color, b: Color, g: Long) {
 }
 
 @Composable
-private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
+private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier, onPlusFocus: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         val m = x.movie
@@ -464,7 +478,7 @@ private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
                 Nav.open(Level.MovieL(m.key), "destacado/i/" + m.key)
             }
             // Beta 81: «+» pasa a la versión siguiente (4K DV → 1080p…); el número dice cuántas hay.
-            if (m.versions.size > 1) PlusButton(m.versions.size) {
+            if (m.versions.size > 1) PlusButton(m.versions.size, onPlusFocus) {
                 val cur = m.versions.indexOf(heroVersion(m)).coerceAtLeast(0)
                 HeroState.pick[m.key] = (cur + 1) % m.versions.size
             }
@@ -572,10 +586,12 @@ fun Modifier.fadeSides(width: Dp = 34.dp): Modifier = graphicsLayer { compositin
 
 /** Botón redondo «+» de versiones, de vidrio, con el número de versiones. */
 @Composable
-private fun PlusButton(n: Int, onClick: () -> Unit) {
+private fun PlusButton(n: Int, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+    val focusCallback by androidx.compose.runtime.rememberUpdatedState(onFocus)
+    DisposableEffect(Unit) { onDispose { focusCallback(false) } }
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.size(42.dp).onFocusChanged { HeroState.onPlus = it.isFocused }.focusRing(shape)
+        Modifier.size(42.dp).onFocusChanged { onFocus(it.isFocused) }.focusRing(shape)
             .background(Color(0x22FFFFFF), shape).border(1.dp, Color(0x44FFFFFF), shape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
