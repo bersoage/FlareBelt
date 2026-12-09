@@ -1307,7 +1307,8 @@ private fun SuggestBox(
             if (s.poster.isNotBlank()) AsyncImage(Tmdb.poster(s.poster, 185), s.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!inFicha) Text(cleanTitle(v.fileName), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Beta 109: el nombre completo del archivo, con el formato, para saber cuál es.
+            if (!inFicha) Text(v.fileName, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val extra = listOfNotNull(s.original.takeIf { it.isNotBlank() && it != s.title }, s.date.take(4).ifBlank { null }).joinToString(", ")
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
@@ -1338,7 +1339,7 @@ private fun SuggestBox(
                     SuggestRepo.refuse(fp)
                     if (first != null) scope.launch { kotlinx.coroutines.delay(80); runCatching { first.requestFocus() } }
                 }
-                Pill(if (inFicha) "Buscar otra" else "Ver") { if (inFicha) openSearch(v) else Nav.open(Level.OtherL(fp), "c$fp") }
+                Pill(if (inFicha) "Buscar otra" else "Ver detalles") { if (inFicha) openSearch(v) else Nav.open(Level.OtherL(fp), "c$fp") }
             }
             error?.let { Text(it, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall) }
         }

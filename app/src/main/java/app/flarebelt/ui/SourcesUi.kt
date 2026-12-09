@@ -103,6 +103,12 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var dlg by remember { mutableStateOf<Dlg?>(null) }
+    // Beta 109: en el teléfono es «Memoria del teléfono», no «de la tele».
+    val device = remember {
+        val tv = ctx.getSystemService(android.app.UiModeManager::class.java)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+            ctx.packageManager.hasSystemFeature("android.software.leanback")
+        if (tv) "la tele" else "el teléfono"
+    }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         dlg = if (ok || Volumes.canRead(ctx)) Dlg.PickVolume else Dlg.NoPermission
     }
@@ -123,7 +129,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             Text("Fuentes de video", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
 
             // Memoria de la tele y USB
-            Text("Memoria de la tele y USB", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
+            Text("Memoria de${if (device == "la tele") " la tele" else "l teléfono"} y USB", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
             if (local.isEmpty()) Text("Ninguna carpeta todavía.", color = Fb.Texto2)
             local.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
             val fsA = rememberFill()
@@ -131,7 +137,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                 onClick = { if (Volumes.canRead(ctx)) dlg = Dlg.PickVolume else perm.launch(Volumes.readPermission) },
                 colors = fillColors(fsA),
                 modifier = Modifier.fillFocus(fsA).focusRing(btnRound),
-            ) { Text("Agregar de la tele o USB") }
+            ) { Text("Agregar de${if (device == "la tele") " la tele" else "l teléfono"} o USB") }
 
             // PCs en red
             Text("PCs en red", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
@@ -200,7 +206,7 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (vols.isEmpty()) Text("No encuentro ninguna memoria ni USB.", color = Fb.Texto2)
-                        vols.forEach { v -> PickRow((if (v.usb) "USB · " else "Memoria de la tele · ") + v.name) { dlg = Dlg.BrowseLocal(v) } }
+                        vols.forEach { v -> PickRow((if (v.usb) "USB · " else "Memoria de${if (device == "la tele") " la tele" else "l teléfono"} · ") + v.name) { dlg = Dlg.BrowseLocal(v) } }
                     }
                 },
                 confirmButton = {},
@@ -519,15 +525,17 @@ private fun FolderBrowser(
                         if (path.isNotEmpty()) PickRow("⬆  Subir") { path = path.substringBeforeLast('/', "") }
                     }
                     dirs == null -> CircularProgressIndicator(color = Fb.Acento)
-                    else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    // Beta 109: la lista se lee una vez acá. Con dirs!! adentro del LazyColumn, al entrar a una carpeta
+                    // (dirs pasa a null mientras carga) la lista se redibujaba antes y la app se cerraba.
+                    else -> { val list = dirs.orEmpty(); LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         if (path.isNotEmpty()) item { PickRow("⬆  Subir") { path = path.substringBeforeLast('/', "") } }
-                        if (dirs!!.isEmpty()) item {
+                        if (list.isEmpty()) item {
                             Text(
                                 if (!rootPickable && path.isEmpty()) "Esta PC no comparte ninguna carpeta (o el usuario no puede verlas)." else "No hay subcarpetas.",
                                 color = Fb.Texto2, modifier = Modifier.padding(12.dp),
                             )
                         }
-                        items(dirs!!) { d ->
+                        items(list) { d ->
                             // Como NOVA: entrar a explorarla o indexarla directamente.
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { PickRow((if (!rootPickable && path.isEmpty()) "🖧  " else "📁  ") + d + if (joinPath(path, d) in marked) "  ✓" else "") { path = joinPath(path, d) } }
@@ -537,7 +545,7 @@ private fun FolderBrowser(
                                 ) { Text("Indexar") }
                             }
                         }
-                    }
+                    } }
                 }
             }
         },
