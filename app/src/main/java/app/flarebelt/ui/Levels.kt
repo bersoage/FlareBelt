@@ -378,7 +378,8 @@ internal fun Pill(text: String, me: Modifier = Modifier, strong: Boolean = false
 @Composable
 private fun Head(
     poster: String, title: String, lines: List<String>, overview: String, compact: Boolean,
-    below: @Composable () -> Unit = {}, info: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
+    below: @Composable () -> Unit = {}, info: @Composable () -> Unit = {},
+    playFirst: Boolean = false, afterOverview: @Composable () -> Unit = {}, buttons: @Composable () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Big(poster, title, compact)
@@ -386,16 +387,25 @@ private fun Head(
             Text(title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
             info()
             lines.forEach { Text(it, color = Fb.Texto2) }
-            if (overview.isNotBlank()) Text(overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp))
+            if (!playFirst) DetailOverview(overview, compact)
             // Si no entran en un renglón, bajan al siguiente (beta 26: la serie tiene más botones).
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(top = 12.dp),
             ) { buttons() }
             below()
+            if (playFirst) DetailOverview(overview, compact)
+            afterOverview()
         }
     }
+}
+
+@Composable
+private fun DetailOverview(overview: String, compact: Boolean) {
+    if (overview.isNotBlank()) Text(
+        overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp),
+    )
 }
 
 @Composable
@@ -586,6 +596,7 @@ private fun watchLine(w: WatchRow?): String? = when {
     else -> null
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
     val scope = rememberCoroutineScope()
@@ -593,6 +604,17 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
     // La versión elegida: arranca en la mejor (o la única).
     var pick by remember(m.key) { mutableStateOf(bestOf(m.versions).fingerprint) }
     val sel = m.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(m.versions)
+    val secondaryActions: @Composable () -> Unit = {
+        Pill(if (m.watched) "Marcar no vista" else "Marcar vista") {
+            scope.launch { Player.mark(m.key, !m.watched) }
+        }
+        Pill("Buscar en TMDb") {
+            val g = guessOf(m.versions.first().path) as? Guess.Movie
+            Nav.open(Level.SearchL(fps, true, g?.title ?: m.title, g?.year ?: m.year.toIntOrNull(), m.key, m.versions.map { versionText(it) + " · " + it.fileName }))
+        }
+        if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
+        SimklLink(m.tmdbId, show = false)
+    }
     Screen(m.backdrop) {
         Head(
             m.poster, m.title,
@@ -603,23 +625,38 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
                 if (m.manual) "Corregida a mano" else null,
             ),
             m.overview, compact,
-            below = { VersionPicker(m.versions, sel) { pick = it.fingerprint } },
-            // Beta 81: año · género · duración e insignias, como en el destacado.
+            playFirst = !compact,
+            below = {
+                VersionPicker(m.versions, sel) { pick = it.fingerprint }
+                if (!compact) {
+                    if (!sel.available) Text("Fuente desconectada · se comprobará al reproducir", color = Fb.Empezada)
+                    m.watch?.takeIf { it.started }?.let { watch ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ViewingProgress(watch, Modifier.widthIn(max = 580.dp).fillMaxWidth())
+                            val elapsed = "Vas por ${clock(watch.position)}"
+                            Text(remainingTime(watch)?.let { "$it · $elapsed" } ?: elapsed, color = Fb.Texto2)
+                        }
+                    }
+                }
+            },
             info = {
                 InfoLine(m.year, app.flarebelt.scan.GenreRepo.byMovie[m.tmdbId]?.firstNotNullOfOrNull { app.flarebelt.scan.GenreRepo.names[it] }, sel.tech?.durationMs ?: 0)
-                InfoBadges(sel, Modifier.padding(top = 4.dp, bottom = 4.dp))
+                if (compact) InfoBadges(sel, Modifier.padding(top = 4.dp, bottom = 4.dp))
+            },
+            afterOverview = {
+                if (!compact) {
+                    InfoBadges(sel, Modifier.padding(vertical = 4.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { secondaryActions() }
+                }
             },
         ) {
-            PlayButtons(sel, m.watch, m.key, m.title, first, scope)
-            Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
-            Pill("Buscar en TMDb") {
-                val g = guessOf(m.versions.first().path) as? Guess.Movie
-                Nav.open(Level.SearchL(fps, true, g?.title ?: m.title, g?.year ?: m.year.toIntOrNull(), m.key, m.versions.map { versionText(it) + " · " + it.fileName }))
-            }
-            if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
-            SimklLink(m.tmdbId, show = false)
+            PlayButtons(sel, m.watch, m.key, m.title, first, scope, shortLabel = !compact)
+            if (compact) secondaryActions()
         }
-        watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
+        if (compact || m.watched) watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
         CastRow(m.tmdbId, movie = true)
         ImagesBox("m${m.tmdbId}", m.tmdbId, true, m.title)
@@ -1192,12 +1229,16 @@ private fun qualityLabel(v: Version) = (v.tech?.badges()?.take(2)?.joinToString(
  * el foco se escaparía al menú al volver del reproductor.
  */
 @Composable
-private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String, first: FocusRequester, scope: kotlinx.coroutines.CoroutineScope) {
+private fun PlayButtons(
+    best: Version, w: WatchRow?, key: String, title: String, first: FocusRequester,
+    scope: kotlinx.coroutines.CoroutineScope, shortLabel: Boolean = false,
+) {
     val q = qualityLabel(best)
     val started = w?.started == true
     val playTitle = listOfNotNull(title, q).joinToString(" · ")
     Pill(
-        listOfNotNull(if (started) "Retomar" else "Reproducir", q).joinToString(" ") + if (started) " desde ${clock(w!!.position)}" else "",
+        listOfNotNull(if (started) "Retomar" else "Reproducir", q).joinToString(if (shortLabel) " · " else " ") +
+            if (started && !shortLabel) " desde ${clock(w!!.position)}" else "",
         Modifier.focusRequester(first), strong = true,
     ) { scope.launch { Player.play(best, key, playTitle) } }
     if (started) Pill("Desde el principio") { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }

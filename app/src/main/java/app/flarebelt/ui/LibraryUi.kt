@@ -122,7 +122,7 @@ fun Poster(
 }
 
 @Composable
-fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier, bare: Boolean = false) {
+fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier, bare: Boolean = false, returnKey: String = m.key) {
     // Insignias de la mejor versión ("4K DV 5.1"); si no se analizó todavía, la calidad del nombre.
     val best = m.versions.first()
     val main = (best.tech?.badges()?.filter { it != "Atmos" }?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
@@ -132,15 +132,15 @@ fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier, bare: 
     }
     // [bare] (beta 90, Recientes): nada encima del póster, solo título y año abajo.
     Poster(
-        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, if (bare) null else badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
+        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, if (bare) null else badge, !m.available, modifier, focus.then(Nav.mark(returnKey)),
         seen = m.watched && !bare, progress = if (bare) null else m.watch?.takeIf { it.started }?.let { it.percent / 100f },
     ) {
-        Nav.open(Level.MovieL(m.key), m.key)
+        Nav.open(Level.MovieL(m.key), returnKey)
     }
 }
 
 @Composable
-fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier) {
+fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier, returnKey: String = s.key) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
     // Con fechas de TMDb: el capítulo más nuevo del disco (beta 21); si no, cuántos hay.
     val sub = when {
@@ -149,7 +149,7 @@ fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier) {
         else -> "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
     }
     val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
-    Poster(s.title, sub, s.poster, null, !ok, modifier, focus.then(Nav.mark(s.key)), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
+    Poster(s.title, sub, s.poster, null, !ok, modifier, focus.then(Nav.mark(returnKey)), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), returnKey) }
 }
 
 /** Carátula de una saga (beta 35): la de TMDb, o la de su primera peli; abajo "3 de 4 en el disco". */

@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import app.flarebelt.R
@@ -152,7 +154,10 @@ data class LibView(
 )
 
 /** Contenido de cada sección, como ítems de una lista (así aguanta bibliotecas grandes). */
-fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier) {
+fun LazyListScope.sectionItems(
+    section: Section, update: UpdateState, lib: LibView, compact: Boolean, first: Modifier,
+    continueScroll: LazyListState? = null, onHomeBackdrop: (String) -> Unit = {},
+) {
     when (section) {
         // Sagas (beta 36): limpia, sin filtros ni orden; todas las sagas con 2 pelis o más en el disco, por nombre.
         Section.SAGAS -> {
@@ -200,8 +205,11 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             val l = lib.lib
             // Beta 82: con biblioteca, Inicio arranca con el destacado (lo último que entró); la bienvenida, si no hay nada.
             val hero = heroFor(Section.INICIO, l)
-            if (hero.isNotEmpty()) {
-                heroItem(Section.INICIO, l, compact)
+            val continuing = continueList(l).take(if (compact) 3 else 6)
+            val cinematic = continueScroll != null
+            if (cinematic) item(key = "inicio-estado") { TvHomeHeader(lib.sources) }
+            if (hero.isNotEmpty() || (cinematic && (l.movies.isNotEmpty() || l.shows.isNotEmpty()))) {
+                if (compact || continuing.isEmpty()) heroItem(Section.INICIO, l, compact)
                 val st = listOfNotNull(Library.status, Library.tmdb, Library.analyzing)
                 if (st.isNotEmpty()) item(key = "estado") { Text(st.joinToString(" · "), color = Fb.AcentoSuave) }
             } else item {
@@ -220,19 +228,23 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             }
-            if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
+            if (!cinematic && lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
             val cols = if (compact) 3 else 6
             // Seguir viendo: pelis y series empezadas, la última que se vio primero.
-            posterRow("seguir", "Seguir viendo", continueList(l).take(cols), cols)
+            if (continueScroll != null) tvContinueRow(continuing, continueScroll, onHomeBackdrop)
+            else posterRow("seguir", "Seguir viendo", continuing, cols)
             // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
             val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
                 .sortedByDescending { it.first }.take(cols).map { it.second }
-            posterRow("recientes", "Recién agregadas", recent, cols)
+            val backdrop = onHomeBackdrop.takeIf { cinematic }
+            posterRow("recientes", "Recién agregadas", recent, cols, backdrop)
+            // Conserva el destacado configurable sin desplazar la fila de reproducción.
+            if (cinematic && continuing.isNotEmpty() && hero.isNotEmpty()) heroItem(Section.INICIO, l, compact)
             // Más filas (las de "Seguir viendo" llegan con la reproducción).
-            posterRow("estrenos", "Estrenos más nuevos", l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols)
-            posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
-            posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
-            posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("estrenos", "Estrenos más nuevos", l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols, backdrop)
+            posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols, backdrop)
+            posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols, backdrop)
+            posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols, backdrop)
             posterRow("sagas", "Sagas", sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.take(cols), cols)
         }
         Section.PELIS, Section.SERIES -> {
@@ -327,7 +339,9 @@ private fun continueList(l: Lib): List<Any> =
         .sortedByDescending { it.first }.map { it.second }
 
 /** Fila de carátulas de Inicio (no se muestra si está vacía). */
-private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>, cols: Int) {
+private fun LazyListScope.posterRow(
+    key: String, title: String, list: List<Any>, cols: Int, onBackdrop: ((String) -> Unit)? = null,
+) {
     if (list.isEmpty()) return
     item(key = "h/$key") { Header(title) }
     item(key = "r/$key") {
@@ -338,8 +352,14 @@ private fun LazyListScope.posterRow(key: String, title: String, list: List<Any>,
                 androidx.compose.runtime.key(keys[i]) {
                     val m = Modifier.weight(1f).keep(keys[i], keys.getOrNull(i + 1), keys.getOrNull(i - 1))
                     when (it) {
-                        is Movie -> MoviePoster(it, m)
-                        is Show -> ShowPoster(it, m)
+                        is Movie -> MoviePoster(
+                            it, m, onBackdrop?.let { update -> Modifier.onFocusChanged { f -> if (f.isFocused) update(it.backdrop) } } ?: Modifier,
+                            returnKey = if (onBackdrop != null) keys[i] else it.key,
+                        )
+                        is Show -> ShowPoster(
+                            it, m, onBackdrop?.let { update -> Modifier.onFocusChanged { f -> if (f.isFocused) update(it.backdrop) } } ?: Modifier,
+                            returnKey = if (onBackdrop != null) keys[i] else it.key,
+                        )
                         is Saga -> SagaPoster(it, m)
                     }
                 }

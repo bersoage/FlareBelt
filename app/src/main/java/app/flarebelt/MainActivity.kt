@@ -75,6 +75,9 @@ import app.flarebelt.ui.Fb
 import app.flarebelt.ui.FlareTheme
 import app.flarebelt.ui.Logo
 import app.flarebelt.ui.LibView
+import app.flarebelt.ui.HomeBackdrop
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.rememberLazyListState
 import app.flarebelt.ui.SizePref
 import app.flarebelt.ui.Sized
 import androidx.compose.foundation.rememberScrollState
@@ -317,6 +320,8 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
         if (!inContent && !inMenu) runCatching { content.requestFocus() }
     }
     val list = remember(section) { LazyListState() }
+    val continueScroll = rememberLazyListState()
+    var homeBackdrop by remember(section) { mutableStateOf("") }
     // ¿El foco viene de moverse dentro del menú? Solo así un ítem del menú cambia la sección
     // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
     val movingInMenu = remember { booleanArrayOf(false) }
@@ -415,6 +420,12 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .focusGroup(),
         ) {
             if (Nav.stack.isEmpty()) {
+                if (section == Section.INICIO && inContent) {
+                    HomeBackdrop(
+                        homeBackdrop,
+                        Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).aspectRatio(16f / 9f),
+                    )
+                }
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
@@ -422,9 +433,12 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     // En Pelis el título lo pone el destacado (beta 75).
-                    if (app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
+                    if (section != Section.INICIO && app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
                         item { Text(section.label, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-                    sectionItems(section, update, lib, compact = false, first = Modifier)
+                    sectionItems(
+                        section, update, lib, compact = false, first = Modifier,
+                        continueScroll = continueScroll, onHomeBackdrop = { homeBackdrop = it },
+                    )
                 }
             } else {
                 LevelScreen(lib.lib, compact = false)
