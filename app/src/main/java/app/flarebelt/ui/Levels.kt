@@ -1065,6 +1065,7 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
  * Quitar o borrar la versión elegida (beta 23, docs/REQUISITOS.md §13). [notVideo]: "No es peli ni serie"
  * (no aparece en Otros videos). [last]: era la única versión, así que al quitarla o borrarla se vuelve atrás.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?) {
     val scope = rememberCoroutineScope()
@@ -1075,7 +1076,10 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
     var checking by remember { mutableStateOf(false) }
     InfoBox("Quitar o borrar") {
         Text("Para la versión elegida arriba: ${versionChip(v, listOf(v))} · ${v.fileName}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+        // Beta 114: en el teléfono no entran los tres en un renglón; bajan al siguiente (antes «Eliminar archivo» quedaba de a una letra).
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp),
+        ) {
             if (notVideo != null) Pill("No es peli ni serie") { scope.launch { notVideo(); Nav.back() } }
             Pill("Quitar de la biblioteca") { quit = true }
             Pill(if (checking) "Revisando…" else "Eliminar archivo") {

@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SdCard
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -228,7 +235,8 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (vols.isEmpty()) Text("No encuentro ninguna memoria ni USB.", color = Fb.Texto2)
-                        vols.forEach { v -> PickRow((if (v.usb) "USB · " else "Memoria de${if (device == "la tele") " la tele" else "l teléfono"} · ") + v.name) { dlg = Dlg.BrowseLocal(v) } }
+                        // Beta 114 (maqueta design/mockups/de-donde, opción B): un renglón por lugar, con ícono, tamaño y espacio libre.
+                        vols.forEach { v -> VolumeRow(v, device == "la tele") { dlg = Dlg.BrowseLocal(v) } }
                     }
                 },
                 confirmButton = {},
@@ -504,6 +512,52 @@ private fun PickRow(text: String, onClick: () -> Unit) {
         color = Fb.Texto,
         modifier = Modifier.fillMaxWidth().focusRing(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
     )
+}
+
+private fun bytes(b: Long): String = when {
+    b >= 1_000_000_000_000 -> String.format(Locale("es"), "%.1f TB", b / 1e12)
+    b >= 1_000_000_000 -> "${(b / 1e9).toLong()} GB"
+    else -> "${(b / 1e6).toLong()} MB"
+}
+
+/** Renglón de «¿De dónde?»: ícono, nombre, tamaño, lo que queda libre, barrita de uso y flechita. */
+@Composable
+private fun VolumeRow(v: Volume, tv: Boolean, onClick: () -> Unit) {
+    val total = remember(v.id) { runCatching { v.dir.totalSpace }.getOrDefault(0L) }
+    val free = remember(v.id) { runCatching { v.dir.freeSpace }.getOrDefault(0L) }
+    val sd = v.usb && v.name.contains("SD", ignoreCase = true)
+    val icon = when {
+        !v.usb -> if (tv) androidx.compose.material.icons.Icons.Outlined.Tv else androidx.compose.material.icons.Icons.Outlined.PhoneAndroid
+        sd -> androidx.compose.material.icons.Icons.Outlined.SdCard
+        else -> androidx.compose.material.icons.Icons.Outlined.Usb
+    }
+    val title = when { !v.usb -> if (tv) "Memoria de la tele" else "Memoria del teléfono"; sd -> "Tarjeta SD «${v.name}»"; else -> "USB «${v.name}»" }
+    val detail = listOfNotNull(
+        if (!v.usb) v.name else "Enchufado",
+        total.takeIf { it > 0 }?.let { bytes(it) },
+        free.takeIf { total > 0 }?.let { "quedan ${bytes(it)}" },
+    ).joinToString(" · ")
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().focusRing(shape).clip(shape)
+            .background(Color(0x0FFFFFFF)).border(1.dp, Color(0x24FFFFFF), shape)
+            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        androidx.compose.material3.Icon(icon, null, tint = Color(0xFF8FD0FF), modifier = Modifier.size(44.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Fb.Texto, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text(detail, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            if (total > 0) Box(Modifier.padding(top = 4.dp).fillMaxWidth(0.7f).height(6.dp).clip(RoundedCornerShape(50)).background(Color(0x24FFFFFF))) {
+                Box(
+                    Modifier.fillMaxWidth(((total - free).toFloat() / total).coerceIn(0f, 1f)).fillMaxHeight()
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF2E8BFF), Color(0xFF58E1FF))), RoundedCornerShape(50)),
+                )
+            }
+        }
+        Text("›", color = Color(0xFF5FB0FF), style = MaterialTheme.typography.headlineMedium)
+    }
 }
 
 /** Selector de carpetas propio: muchas Android TV no traen el del sistema. */
