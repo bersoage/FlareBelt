@@ -176,7 +176,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             } else {
-                heroItem(Section.SAGAS, lib.lib, compact)
+                if (compact) heroItem(Section.SAGAS, lib.lib, compact)
                 item(key = "cuenta") { Text("${list.size} sagas · ${list.sumOf { it.movies.size }} pelis", color = Fb.Texto2) }
                 posterGrid(list, if (compact) 3 else 6, { it.key }) { s, m -> SagaPoster(s, m) }
             }
@@ -310,7 +310,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     }
                 }
             } else {
-                heroItem(Section.EMPEZADAS, lib.lib, compact)
+                if (compact) heroItem(Section.EMPEZADAS, lib.lib, compact)
                 item { Text("${list.size} empezadas · la última que viste primero", color = Fb.Texto2) }
                 val cols = if (compact) 3 else 6
                 posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }) { x, m ->
@@ -330,6 +330,21 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
 }
 
 /** Pelis y series empezadas, la última que se vio primero. */
+/** Beta 120: los fondos al azar de las pantallas sin destacado (en la tele). */
+fun artFor(section: Section, l: Lib): List<String> = when (section) {
+    Section.SAGAS -> heroFor(Section.SAGAS, l).map { it.backdrop }
+    Section.EMPEZADAS -> continueList(l).map { if (it is Movie) it.backdrop else (it as Show).backdrop }
+    Section.PROXIMAMENTE -> {
+        val ids = app.flarebelt.scan.SoonRepo.items.map { it.tmdbId }.toSet()
+        l.shows.filter { it.tmdbId in ids }.map { it.backdrop }
+    }
+    Section.RANKINGS -> {
+        val r = app.flarebelt.simkl.Ratings.items
+        l.movies.filter { it.key in r }.map { it.backdrop } + l.shows.filter { it.key in r }.map { it.backdrop }
+    }
+    else -> emptyList()
+}.filter { it.isNotBlank() }.distinct()
+
 private fun continueList(l: Lib): List<Any> =
     (l.movies.filter { it.started }.map { (it.watch?.lastPlayed ?: 0) to it as Any } + l.shows.filter { it.started }.map { it.lastPlayed to it as Any })
         .sortedByDescending { it.first }.map { it.second }

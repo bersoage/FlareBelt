@@ -462,8 +462,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                     contentPadding = PaddingValues(horizontal = 36.dp, vertical = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    // En Pelis el título lo pone el destacado (beta 75).
-                    if (app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
+                    // En Pelis el título lo pone el destacado (beta 75). Beta 120: Sagas, Empezadas, Próximamente y
+                    // Rankings, con un fondo grande al azar detrás del título (sin datos ni botones).
+                    val art = if (section in artSections) app.flarebelt.ui.artFor(section, lib.lib) else emptyList()
+                    if (art.isNotEmpty()) item(key = "fondo") { app.flarebelt.ui.ArtTitle(section.name, section.title, art) }
+                    else if (section in artSections || app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
                         item { Text(section.title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
                     sectionItems(section, update, lib, compact = false, first = Modifier)
                 }
@@ -662,3 +665,7 @@ private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier
         }
     }
 }
+
+
+/** Beta 120: pantallas de la tele con fondo grande al azar en vez de destacado. */
+private val artSections = setOf(app.flarebelt.ui.Section.SAGAS, app.flarebelt.ui.Section.EMPEZADAS, app.flarebelt.ui.Section.PROXIMAMENTE, app.flarebelt.ui.Section.RANKINGS)

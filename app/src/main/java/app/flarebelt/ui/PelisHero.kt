@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -629,3 +630,31 @@ fun rankGenres(movies: List<Movie>, shows: List<Show>): List<GenreGroup> =
     (genresOf(movies) + showGenresOf(shows)).groupBy { it.name }
         .map { (name, gs) -> GenreGroup(gs.first().id, name, gs.flatMap { it.items }, gs.map { it.art }.firstOrNull { it.isNotBlank() }.orEmpty()) }
         .sortedByDescending { it.items.size }
+
+
+/**
+ * Beta 120 (Ber): Sagas, Empezadas, Próximamente y Rankings llevan arriba un fondo grande al azar de lo que hay
+ * en la pantalla, sin datos ni botones: solo la imagen (como el destacado, entera y fundida en la galaxia) y el
+ * título de la pantalla encima. Rota sola con fundido. No se puede enfocar: el foco va directo a la grilla.
+ */
+@Composable
+fun ArtTitle(section: String, title: String, arts: List<String>) {
+    val shuffled = remember(section, arts) { arts.shuffled() }
+    var idx by remember(section) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val secs = HeroPref.seconds
+    LaunchedEffect(section, shuffled.size, secs) {
+        if (shuffled.size < 2 || secs <= 0) return@LaunchedEffect
+        while (true) { delay(secs * 1000L); idx = (idx + 1) % shuffled.size }
+    }
+    Box(Modifier.bleed(36.dp)) {
+        Box(Modifier.matchParentSize().offset(y = (-28).dp)) {
+            Crossfade(targetState = shuffled[idx.coerceIn(0, shuffled.lastIndex)], animationSpec = tween(900), label = "fondo") { b ->
+                HeroArt(b, tall = true)
+            }
+        }
+        Text(
+            title, style = MaterialTheme.typography.headlineLarge.copy(shadow = darkText), color = Fb.Texto,
+            modifier = Modifier.padding(start = 36.dp),
+        )
+    }
+}
