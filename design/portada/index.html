@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>FlareBelt · portada</title>
+<style>
+@font-face{font-family:Mont;src:url(../../app/src/main/res/font/montserrat_800_italic.ttf);font-style:italic;font-weight:800}
+@font-face{font-family:Exo;src:url(../../app/src/main/res/font/exo_400.ttf);font-weight:400}
+@font-face{font-family:Exo;src:url(../../app/src/main/res/font/exo_600.ttf);font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:2000px;height:1000px;overflow:hidden;font-family:Exo,sans-serif;color:#EEF3FF;
+ background:radial-gradient(1000px 700px at 80% 20%,#1b3d8a66,transparent 60%),radial-gradient(900px 700px at 25% 85%,#3a1f7a55,transparent 65%),radial-gradient(700px 500px at 5% 10%,#2E8BFF22,transparent 60%),#04070F;position:relative}
+.stars{position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 10% 20%,#fff8,transparent),radial-gradient(1px 1px at 30% 70%,#fff6,transparent),radial-gradient(1.5px 1.5px at 55% 15%,#fff7,transparent),radial-gradient(1px 1px at 75% 85%,#fff6,transparent),radial-gradient(1px 1px at 90% 40%,#fff8,transparent),radial-gradient(1.5px 1.5px at 45% 55%,#fff5,transparent);background-size:400px 400px}
+.izq{position:absolute;left:90px;top:150px;width:720px}
+.logo{display:flex;align-items:center;gap:26px}
+.logo img{width:150px;filter:drop-shadow(0 0 30px #2E8BFFaa)}
+.logo b{font:italic 800 96px Mont;letter-spacing:1px}
+.logo b span{color:#00B3FF;text-shadow:0 0 30px #00B3FF88}
+h2{font:600 40px Exo;margin-top:44px;line-height:1.25}
+p{color:#93A3C4;font-size:28px;line-height:1.5;margin-top:20px}
+.chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:40px}
+.chip{position:relative;padding:12px 24px;border-radius:999px;font:600 24px Exo;background:#0b1428cc}
+.chip:before{content:"";position:absolute;inset:0;border-radius:999px;padding:2px;background:linear-gradient(90deg,#58E1FF,#2E8BFF,#7a4dff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.shot{position:absolute;border-radius:22px;overflow:hidden;box-shadow:0 0 60px 4px #2E8BFF55,0 30px 80px #000c}
+.shot img{display:block;width:100%}
+.shot:after{content:"";position:absolute;inset:0;border-radius:22px;padding:3px;background:linear-gradient(135deg,#58E1FF,#2E8BFF 45%,#7a4dff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.a{width:1000px;left:900px;top:120px;z-index:3}
+.b{width:620px;left:1330px;top:560px;z-index:4}
+.c{width:560px;left:840px;top:600px;z-index:2;opacity:.95}
+</style></head><body><div class="stars"></div>
+<div class="izq">
+ <div class="logo"><img src="../marca/diafragma-destello.png"><b>FLARE<span>BELT</span></b></div>
+ <h2>Tu biblioteca de pelis y series para Android TV y teléfonos</h2>
+ <p>Videos de tu PC, USB o memoria, ordenados con portadas, fichas e insignias técnicas. Sincronizada con Simkl.</p>
+ <div class="chips"><span class="chip">4K · HDR10+ · Dolby Vision</span><span class="chip">Simkl</span><span class="chip">JustAnotherPlayer</span></div>
+</div>
+<div class="shot a"><img src="../capturas/fb-01-inicio.png"></div>
+<div class="shot c"><img src="../capturas/fb-06-rankings.png"></div>
+<div class="shot b"><img src="../capturas/fb-05-serie.png"></div>
+</body></html>

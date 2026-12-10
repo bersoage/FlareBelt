@@ -1,8 +1,4 @@
-<p align="center">
-  <img src="design/marca/diafragma-destello.png" width="150" alt="FlareBelt"><br>
-  <b><i>FLAREBELT</i></b><br>
-  <sub>YOUR CINEMATIC UNIVERSE · MOVIES · SERIES · EPISODES</sub>
-</p>
+<p align="center"><img src="design/portada/portada.png" alt="FlareBelt: tu biblioteca de pelis y series para Android TV y teléfonos"></p>
 
 # FlareBelt
 
@@ -11,8 +7,6 @@
 Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)**, del mismo autor. FlareBelt lo instala, le pasa el video y se entera de hasta dónde viste. Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro. También se puede elegir otro reproductor.
 
 > Estado: **beta**, en desarrollo y en uso todos los días. Las betas se publican en [Releases](https://github.com/bersoage/FlareBelt/releases) y la app avisa sola cuando hay una nueva.
-
-![TV Inicio](design/mockups/tv-inicio.png)
 
 ## ✨ Qué hace
 
@@ -48,11 +42,18 @@ Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustA
 - Encabezado con el logo, accesos a Pelis, Series, Empezadas y Próximamente, y barra con Inicio, Sagas, Index y Ajustes.
 - **Cuatro widgets:** Ver a continuación, Próximos episodios, Pelis sin ver y Pelis por venir.
 
+## 📸 Capturas reales (Android TV)
+
 | | |
 |---|---|
-| ![Ficha de película](design/mockups/tv-ficha-pelicula.png) | ![Serie y episodios](design/mockups/tv-serie-episodios.png) |
-
-*Imágenes de las maquetas del diseño. Pronto, capturas de la app.*
+| ![Inicio](design/capturas/fb-01-inicio.png) | ![Pelis](design/capturas/fb-02-pelis.png) |
+| **Inicio:** seguir viendo, destacados y fuentes | **Pelis:** destacado, recientes y géneros |
+| ![Ficha de película](design/capturas/fb-03-ficha.png) | ![Ficha de serie](design/capturas/fb-05-serie.png) |
+| **Ficha:** versiones, insignias técnicas y tu puntaje | **Serie:** temporadas, retomar y estrellas |
+| ![Filtros](design/capturas/fb-02c-grilla.png) | ![Rankings](design/capturas/fb-06-rankings.png) |
+| **Filtros:** calidad, HDR, audio, subtítulos y favoritos | **Rankings personales** por estrellas y géneros |
+| ![JustAnotherPlayer](design/capturas/jap-01-reproduciendo.png) | ![Subtítulos](design/capturas/jap-02-subtitulos.png) |
+| **JustAnotherPlayer**, abierto desde FlareBelt | Subtítulos en tu idioma |
 
 ## 📥 Instalación
 
