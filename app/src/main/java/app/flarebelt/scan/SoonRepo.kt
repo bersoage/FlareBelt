@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import app.flarebelt.widget.Widgets
 import androidx.compose.runtime.getValue
@@ -57,7 +60,7 @@ object SoonRepo {
 
     /** Pone al día la lista. Sin [force], como mucho cada 3 horas. */
     suspend fun refresh(force: Boolean = false) = withContext(Dispatchers.IO) {
-        if (!Tmdb.hasKey) { error = "Falta la clave de TMDb."; return@withContext }
+        if (!Tmdb.hasKey) { error = t(R.string.tmdb_key_missing); return@withContext }
         if (!force && System.currentTimeMillis() - fetchedAt < 3 * 3600_000L) return@withContext
         if (!lock.tryLock()) return@withContext
         loading = true
@@ -88,10 +91,10 @@ object SoonRepo {
                 )
             }
             save(out)
-            error = if (nexts.isEmpty()) "TMDb no responde. Se reintenta solo." else null
-            if (ended.isNotEmpty()) Aviso.show("Serie finalizada: " + ended.joinToString(", "))
+            error = if (nexts.isEmpty()) t(R.string.tmdb_noresp_retry) else null
+            if (ended.isNotEmpty()) Aviso.show(t(R.string.show_ended) + ended.joinToString(", "))
         } catch (e: Exception) {
-            error = "No se pudo actualizar: ${e.message}"
+            error = t(R.string.update_failed_x, e.message)
         } finally {
             loading = false
             lock.unlock()

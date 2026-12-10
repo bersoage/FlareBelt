@@ -51,7 +51,7 @@ class SoonTest {
         val hoy = Upcoming(3, "Z", "", 1, 1, "", "2026-12-06")
         val l = soonList(listOf(sinFecha, viejo, a, b, hoy), now, ar)
         assertEquals(listOf(3L, 2L, 1L, 9L), l.map { it.tmdbId })
-        assertEquals("Sin capítulo anunciado todavía", soonLine(sinFecha, now, ar))
+        assertEquals("Sin episodio anunciado todavía", soonLine(sinFecha, now, ar))
         assertEquals(2, soonGroup(sinFecha, now, ar))
     }
 }

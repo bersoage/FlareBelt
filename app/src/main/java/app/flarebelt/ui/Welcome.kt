@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -107,7 +110,7 @@ object NewVolumes {
 }
 
 private fun gb(v: Volume): String = runCatching { v.dir.totalSpace }.getOrDefault(0L).let { b ->
-    if (b <= 0) "" else " · " + (if (b >= 1_000_000_000_000) String.format(java.util.Locale("es"), "%.1f TB", b / 1e12) else "${(b / 1e9).toLong()} GB")
+    if (b <= 0) "" else " · " + (if (b >= 1_000_000_000_000) String.format(app.flarebelt.Lang.locale(), "%.1f TB", b / 1e12) else "${(b / 1e9).toLong()} GB")
 }
 
 /** Aviso arriba de Inicio: «Encontré un USB». Siempre los mismos botones (el foco no se va al menú al cerrarla). */
@@ -120,20 +123,20 @@ fun NewVolumeCard(v: Volume, flow: SourceFlow, compact: Boolean, first: Modifier
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 36.dp)) {
         Icon(if (sd) Icons.Outlined.SdCard else Icons.Outlined.Usb, null, tint = IconoAzul, modifier = Modifier.size(if (compact) 44.dp else 96.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (sd) "NUEVA" else "NUEVO", color = Cian, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, letterSpacing = 3.sp)
-            Text("Encontré ${if (sd) "una tarjeta" else "un USB"}: «${v.name}»${gb(v)}", style = MaterialTheme.typography.headlineSmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
-            Text("¿Agrego sus videos a la biblioteca?", color = Fb.Texto2)
+            Text(t(R.string.new_upper), color = Cian, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, letterSpacing = 3.sp)
+            Text(t(if (sd) R.string.found_card else R.string.found_usb, v.name) + gb(v), style = MaterialTheme.typography.headlineSmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
+            Text(t(R.string.add_its_videos_q), color = Fb.Texto2)
             FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val fs = rememberFill()
                 Button(
                     onClick = { flow.request = "all:${v.id}" },
                     colors = fillColors(fs),
                     modifier = first.keep("usb/1", "bienv/1").fillFocus(fs).focusRing(RoundedCornerShape(50)),
-                ) { Text("Buscar mis videos") }
-                OutlinedButton(onClick = { flow.request = "pick:${v.id}" }, modifier = Modifier.keep("usb/2", "bienv/1").focusRing(RoundedCornerShape(50))) { Text("Elegir carpeta") }
-                OutlinedButton(onClick = { NewVolumes.notNow(v.id) }, modifier = Modifier.keep("usb/3", "bienv/1").focusRing(RoundedCornerShape(50))) { Text("Ahora no") }
+                ) { Text(t(R.string.find_my_videos)) }
+                OutlinedButton(onClick = { flow.request = "pick:${v.id}" }, modifier = Modifier.keep("usb/2", "bienv/1").focusRing(RoundedCornerShape(50))) { Text(t(R.string.choose_folder_btn)) }
+                OutlinedButton(onClick = { NewVolumes.notNow(v.id) }, modifier = Modifier.keep("usb/3", "bienv/1").focusRing(RoundedCornerShape(50))) { Text(t(R.string.not_now)) }
                 TextButton(onClick = { NewVolumes.ignore(ctx, v.id) }, modifier = Modifier.keep("usb/4", "bienv/1").focusRing(RoundedCornerShape(50))) {
-                    Text(if (sd) "No preguntar por esta" else "No preguntar por este", color = Fb.Texto2)
+                    Text(if (sd) t(R.string.dont_ask_f) else t(R.string.dont_ask_m), color = Fb.Texto2)
                 }
             }
         }
@@ -151,7 +154,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
     }
     val local = sources.filter { it.kind != "smb" }
     val smb = sources.filter { it.kind == "smb" }
-    fun summary(l: List<SourceRow>) = "${l.size} ${if (l.size == 1) "carpeta" else "carpetas"} · ${l.sumOf { counts[it.id] ?: 0 }} videos"
+    fun summary(l: List<SourceRow>) = tp(R.plurals.folders_videos, l.size, l.size, l.sumOf { counts[it.id] ?: 0 })
     val sk = app.flarebelt.simkl.Simkl
     val login = sk.login
 
@@ -159,24 +162,24 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             if (!compact) Image(painterResource(R.drawable.diafragma_flare), null, Modifier.width(220.dp))
             Column {
-                Text("¡Bienvenido a FlareBelt!", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, fontFamily = Montserrat, fontWeight = FontWeight.ExtraBold)
-                Text("Armemos tu biblioteca con las pelis y series que tenés. Son 3 pasos.", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                Text(t(R.string.welcome), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto, fontFamily = Montserrat, fontWeight = FontWeight.ExtraBold)
+                Text(t(R.string.welcome_text), color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
             }
         }
         val steps: List<@Composable (Modifier) -> Unit> = listOf(
             { m ->
                 Step(
-                    m, 1, local.isNotEmpty(), if (tv) "La tele y tus USB" else "El teléfono y tus USB",
-                    if (local.isNotEmpty()) summary(local) else "Videos guardados en la memoria ${if (tv) "de la tele" else "del teléfono"}, un pendrive, un disco o una tarjeta SD.",
-                    if (local.isEmpty()) "Agregar carpeta" else "Agregar otra carpeta", true, first,
+                    m, 1, local.isNotEmpty(), if (tv) t(R.string.tv_and_usb) else t(R.string.phone_and_usb),
+                    if (local.isNotEmpty()) summary(local) else t(if (tv) R.string.local_videos_tv else R.string.local_videos_phone),
+                    if (local.isEmpty()) t(R.string.add_folder) else t(R.string.add_another_folder), true, first,
                     compact, Icons.Outlined.Usb,
                 ) { flow.request = "local" }
             },
             { m ->
                 Step(
-                    m, 2, smb.isNotEmpty(), "Tu PC en la red",
-                    if (smb.isNotEmpty()) summary(smb) else "Carpetas compartidas de una computadora de tu casa, por wifi o cable.",
-                    if (smb.isEmpty()) "Buscar PCs" else "Agregar otra PC", local.isNotEmpty() && smb.isEmpty(), Modifier,
+                    m, 2, smb.isNotEmpty(), t(R.string.your_pc),
+                    if (smb.isNotEmpty()) summary(smb) else t(R.string.your_pc_text),
+                    if (smb.isEmpty()) t(R.string.find_pcs) else t(R.string.add_another_pc), local.isNotEmpty() && smb.isEmpty(), Modifier,
                     compact, Icons.Outlined.Computer,
                 ) { flow.request = "pc" }
             },
@@ -184,12 +187,12 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                 Step(
                     m, 3, sk.connected, "Simkl",
                     when {
-                        !sk.hasId -> "Esta compilación todavía no tiene Simkl."
-                        login != null -> "Desde un navegador, entrá a ${login.url.removePrefix("https://")} y poné este código:"
-                        sk.connected -> "Conectado: lo visto y tus puntajes se sincronizan."
-                        else -> "Trae lo que ya viste y tus puntajes, y anota lo que veas acá."
+                        !sk.hasId -> t(R.string.no_simkl_build)
+                        login != null -> t(R.string.simkl_browser_code, login.url.removePrefix("https://"))
+                        sk.connected -> t(R.string.simkl_connected_welcome)
+                        else -> t(R.string.simkl_welcome_text)
                     },
-                    when { login != null -> "Cancelar"; sk.connected -> "Conectado"; else -> "Conectar" }, false, Modifier,
+                    when { login != null -> t(R.string.cancel); sk.connected -> t(R.string.connected); else -> t(R.string.connect) }, false, Modifier,
                     compact, Icons.Outlined.CloudSync, optional = true, code = login?.code,
                 ) { if (!sk.hasId) Unit else if (login != null) sk.cancelLogin() else if (!sk.connected) sk.startLogin() }
             },
@@ -198,7 +201,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
         else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(24.dp)) { steps.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
         val st = listOfNotNull(Library.status, Library.tmdb, Library.analyzing)
         if (st.isNotEmpty()) Text(st.joinToString(" · "), color = Fb.AcentoSuave)
-        Text("Todo esto se puede cambiar después en Index › Fuentes de video.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        Text(t(R.string.welcome_later), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
     }
 }
 

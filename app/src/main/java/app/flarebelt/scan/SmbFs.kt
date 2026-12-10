@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
@@ -22,7 +25,7 @@ import java.util.EnumSet
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+private val collator get() = app.flarebelt.Lang.collator()
 
 /**
  * Conexión con una PC Windows (SMB2/3, smbj). [user] vacío = sin usuario (anónimo o invitado).
@@ -69,7 +72,7 @@ class SmbConn(host: String, user: String, password: String) : Closeable {
     }
 
     fun disk(share: String): DiskShare = disks.getOrPut(share.lowercase()) {
-        session.connectShare(share.trim('\\', '/')) as? DiskShare ?: throw IOException("«$share» no es una carpeta compartida")
+        session.connectShare(share.trim('\\', '/')) as? DiskShare ?: throw IOException(t(R.string.not_a_share, share))
     }
 
     override fun close() {
@@ -133,7 +136,7 @@ class SmbFs(host: String, private val share: String, private val root: String, u
             var done = 0
             while (done < len) {
                 val n = f.read(b, offset + done, done, len - done)
-                if (n <= 0) throw EOFException("Archivo más corto de lo esperado: $path")
+                if (n <= 0) throw EOFException(t(R.string.file_too_short, path))
                 done += n
             }
             return b

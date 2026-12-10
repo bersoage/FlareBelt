@@ -1,102 +1,110 @@
-<p align="center"><img src="design/portada/portada.png" alt="FlareBelt: tu biblioteca de pelis y series para Android TV y teléfonos"></p>
+<p align="center"><img src="design/portada/portada.png" alt="FlareBelt: your movie and TV show library for Android TV and phones"></p>
+
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 # FlareBelt
 
-**Tu biblioteca de pelis y series locales para Android TV y teléfonos, sincronizada con [Simkl](https://simkl.com).** Indexa lo que tenés en la tele, en un pendrive o disco USB y en la PC por red (SMB), lo reconoce con TMDb y lo muestra con fondos, pósters y fichas completas. Es *la biblioteca de NOVA Video Player sin sus fallas*.
+**Your library of local movies and TV shows for Android TV and phones, synced with [Simkl](https://simkl.com).** It indexes what you have on the TV, on a USB flash drive or hard drive, and on your PC over the network (SMB), matches it with TMDb and shows it with backdrops, posters and full details pages. It's *NOVA Video Player's library without its flaws*.
 
-Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)**, del mismo autor. FlareBelt lo instala, le pasa el video y se entera de hasta dónde viste. Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro. También se puede elegir otro reproductor.
+Recommended player: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)**, by the same author. FlareBelt installs it, hands it the video and knows how far you watched. If the video has no subtitles in your language, Just translates the ones inside the file. You can also pick another player.
 
-> Estado: **beta**, en desarrollo y en uso todos los días. Las betas se publican en [Releases](https://github.com/bersoage/FlareBelt/releases) y la app avisa sola cuando hay una nueva.
+> Status: **beta**, under development and used every day. Betas are published in [Releases](https://github.com/bersoage/FlareBelt/releases) and the app tells you when a new one is out.
 
-## 🌐 Subtítulos en tu idioma, siempre
+## 🌍 In 13 languages
 
-Ningún video se queda sin subtítulos en tu idioma:
+English, Español, Português (Brasil), 简体中文, 日本語, 한국어, Deutsch, Français, Italiano, Русский, Türkçe, Bahasa Indonesia and हिन्दी. It follows your device's language, or pick one in **Settings › Language** — look for the translate icon (two speech bubbles, 文 and A), so you can find it even if the menus are in a language you can't read. Spotted a bad translation? [Open an issue](https://github.com/bersoage/FlareBelt/issues) with the original phrase and how it should read.
 
-1. **Si el video los trae**, se eligen solos.
-2. **Si no los trae**, FlareBelt los busca en OpenSubtitles y los guarda al lado del video.
-3. **Y si tampoco hay**, JustAnotherPlayer **traduce automáticamente** los subtítulos que vienen adentro del archivo mientras mirás. Lo hace en el aparato, con Google ML Kit, **sin internet** una vez bajado el idioma, y puede mostrar el original en chiquito abajo.
+## 🌐 Subtitles in your language, always
 
-El filtro «Subtítulos» de Pelis y Series te muestra qué videos no los tienen en tu idioma.
+No video is left without subtitles in your language:
 
-## ✨ Qué hace
+1. **If the video has them**, they're picked automatically.
+2. **If it doesn't**, FlareBelt finds them on OpenSubtitles and saves them next to the video.
+3. **And if there are none there either**, JustAnotherPlayer **automatically translates** the subtitles inside the file while you watch. It runs on the device with Google ML Kit, **offline** once the language is downloaded, and can show the original in small type underneath.
 
-### 📚 Biblioteca que no se rompe
-- **Fuentes:** memoria del aparato, USB, disco o tarjeta SD, y carpetas compartidas de Windows por red (IP o nombre, usuario y contraseña).
-- **Huella de archivo:** si renombrás o movés un video, lo reconoce y no lo duplica.
-- **Nunca borra lo que no puede ver:** si la PC está apagada o el USB desenchufado, la fuente queda «desconectada» y vuelve sola cuando responde.
-- **Aviso al enchufar** un USB, disco o SD nuevo: «Buscar mis videos» lo indexa entero en un paso.
-- **Bienvenida en 3 pasos** la primera vez: tus videos, la PC en red y Simkl.
-- **«¿De dónde?»:** cada lugar con su ícono, tamaño, espacio libre y barrita de uso.
-- **Backup y restauración** del índice, también desde otra carpeta, un USB o la PC.
+The “Subtitles” filter in Movies and TV Shows tells you which videos don't have them in your language.
 
-### 🎬 Reconoce todo
-- Identificación con **TMDb**, incluidos los títulos latinos y alternativos («La Teoría del Big Bang»).
-- Pelis y series separadas, **sagas**, géneros, reparto e imágenes a elección.
-- **Corrección manual:** corregís un capítulo y se arreglan todos los de esa serie, también los que lleguen después.
-- Lo que no reconoce va a «Otros videos» y lo vuelve a intentar solo.
+## ✨ What it does
 
-### 🔄 Simkl de verdad
-- Login con un código desde un navegador, sin contraseñas en la tele.
-- **Sincronización de ida y vuelta**, con cola si no hay conexión: primero se guarda en el aparato y después sube.
-- Visto al 90 %, **Empezadas** («Seguir viendo») y **Próximamente**, con los capítulos que vienen.
-- Marcar en bloque: temporada vista, «hasta acá», vista o no vista.
-- **Rankings personales:** tus puntajes de 1 a 10 con estrellas, géneros y filtros. Puntuás desde la ficha y sube a Simkl. Filtro **Mis favoritos** en Pelis y Series.
+### 📚 A library that doesn't break
+- **Sources:** device storage, USB drives, hard drives or SD cards, and Windows shared folders over the network (IP or name, username and password).
+- **File fingerprint:** rename or move a video and it's recognized, not duplicated.
+- **Never deletes what it can't see:** if the PC is off or the USB drive unplugged, the source shows as “offline” and comes back on its own when it responds.
+- **Plug-in alert** for a new USB drive, hard drive or SD card: “Find my videos” indexes it all in one step.
+- **3-step welcome** the first time: your videos, your network PC and Simkl.
+- **“From where?”:** each location with its icon, size, free space and usage bar.
+- **Backup and restore** of the index, also from another folder, a USB drive or the PC.
 
-### 🖥️ Hecho para el control remoto
-- Menú lateral de íconos que se despliega con el foco, destacado rotativo con fondos a pantalla completa y fichas con insignias técnicas: 4K, HDR10, HDR10+, Dolby Vision, audio y subtítulos.
-- El foco nunca se pierde ni se va solo al menú.
-- Buscador con abecedario, filtros de calidad, HDR y formato, y **subtítulos online** (OpenSubtitles) guardados al lado del video.
-- Animación de inicio con sonido, que se puede apagar o silenciar.
+### 🎬 Recognizes everything
+- Matching with **TMDb**, including localized and alternative titles.
+- Movies and TV shows apart, **collections**, genres, cast and images of your choice.
+- **Manual fixes:** fix one episode and every episode of that show is fixed, including the ones that arrive later.
+- What it can't recognize goes to “Other videos” and is retried automatically.
 
-### 📱 También en el teléfono
-- Encabezado con el logo, accesos a Pelis, Series, Empezadas y Próximamente, y barra con Inicio, Sagas, Index y Ajustes.
-- **Cuatro widgets:** Ver a continuación, Próximos episodios, Pelis sin ver y Pelis por venir.
+### 🔄 Real Simkl sync
+- Sign in with a code from a browser, no passwords typed on the TV.
+- **Two-way sync**, queued when offline: saved on the device first, uploaded afterwards.
+- Watched at 90%, **In progress** (“Continue watching”) and **Upcoming**, with the episodes on the way.
+- Bulk marking: season watched, “up to here”, watched or unwatched.
+- **Personal rankings:** your 1–10 star ratings, with genres and filters. Rate from the details page and it goes up to Simkl. **My favorites** filter in Movies and TV Shows.
 
-## 📸 Capturas reales (Android TV)
+### 🖥️ Built for the remote
+- Icon side menu that expands with focus, rotating featured banner with full-screen backdrops, and details pages with technical badges: 4K, HDR10, HDR10+, Dolby Vision, audio and subtitles.
+- Focus never gets lost or jumps to the menu on its own.
+- Search with an alphabet bar, quality, HDR and format filters, and **online subtitles** (OpenSubtitles) saved next to the video.
+- Intro animation with sound, which can be turned off or muted.
+
+### 📱 Also on phones
+- Header with the logo, shortcuts to Movies, TV Shows, In progress and Upcoming, and a bar with Home, Collections, Index and Settings.
+- **Four widgets:** Up next, Upcoming episodes, Unwatched movies and Coming soon.
+
+## 📸 Real screenshots (Android TV)
 
 | | |
 |---|---|
-| ![Inicio](design/capturas/fb-01-inicio.png) | ![Pelis](design/capturas/fb-02-pelis.png) |
-| **Inicio:** seguir viendo, destacados y fuentes | **Pelis:** destacado, recientes y géneros |
-| ![Ficha de película](design/capturas/fb-03-ficha.png) | ![Ficha de serie](design/capturas/fb-05-serie.png) |
-| **Ficha:** versiones, insignias técnicas y tu puntaje | **Serie:** temporadas, retomar y estrellas |
-| ![Filtros](design/capturas/fb-02c-grilla.png) | ![Rankings](design/capturas/fb-06-rankings.png) |
-| **Filtros:** calidad, HDR, audio, subtítulos y favoritos | **Rankings personales** por estrellas y géneros |
-| ![JustAnotherPlayer](design/capturas/jap-01-reproduciendo.png) | ![Subtítulos](design/capturas/jap-02-subtitulos.png) |
-| **JustAnotherPlayer**, abierto desde FlareBelt | **Subtítulos en tu idioma**, traducidos al vuelo si el video no los trae |
+| ![Home](design/capturas/fb-01-inicio.png) | ![Movies](design/capturas/fb-02-pelis.png) |
+| **Home:** continue watching, featured and sources | **Movies:** featured, recently added and genres |
+| ![Movie details](design/capturas/fb-03-ficha.png) | ![TV show details](design/capturas/fb-05-serie.png) |
+| **Details:** versions, technical badges and your rating | **TV show:** seasons, resume and stars |
+| ![Filters](design/capturas/fb-02c-grilla.png) | ![Rankings](design/capturas/fb-06-rankings.png) |
+| **Filters:** quality, HDR, audio, subtitles and favorites | **Personal rankings** by stars and genres |
+| ![JustAnotherPlayer](design/capturas/jap-01-reproduciendo.png) | ![Subtitles](design/capturas/jap-02-subtitulos.png) |
+| **JustAnotherPlayer**, opened from FlareBelt | **Subtitles in your language**, translated on the fly if the video doesn't have them |
 
-## 📥 Instalación
+<sub>Screenshots taken with the interface in Spanish.</sub>
 
-1. Bajá la última beta con este link fijo: [`FlareBelt.apk`](https://github.com/bersoage/FlareBelt/releases/latest/download/FlareBelt.apk).
-2. Instalala en la tele (con un pendrive o una app como Downloader) o en el teléfono.
-3. Seguí la bienvenida: elegí dónde están tus videos y, si querés, conectá Simkl.
+## 📥 Install
 
-## Por qué existe
+1. Download the latest beta from this fixed link: [`FlareBelt.apk`](https://github.com/bersoage/FlareBelt/releases/latest/download/FlareBelt.apk).
+2. Install it on the TV (with a flash drive or an app like Downloader) or on your phone.
+3. Follow the welcome: choose where your videos are and, if you like, connect Simkl.
 
-NOVA Video Player tiene una gran biblioteca, pero se desconecta de Trakt y pierde todo, borra lo indexado si la PC está apagada al abrirlo, rearma la biblioteca si cambia la IP, toma como nuevo un archivo renombrado y no ordena por fecha de estreno exacta. FlareBelt hace lo mismo, sin esas fallas.
+## Why it exists
 
-## Documentación
+NOVA Video Player has a great library, but it disconnects from Trakt and loses everything, wipes the index if the PC is off when it opens, rebuilds the library when the IP changes, treats a renamed file as new and doesn't sort by exact release date. FlareBelt does the same job without those flaws.
 
-| Documento | Contenido |
+## Documentation (in Spanish)
+
+| Document | Contents |
 |---|---|
-| [docs/REQUISITOS.md](docs/REQUISITOS.md) | Especificación funcional completa |
-| [docs/UI.md](docs/UI.md) | Pantallas, maquetas y estilo |
-| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Stack y diseño técnico |
-| [docs/NOVA-REFERENCIA.md](docs/NOVA-REFERENCIA.md) | Qué hace NOVA y qué fallas evitar |
-| [docs/PENDIENTES.md](docs/PENDIENTES.md) | Decisiones abiertas |
-| [CLAUDE.md](CLAUDE.md) | Instrucciones para programar el proyecto con Claude Code |
+| [docs/REQUISITOS.md](docs/REQUISITOS.md) | Full functional specification |
+| [docs/UI.md](docs/UI.md) | Screens, mockups and style |
+| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Stack and technical design |
+| [docs/NOVA-REFERENCIA.md](docs/NOVA-REFERENCIA.md) | What NOVA does and which flaws to avoid |
+| [docs/PENDIENTES.md](docs/PENDIENTES.md) | Open decisions |
+| [CLAUDE.md](CLAUDE.md) | Instructions for working on the project with Claude Code |
 
-## Ayuda a que FlareBelt siga creciendo
+## Help FlareBelt keep growing
 
-FlareBelt es gratuito y libre de publicidad. Tu apoyo nos ayuda a mantener el proyecto, incorporar mejoras y desarrollar nuevas funcionalidades.
+FlareBelt is free and ad-free. Your support helps us maintain the project, keep improving it and build new features.
 
 <p>
   <a href="https://paypal.me/bersoage"><img src="docs/apoyo/paypal.svg" height="44" alt="PayPal"></a>&nbsp;
   <a href="https://cafecito.app/bersoage"><img src="docs/apoyo/cafecito.svg" height="44" alt="Cafecito"></a>
 </p>
 
-**PayPal:** desde cualquier país, con tarjeta o cuenta PayPal · **Cafecito:** desde Argentina, con Mercado Pago
+**PayPal:** from any country, with a card or PayPal account · **Cafecito:** from Argentina, with Mercado Pago
 
 ---
 
-Hecho por **@Sr.BernS - Bernardo Soage - Corrientes Argentina**
+Made by **@Sr.BernS - Bernardo Soage - Corrientes Argentina**

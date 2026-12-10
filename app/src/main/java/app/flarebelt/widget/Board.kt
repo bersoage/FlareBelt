@@ -1,5 +1,8 @@
 package app.flarebelt.widget
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import app.flarebelt.scan.Library
 import app.flarebelt.scan.SoonRepo
@@ -26,18 +29,20 @@ import java.util.Locale
  * A Simkl se le pide solo cuando la sincronización vio que algo cambió allá (o cada 12 horas).
  */
 object Board {
-    enum class Kind(val title: String, val empty: String) {
-        NEXT("Ver a continuación", "Estás al día con tus series."),
-        SOON("Próximos episodios", "No hay capítulos anunciados."),
-        MOVIES("Pelis sin ver", "Viste todas las pelis del disco."),
-        COMING("Pelis por venir", "No hay estrenos en tu lista de Simkl."),
+    enum class Kind(@androidx.annotation.StringRes private val titleId: Int, @androidx.annotation.StringRes private val emptyId: Int) {
+        NEXT(app.flarebelt.R.string.w_next, app.flarebelt.R.string.w_next_empty),
+        SOON(app.flarebelt.R.string.w_soon, app.flarebelt.R.string.w_soon_empty),
+        MOVIES(app.flarebelt.R.string.w_movies, app.flarebelt.R.string.w_movies_empty),
+        COMING(app.flarebelt.R.string.w_coming, app.flarebelt.R.string.w_coming_empty);
+        val title get() = app.flarebelt.t(titleId)
+        val empty get() = app.flarebelt.t(emptyId)
     }
 
     /** Un renglón. [open]: clave de la ficha ("m…"/"t…") o un link. [mark]: clave para marcar vista (null = sin cuadrito). */
     data class Row(val id: String, val title: String, val sub: String, val right: String, val poster: String, val open: String, val mark: String?)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("widgets", Context.MODE_PRIVATE)
-    private val dayMonth = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("es"))
+    private val dayMonth get() = DateTimeFormatter.ofPattern("d MMM yyyy", app.flarebelt.Lang.locale())
     private fun simklPoster(p: String) = if (p.isBlank() || p == "null") "" else "https://simkl.in/posters/${p}_m.webp"
 
     // ------------------------------------------------------------------ Desde Simkl
@@ -175,7 +180,7 @@ object Board {
                     Row(
                         id = "${u.tmdbId}:${u.season}:${u.episode}",
                         title = u.title,
-                        sub = if (!announced) "Sin capítulo anunciado"
+                        sub = if (!announced) t(R.string.no_ep_announced_short)
                             else "T%02d E%02d".format(u.season, u.episode) + if (u.name.isNotBlank()) " · ${u.name}" else "",
                         right = if (announced && soonDay(u, zone) != null) "$n $unit".trim() else "",
                         poster = poster(key, if (u.poster.startsWith("http")) u.poster else Tmdb.poster(u.poster, 154)),
@@ -213,8 +218,8 @@ object Board {
                     Row(
                         id = "m$tmdb",
                         title = o.optString("title"),
-                        sub = date?.format(dayMonth) ?: "Sin fecha de estreno",
-                        right = when (days) { null -> ""; 1L -> "1 día"; else -> "$days días" },
+                        sub = date?.format(dayMonth) ?: t(R.string.no_release_date),
+                        right = when (days) { null -> ""; 1L -> t(R.string.one_day); else -> t(R.string.days_n, days) },
                         poster = o.optString("poster"),
                         open = if ("m$tmdb" in titles) "m$tmdb" else page(tmdb, false),
                         mark = null,

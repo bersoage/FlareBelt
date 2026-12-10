@@ -39,6 +39,8 @@
     </queries>
 
     <application
+        android:name=".FlareApp"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="true"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"

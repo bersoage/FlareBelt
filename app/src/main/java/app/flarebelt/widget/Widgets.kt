@@ -231,6 +231,8 @@ private class BoardFactory(private val ctx: Context, private val kind: Board.Kin
  * Es una actividad (no un receptor) para que Android siempre deje abrir la app.
  */
 class WidgetActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(app.flarebelt.Lang.wrap(base)) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val kind = runCatching { Board.Kind.valueOf(intent.getStringExtra(Widgets.KIND) ?: "") }.getOrNull()

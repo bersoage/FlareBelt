@@ -1,5 +1,9 @@
 package app.flarebelt.scan
 
+import app.flarebelt.Lang
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -227,8 +231,8 @@ object Library {
             "smb" -> SmbFs(s.host, s.share, s.root, s.user, s.password)
             else -> {
                 val dir = Volumes.dirOf(app, s.volume)
-                    ?: throw IOException(if (s.kind == "usb") "El USB no está enchufado" else "No se encuentra la memoria")
-                if (!Volumes.canRead(app)) throw IOException("FlareBelt no tiene permiso para leer los videos")
+                    ?: throw IOException(if (s.kind == "usb") t(R.string.usb_unplugged) else t(R.string.storage_not_found))
+                if (!Volumes.canRead(app)) throw IOException(t(R.string.no_read_permission))
                 LocalFs(File(dir, s.root))
             }
         }
@@ -241,24 +245,24 @@ object Library {
         val all = generateSequence(e) { it.cause }.toList()
         val text = all.joinToString(" ") { (it.message ?: "") + " " + it.javaClass.simpleName }
         return when {
-            all.any { it is UnknownHostException } -> "No encuentro esa PC en la red. Probá con su IP (ej. 192.168.0.10)."
+            all.any { it is UnknownHostException } -> t(R.string.pc_not_found)
             all.any { it is ConnectException || it is SocketTimeoutException } || "TransportException" in text ->
-                "La PC no responde. ¿Está prendida y en la misma red?"
-            "STATUS_LOGON_FAILURE" in text -> "Usuario o contraseña incorrectos."
-            "STATUS_BAD_NETWORK_NAME" in text -> "No existe esa carpeta compartida en la PC."
+                t(R.string.pc_no_response)
+            "STATUS_LOGON_FAILURE" in text -> t(R.string.bad_login)
+            "STATUS_BAD_NETWORK_NAME" in text -> t(R.string.no_such_share)
             "STATUS_ACCESS_DENIED" in text || "STATUS_USER_SESSION_DELETED" in text ->
-                "Windows no deja entrar. Probá con usuario y contraseña."
-            "STATUS_ACCOUNT_RESTRICTION" in text -> "Windows no acepta esa cuenta sin contraseña."
+                t(R.string.windows_denied)
+            "STATUS_ACCOUNT_RESTRICTION" in text -> t(R.string.windows_no_pass)
             e is IOException && e.message != null && all.size == 1 -> e.message!!
             else -> e.message ?: e.javaClass.simpleName
         }
     }
 
-    private val num = NumberFormat.getIntegerInstance(Locale("es"))
+    private val num get() = NumberFormat.getIntegerInstance(Lang.locale())
     private fun n(x: Int) = num.format(x)
 
     private fun describe(s: ScanStateRow): String =
-        "${n(s.dirsDone)} carpetas recorridas, ${n(s.videos)} videos" + (s.queue.split('\n').count { it.isNotEmpty() }.takeIf { it > 0 }?.let { ", faltan $it carpetas o más" } ?: "")
+        t(R.string.dirs_videos, n(s.dirsDone), n(s.videos)) + (s.queue.split('\n').count { it.isNotEmpty() }.takeIf { it > 0 }?.let { t(R.string.dirs_left, it) } ?: "")
 
     /**
      * Al abrir la app: sigue sola las indexaciones que se cortaron (sin pausar), pregunta por las pausadas y,
@@ -270,7 +274,7 @@ object Library {
         val sources = dao.sourcesNow().associateBy { it.id }
         val states = dao.scanStates().filter { it.sourceId in sources }
         states.filter { it.paused }.forEach { st ->
-            runs[st.sourceId] = SourceRun(sources.getValue(st.sourceId).name, "Pausada: " + describe(st), running = false, paused = true)
+            runs[st.sourceId] = SourceRun(sources.getValue(st.sourceId).name, t(R.string.paused_colon) + describe(st), running = false, paused = true)
         }
         if (!askedPaused) { askedPaused = true; pausedAsk = states.filter { it.paused } }
         val started = states.filter { !it.paused }.mapNotNull { start(sources.getValue(it.sourceId), clean = it.clean) }.toMutableList()
@@ -287,9 +291,9 @@ object Library {
     /** "Escanear ahora" (o una fuente recién agregada). Las pausadas siguen donde quedaron. [clean] = "Reindexar y limpiar". */
     suspend fun scanAll(clean: Boolean, only: Long? = null) = withContext(Dispatchers.IO) {
         val sources = dao.sourcesNow().filter { only == null || it.id == only }
-        if (sources.isEmpty()) { tmdbLine = "No hay fuentes para escanear."; return@withContext }
+        if (sources.isEmpty()) { tmdbLine = t(R.string.no_sources_scan); return@withContext }
         if (clean) {
-            if (backupIndex() == null) { tmdbLine = "No se pudo hacer el backup del índice: no se limpió nada."; return@withContext }
+            if (backupIndex() == null) { tmdbLine = t(R.string.backup_failed_clean); return@withContext }
             sources.forEach { if (!isRunning(it.id)) dao.deleteScanState(it.id) }
         } else {
             sources.forEach { s -> dao.scanState(s.id)?.takeIf { it.paused }?.let { dao.saveScanState(it.copy(paused = false)) } }
@@ -304,17 +308,17 @@ object Library {
         if (jobs[s.id]?.isActive == true) return null
         val ctl = ScanControl()
         controls[s.id] = ctl
-        runs[s.id] = SourceRun(s.name, "Conectando…", running = true, paused = false)
+        runs[s.id] = SourceRun(s.name, t(R.string.connecting), running = true, paused = false)
         keepAlive()
         scope.launch {
             try {
                 lines[s.id] = scanSource(s, clean, ctl)
             } catch (e: Exception) {
-                lines[s.id] = "${s.name}: ${friendly(e)}"
+                lines[s.id] = t(R.string.name_colon, s.name, friendly(e))
             } finally {
                 synchronized(jobs) { jobs.remove(s.id); controls.remove(s.id) }
                 val st = runCatching { dao.scanState(s.id) }.getOrNull()
-                if (st?.paused == true) runs[s.id] = SourceRun(s.name, "Pausada: " + describe(st), running = false, paused = true)
+                if (st?.paused == true) runs[s.id] = SourceRun(s.name, t(R.string.paused_colon) + describe(st), running = false, paused = true)
                 else runs.remove(s.id)
                 kickIdentify()
             }
@@ -332,19 +336,19 @@ object Library {
     private suspend fun scanSource(s: SourceRow, clean: Boolean, ctl: ScanControl): String {
         val saved = dao.scanState(s.id)?.takeIf { !clean || it.clean }
         val fs = try { open(s) } catch (e: Exception) {
-            dao.update(s.copy(connected = false, lastError = e.message ?: "No responde"))
-            return "${s.name}: desconectada (${e.message}). No se tocó nada" +
-                (if (saved != null) "; sigue donde quedó cuando vuelva." else if (clean) ", tampoco se limpió." else ".")
+            dao.update(s.copy(connected = false, lastError = e.message ?: t(R.string.no_response)))
+            return t(R.string.src_offline_msg, s.name, e.message) +
+                (if (saved != null) t(R.string.continues_later) else if (clean) t(R.string.not_cleaned_either) else ".")
         }
         // Se pudo abrir: está conectada desde ya (si no, una fuente nueva pausada quedaba "desconectada").
         if (!s.connected) dao.update(s.copy(connected = true, lastError = ""))
         fs.use {
             val now = System.currentTimeMillis()
             if (saved == null && !fs.rootExists()) {
-                dao.update(s.copy(connected = true, lastScan = now, lastError = "No está la carpeta"))
+                dao.update(s.copy(connected = true, lastScan = now, lastError = t(R.string.folder_missing)))
                 val known = dao.filesOf(s.id)
                 if (known.isNotEmpty()) ask(s, known, wholeFolder = true)
-                return "${s.name}: la carpeta no está. Te pregunto antes de sacar algo."
+                return t(R.string.src_folder_missing, s.name)
             }
             // Beta 40: las subcarpetas que son fuente propia las escanea esa fuente (cada archivo, una sola vez).
             val skip = skipDirs(s, dao.sourcesNow())
@@ -354,18 +358,18 @@ object Library {
                 val out = runPass(if (skip.isEmpty()) fs else SkipFs(fs, s, skip), st, storeSkipping(s, skip), ctl, hasher) { p ->
                     runs[s.id] = SourceRun(
                         s.name,
-                        (if (p.reading != null) "leyendo ${p.reading.substringAfterLast('/')}" else "recorriendo carpetas") +
-                            " · ${n(p.dirsDone)} carpetas, ${n(p.videos)} videos" + if (p.skipped > 0) ", ${p.skipped} salteados" else "",
+                        (if (p.reading != null) t(R.string.reading_x, p.reading.substringAfterLast('/')) else t(R.string.walking_dirs)) +
+                            t(R.string.dirs_videos_suffix, n(p.dirsDone), n(p.videos)) + if (p.skipped > 0) t(R.string.skipped_suffix, p.skipped) else "",
                         running = true, paused = false,
                     )
                 }
                 return when (out) {
                     is ScanOutcome.Done -> finish(s, clean, out)
-                    is ScanOutcome.Paused -> "${s.name}: pausada (${describe(out.state)})."
-                    ScanOutcome.Cancelled -> { dao.deleteScanState(s.id); "${s.name}: cancelada. Lo encontrado quedó en la biblioteca." }
+                    is ScanOutcome.Paused -> t(R.string.src_paused, s.name, describe(out.state))
+                    ScanOutcome.Cancelled -> { dao.deleteScanState(s.id); t(R.string.src_cancelled, s.name) }
                     is ScanOutcome.Failed -> {
                         dao.update(s.copy(connected = false, lastError = friendly(out.error)))
-                        "${s.name}: se cortó (${friendly(out.error)}). Sigue donde quedó en el próximo escaneo."
+                        t(R.string.src_cut, s.name, friendly(out.error))
                     }
                 }
             }
@@ -385,16 +389,16 @@ object Library {
         if (jobs[sourceId]?.isActive == true) return false
         val ctl = ScanControl()
         controls[sourceId] = ctl
-        runs[sourceId] = SourceRun(name, "Conectando…", running = true, paused = false)
+        runs[sourceId] = SourceRun(name, t(R.string.connecting), running = true, paused = false)
         folderLines.remove(sourceId)
         keepAlive()
         scope.launch {
             val label = name + if (dir.isEmpty()) "" else " / " + dir.substringAfterLast('/')
             val line = try {
-                val s = dao.source(sourceId) ?: throw IOException("La fuente ya no está")
+                val s = dao.source(sourceId) ?: throw IOException(t(R.string.source_gone))
                 scanDir(s, dir, label, ctl)
             } catch (e: Exception) {
-                "$label: ${friendly(e)}. No se tocó nada."
+                t(R.string.label_err_untouched, label, friendly(e))
             }
             lines[sourceId] = line
             folderLines[sourceId] = line
@@ -407,7 +411,7 @@ object Library {
     }
 
     private suspend fun scanDir(s: SourceRow, dir: String, label: String, ctl: ScanControl): String {
-        val fs = try { open(s) } catch (e: Exception) { return "$label: no responde (${friendly(e)}). No se tocó nada." }
+        val fs = try { open(s) } catch (e: Exception) { return t(R.string.label_noresp, label, friendly(e)) }
         fs.use {
             val skip = skipDirs(s, dao.sourcesNow())
             val base = storeSkipping(s, skip)
@@ -421,8 +425,8 @@ object Library {
                 val out = runPass(if (skip.isEmpty()) fs else SkipFs(fs, s, skip), st, sub, ctl, hasher) { p ->
                     runs[s.id] = SourceRun(
                         label,
-                        (if (p.reading != null) "leyendo ${p.reading.substringAfterLast('/')}" else "recorriendo carpetas") +
-                            " · ${n(p.dirsDone)} carpetas, ${n(p.videos)} videos",
+                        (if (p.reading != null) t(R.string.reading_x, p.reading.substringAfterLast('/')) else t(R.string.walking_dirs)) +
+                            t(R.string.dirs_videos_suffix, n(p.dirsDone), n(p.videos)),
                         running = true, paused = false,
                     )
                 }
@@ -433,16 +437,16 @@ object Library {
                         ExtSubsRepo.refresh(dao.filesOf(s.id).filter { insideDir(dir, it.path) }.map { it.fingerprint })
                         out.missing.filter { !it.keepMissing }.takeIf { it.isNotEmpty() }?.let { ask(s, it, wholeFolder = false) }
                         val parts = buildList {
-                            if (out.added > 0) add("${n(out.added)} nuevos")
-                            if (out.moved.isNotEmpty()) add("${out.moved.size} movidos o renombrados")
-                            if (out.changed > 0) add("${out.changed} reemplazados")
-                            if (out.missing.isNotEmpty()) add("${out.missing.size} faltan")
-                            if (out.skipped.isNotEmpty()) add("${out.skipped.size} salteados por lentos")
+                            if (out.added > 0) add(t(R.string.new_n, n(out.added)))
+                            if (out.moved.isNotEmpty()) add(t(R.string.moved_n, out.moved.size))
+                            if (out.changed > 0) add(t(R.string.replaced_n, out.changed))
+                            if (out.missing.isNotEmpty()) add(t(R.string.missing_n, out.missing.size))
+                            if (out.skipped.isNotEmpty()) add(t(R.string.slow_skipped_n, out.skipped.size))
                         }
-                        "$label: ${n(out.videos)} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString("; ")})."
+                        t(R.string.name_videos, label, n(out.videos)) + if (parts.isEmpty()) t(R.string.no_changes) else " (${parts.joinToString("; ")})."
                     }
-                    is ScanOutcome.Paused, ScanOutcome.Cancelled -> "$label: cortado. Lo encontrado quedó; no se marcó nada como faltante."
-                    is ScanOutcome.Failed -> "$label: se cortó (${friendly(out.error)}). No se marcó nada como faltante."
+                    is ScanOutcome.Paused, ScanOutcome.Cancelled -> t(R.string.label_cut, label)
+                    is ScanOutcome.Failed -> t(R.string.label_cut_err, label, friendly(out.error))
                 }
             }
         }
@@ -496,13 +500,13 @@ object Library {
         // Beta 59: los .srt pueden haber cambiado sin que cambie el video: se releen (una vez por día por fuente).
         ExtSubsRepo.refresh(dao.filesOf(s.id).map { it.fingerprint }, s.id)
         val parts = buildList {
-            if (d.added > 0) add("${n(d.added)} nuevos")
-            if (d.moved.isNotEmpty()) add("${d.moved.size} movidos o renombrados")
-            if (d.changed > 0) add("${d.changed} reemplazados")
-            if (d.missing.isNotEmpty()) add(if (clean) "${d.missing.size} sacados del índice" else "${d.missing.size} faltan")
-            if (d.skipped.isNotEmpty()) add("${d.skipped.size} salteados por lentos (se reintentan): " + d.skipped.take(3).joinToString(", ") { it.substringAfterLast('/') })
+            if (d.added > 0) add(t(R.string.new_n, n(d.added)))
+            if (d.moved.isNotEmpty()) add(t(R.string.moved_n, d.moved.size))
+            if (d.changed > 0) add(t(R.string.replaced_n, d.changed))
+            if (d.missing.isNotEmpty()) add(if (clean) t(R.string.removed_index_n, d.missing.size) else t(R.string.missing_n, d.missing.size))
+            if (d.skipped.isNotEmpty()) add(t(R.string.slow_retry_n, d.skipped.size) + d.skipped.take(3).joinToString(", ") { it.substringAfterLast('/') })
         }
-        return "${s.name}: ${n(d.videos)} videos" + if (parts.isEmpty()) ", sin cambios." else " (${parts.joinToString("; ")})."
+        return t(R.string.name_videos, s.name, n(d.videos)) + if (parts.isEmpty()) t(R.string.no_changes) else " (${parts.joinToString("; ")})."
     }
 
     /** Pausar: frena después del archivo que está leyendo y guarda qué falta. Queda pausada hasta "Seguir". */
@@ -616,7 +620,7 @@ object Library {
 
     suspend fun explore(sourceId: Long, dir: String): Explored = withContext(Dispatchers.IO) {
         val files = dao.filesOf(sourceId).filter { !it.missing }
-        val s = dao.source(sourceId) ?: return@withContext Explored(emptyList(), true, "La fuente ya no está.")
+        val s = dao.source(sourceId) ?: return@withContext Explored(emptyList(), true, t(R.string.source_gone_dot))
         val indexed = indexedPaths(s, files)
         try {
             val (dirs, list) = open(s).use { it.listAll(dir) }
@@ -632,7 +636,7 @@ object Library {
      * lo pise mientras lo buscás en TMDb). Devuelve la huella. Si ya estaba (por ruta), la de siempre.
      */
     suspend fun addOne(sourceId: Long, path: String, size: Long): String = withContext(Dispatchers.IO) {
-        val s = dao.source(sourceId) ?: throw IOException("La fuente ya no está")
+        val s = dao.source(sourceId) ?: throw IOException(t(R.string.source_gone))
         indexedPaths(s, dao.filesOf(sourceId).filter { !it.missing })[path]?.let { return@withContext it }
         val fp = open(s).use { fs -> Fingerprint.of(size) { o, len -> fs.read(path, o, len) } }
         val now = System.currentTimeMillis()
@@ -718,10 +722,10 @@ object Library {
 
     /** Beta 53: cómo se buscó y qué contestó TMDb, para la ficha del Otro video. */
     private fun missWhy(kind: String, title: String, year: Int?, top: Tmdb.Hit?): String {
-        val asked = "Se buscó como $kind «$title»" + (year?.let { " ($it)" } ?: "") + ". "
-        return asked + if (top == null) "TMDb no encontró nada."
-        else "Lo más parecido fue «${top.title}»" + (top.date.take(4).ifBlank { null }?.let { " ($it)" } ?: "") +
-            ", pero no se parece lo suficiente (título o año distintos)."
+        val asked = t(R.string.searched_as, kind, title) + (year?.let { " ($it)" } ?: "") + ". "
+        return asked + if (top == null) t(R.string.tmdb_nothing)
+        else t(R.string.closest_was, top.title) + (top.date.take(4).ifBlank { null }?.let { " ($it)" } ?: "") +
+            t(R.string.not_close_enough)
     }
 
     /** Avisa que puede haber videos nuevos para identificar (arranca el identificador si hace falta). */
@@ -767,7 +771,7 @@ object Library {
         if (plan.isEmpty()) return
         val total = plan.values.sumOf { it.size }
         val done = AtomicInteger()
-        analyzing = "Analizando video y audio: 0 de ${n(total)}"
+        analyzing = t(R.string.analyzing_zero, n(total))
         keepAlive()
         try {
             coroutineScope {
@@ -792,7 +796,7 @@ object Library {
                                         analyzedAt = System.currentTimeMillis(), parser = TECH_PARSER)
                                 }
                                 if (row != null) dao.putTech(row)
-                                analyzing = "Analizando video y audio: ${n(done.incrementAndGet())} de ${n(total)}"
+                                analyzing = t(R.string.analyzing_of, n(done.incrementAndGet()), n(total))
                             }
                         } finally {
                             ex.shutdownNow()
@@ -855,7 +859,7 @@ object Library {
      * Si TMDb no responde se corta y queda pendiente para la próxima.
      */
     private suspend fun identifyPending() {
-        if (!Tmdb.hasKey) { tmdbLine = "TMDb: esta compilación no tiene clave, los videos quedan sin identificar."; return }
+        if (!Tmdb.hasKey) { tmdbLine = t(R.string.tmdb_no_key_scan); return }
         val movies = AtomicInteger(); val episodes = AtomicInteger(); val others = AtomicInteger(); val done = AtomicInteger()
         val sem = Semaphore(4)
         try {
@@ -863,26 +867,26 @@ object Library {
             while (true) {
                 val fps = dao.unmatched()
                 if (fps.isEmpty()) break
-                if (tmdb == null) { tmdb = "Identificando con TMDb…"; keepAlive() }
+                if (tmdb == null) { tmdb = t(R.string.matching_tmdb); keepAlive() }
                 val total = done.get() + fps.size
                 coroutineScope {
                     fps.take(40).map { fp ->
                         async {
                             sem.withPermit {
                                 when (identifyOne(fp)) { "movie" -> movies.incrementAndGet(); "episode" -> episodes.incrementAndGet(); else -> others.incrementAndGet() }
-                                tmdb = "Identificando con TMDb: ${n(done.incrementAndGet())} de ${n(total)}"
+                                tmdb = t(R.string.matching_tmdb_of, n(done.incrementAndGet()), n(total))
                             }
                         }
                     }.awaitAll()
                 }
             }
-            if (done.get() > 0) tmdbLine = "TMDb: ${movies.get()} pelis, ${episodes.get()} capítulos y ${others.get()} otros videos identificados."
+            if (done.get() > 0) tmdbLine = t(R.string.tmdb_matched_summary, movies.get(), episodes.get(), others.get())
             fetchSeasons()
             suggestPending()
         } catch (e: Tmdb.BadKey) {
-            tmdbLine = "TMDb no acepta la clave de esta compilación: no se identificó nada."
+            tmdbLine = t(R.string.tmdb_key_rejected_scan)
         } catch (e: Exception) {
-            tmdbLine = "TMDb no responde (${friendly(e)}). Lo que falta se busca en la próxima."
+            tmdbLine = t(R.string.tmdb_noresp_next, friendly(e))
         } finally {
             tmdb = null
         }
@@ -917,7 +921,7 @@ object Library {
                         val eps = Tmdb.season(id, season)
                         dao.putEpisodeInfos(eps.map { EpisodeInfoRow(id, season, it.number, it.name, it.airDate, it.still, it.overview) })
                         dao.putSeasonFetch(SeasonFetchRow(id, season, System.currentTimeMillis()))
-                        tmdb = "Buscando fechas de capítulos en TMDb: ${n(done.incrementAndGet())} de ${n(todo.size)}"
+                        tmdb = t(R.string.ep_dates_of, n(done.incrementAndGet()), n(todo.size))
                     }
                 }
             }.awaitAll()
@@ -1047,7 +1051,7 @@ object Library {
             Guess.Personal -> { why.append(NameParser.personalWhy(file.path)); null }
         } ?: MatchRow(fp, "other", triedAt = now)
         dao.putMatches(listOf(row))
-        if (row.kind == "other") WhyRepo.put(fp, why.toString().ifBlank { "No se pudo leer un título del nombre del archivo." }) else WhyRepo.clear(fp)
+        if (row.kind == "other") WhyRepo.put(fp, why.toString().ifBlank { t(R.string.no_title_from_name) }) else WhyRepo.clear(fp)
         return row.kind
     }
 
@@ -1071,8 +1075,8 @@ object Library {
                             else -> null
                         }
                         SuggestRepo.put(m.fingerprint, s)
-                        if (s == null) WhyRepo.append(m.fingerprint, "Tampoco encontré algo parecido para preguntarte.")
-                        tmdb = "Buscando parecidos en TMDb: ${n(done.incrementAndGet())} de ${n(todo.size)}"
+                        if (s == null) WhyRepo.append(m.fingerprint, t(R.string.nothing_similar))
+                        tmdb = t(R.string.similar_of, n(done.incrementAndGet()), n(todo.size))
                     }
                 }
             }.awaitAll()

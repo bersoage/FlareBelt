@@ -1,5 +1,9 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
@@ -46,7 +50,7 @@ object SearchState {
 }
 
 /** «Todo», «0-9», A..Z con la Ñ. */
-private val LETTERS = listOf("Todo", "0-9") + ('A'..'N').map { it.toString() } + "Ñ" + ('O'..'Z').map { it.toString() }
+private val LETTERS = listOf(ALL, "0-9") + ('A'..'N').map { it.toString() } + "Ñ" + ('O'..'Z').map { it.toString() }
 
 /**
  * Buscar (beta 61): un renglón «Buscar» que con OK abre el teclado (en la tele es lo único que anda bien con el
@@ -61,9 +65,9 @@ fun LazyListScope.searchItems(lib: Lib, compact: Boolean, first: Modifier) {
         val list = app.flarebelt.scan.byLetter(lib, letter)
         val nm = list.count { it is app.flarebelt.scan.Movie }
         item(key = "cuenta") {
-            Text((if (letter == "0-9") "Empiezan con un número" else "Empiezan con $letter") + " · $nm pelis y ${list.size - nm} series", color = Fb.Texto2)
+            Text((if (letter == "0-9") t(R.string.start_with_number) else t(R.string.start_with_x, letter)) + t(R.string.movies_and_shows_suffix, nm, list.size - nm), color = Fb.Texto2)
         }
-        if (list.isEmpty()) item(key = "nada") { Text("No hay nada con esa letra en el disco.", color = Fb.Texto2) }
+        if (list.isEmpty()) item(key = "nada") { Text(t(R.string.nothing_letter), color = Fb.Texto2) }
         else posterGrid(list, if (compact) 3 else 6, { "sl/" + if (it is app.flarebelt.scan.Movie) it.key else (it as app.flarebelt.scan.Show).key }, "gl") { x, m ->
             when (x) { is app.flarebelt.scan.Movie -> MoviePoster(x, m); is app.flarebelt.scan.Show -> ShowPoster(x, m) }
         }
@@ -72,21 +76,21 @@ fun LazyListScope.searchItems(lib: Lib, compact: Boolean, first: Modifier) {
     val q = SearchState.query
     if (q.isBlank()) {
         item(key = "ayuda") {
-            Text("Busca en lo que tenés en el disco: pelis y series (en castellano o con su título original), nombres de capítulos y otros videos. " +
-                "Sin tildes ni mayúsculas: «spiderman» encuentra «Spider-Man».", color = Fb.Texto2)
+            Text(t(R.string.search_text1) +
+                t(R.string.search_text2), color = Fb.Texto2)
         }
         return
     }
     val found = searchLib(lib, q)
-    if (found.isEmpty()) { item(key = "nada") { Text("No encontré nada con «$q» en el disco.", color = Fb.Texto2) }; return }
+    if (found.isEmpty()) { item(key = "nada") { Text(t(R.string.nothing_with_q, q), color = Fb.Texto2) }; return }
     val titles = found.mapNotNull { when (it) { is Found.AMovie -> it.movie; is Found.AShow -> it.show; else -> null } }
     val eps = found.filterIsInstance<Found.AnEpisode>()
     val others = found.filterIsInstance<Found.AnOther>()
     item(key = "cuenta") {
         Text(listOfNotNull(
-            if (titles.isNotEmpty()) "${titles.size} pelis y series" else null,
-            if (eps.isNotEmpty()) "${eps.size} capítulos" else null,
-            if (others.isNotEmpty()) "${others.size} otros videos" else null,
+            if (titles.isNotEmpty()) t(R.string.movies_and_shows_n, titles.size) else null,
+            if (eps.isNotEmpty()) tp(R.plurals.episodes_n, eps.size, eps.size) else null,
+            if (others.isNotEmpty()) tp(R.plurals.other_videos_n, others.size, others.size) else null,
         ).joinToString(" · "), color = Fb.Texto2)
     }
     val cols = if (compact) 3 else 6
@@ -94,7 +98,7 @@ fun LazyListScope.searchItems(lib: Lib, compact: Boolean, first: Modifier) {
         when (x) { is app.flarebelt.scan.Movie -> MoviePoster(x, m); is app.flarebelt.scan.Show -> ShowPoster(x, m) }
     }
     if (eps.isNotEmpty()) {
-        item(key = "hc") { Header("Capítulos") }
+        item(key = "hc") { Header(t(R.string.episodes)) }
         eps.forEachIndexed { i, f ->
             val k = "se/" + f.episode.key
             item(key = k) {
@@ -104,7 +108,7 @@ fun LazyListScope.searchItems(lib: Lib, compact: Boolean, first: Modifier) {
         }
     }
     if (others.isNotEmpty()) {
-        item(key = "ho") { Header("Otros videos") }
+        item(key = "ho") { Header(t(R.string.other_videos)) }
         others.forEach { f -> item(key = "so/" + f.other.version.fingerprint) { OtherRow(f.other) } }
     }
 }
@@ -119,13 +123,13 @@ private fun SearchBox(first: Modifier) {
         first.keep("buscar").focusRequester(me).fillMaxWidth().focusRing(RoundedCornerShape(50))
             .clip(RoundedCornerShape(50)).background(Fb.Superficie)
             .border(1.dp, Fb.Linea2, RoundedCornerShape(50))
-            .clickable { edit = Input("Buscar en la biblioteca", SearchState.query, KeyboardType.Text, false) { SearchState.query = it; if (it.isNotBlank()) SearchState.letter = "" } }
+            .clickable { edit = Input(t(R.string.search_library), SearchState.query, KeyboardType.Text, false) { SearchState.query = it; if (it.isNotBlank()) SearchState.letter = "" } }
             .padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Search, null, tint = Fb.AcentoSuave)
         Text(
-            SearchState.query.ifBlank { "Buscar pelis, series, capítulos…" },
+            SearchState.query.ifBlank { t(R.string.search_placeholder) },
             color = if (SearchState.query.isBlank()) Fb.Texto2 else Fb.Texto,
             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -140,21 +144,24 @@ private fun SearchBox(first: Modifier) {
     }
 }
 
+/** Beta 124: marca del botón «Todo» (su texto depende del idioma). */
+private const val ALL = "*"
+
 /** Botonera «Todo, 0-9, A..Z». Siempre los mismos botones (solo cambia el color): el foco no se va. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun LetterBar() {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LETTERS.forEachIndexed { i, l ->
-            val on = if (l == "Todo") SearchState.letter.isEmpty() && SearchState.query.isBlank() else SearchState.letter == l
+            val on = if (l == ALL) SearchState.letter.isEmpty() && SearchState.query.isBlank() else SearchState.letter == l
             val fs = rememberFill()
             androidx.compose.material3.Button(
-                onClick = { SearchState.query = ""; SearchState.letter = if (l == "Todo") "" else l },
+                onClick = { SearchState.query = ""; SearchState.letter = if (l == ALL) "" else l },
                 colors = fillColors(fs, on),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (l.length > 1) 14.dp else 0.dp, vertical = 0.dp),
                 modifier = Modifier.fillFocus(fs).then(Modifier.keep("l/$l", LETTERS.getOrNull(i + 1)?.let { "l/$it" }, LETTERS.getOrNull(i - 1)?.let { "l/$it" })
                     .then(if (l.length > 1) Modifier else Modifier.width(44.dp)).focusRing(RoundedCornerShape(50))),
-            ) { Text(l) }
+            ) { Text(if (l == ALL) t(R.string.all) else l) }
         }
     }
 }
@@ -174,7 +181,7 @@ private fun EpisodeHit(f: Found.AnEpisode, me: Modifier) {
             if (img.isNotBlank()) AsyncImage(Tmdb.poster(img, 300), null, contentScale = if (e.still.isNotBlank()) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f)) {
-            Text("${f.show.title} · T${e.season} E${e.number}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Text(t(R.string.show_se, f.show.title, e.season, e.number), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             Text(e.name, color = Fb.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

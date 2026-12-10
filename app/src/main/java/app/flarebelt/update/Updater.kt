@@ -1,5 +1,8 @@
 package app.flarebelt.update
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,7 +56,7 @@ object Updater {
             val code = c.responseCode
             if (code != 200) {
                 val limit = c.getHeaderField("X-RateLimit-Remaining") == "0"
-                throw java.io.IOException("contestó $code" + if (limit) " (límite de consultas)" else "")
+                throw java.io.IOException(t(R.string.replied_x, code) + if (limit) t(R.string.rate_limit) else "")
             }
             val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             val beta = o.optString("tag_name").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException("etiqueta rara: ${o.optString("tag_name")}")
@@ -79,8 +82,8 @@ object Updater {
             c.readTimeout = 10_000
             c.setRequestProperty("User-Agent", "FlareBelt")
             val code = c.responseCode
-            val loc = c.getHeaderField("Location") ?: throw java.io.IOException("contestó $code sin redirección")
-            val beta = loc.substringAfterLast("/").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException("redirección rara")
+            val loc = c.getHeaderField("Location") ?: throw java.io.IOException(t(R.string.replied_no_redirect, code))
+            val beta = loc.substringAfterLast("/").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException(t(R.string.odd_redirect))
             return Release(beta, "", apkUrl(beta))
         } finally {
             c.disconnect()
@@ -112,7 +115,7 @@ object Updater {
             c.instanceFollowRedirects = true
             c.setRequestProperty("User-Agent", "FlareBelt")
             try {
-                if (c.responseCode != 200) throw java.io.IOException("GitHub respondió ${c.responseCode}")
+                if (c.responseCode != 200) throw java.io.IOException(t(R.string.github_replied, c.responseCode))
                 val total = c.contentLengthLong
                 var done = 0L
                 var last = -2
@@ -129,9 +132,9 @@ object Updater {
                         }
                     }
                 }
-                if (total > 0 && done != total) throw java.io.IOException("la descarga se cortó")
+                if (total > 0 && done != total) throw java.io.IOException(t(R.string.download_cut))
                 out.delete()
-                if (!part.renameTo(out)) throw java.io.IOException("no se pudo guardar el archivo")
+                if (!part.renameTo(out)) throw java.io.IOException(t(R.string.file_save_failed))
                 out
             } finally {
                 c.disconnect()
@@ -166,6 +169,6 @@ object Updater {
         for (i in tries) {
             try { ctx.startActivity(i); return@runCatching } catch (e: Exception) { last = e }
         }
-        throw last ?: IllegalStateException("sin instalador")
+        throw last ?: IllegalStateException(t(R.string.no_installer))
     }
 }

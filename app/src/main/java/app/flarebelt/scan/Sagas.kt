@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import java.text.Collator
 import java.util.Locale
 
@@ -11,7 +14,7 @@ data class Saga(val id: Long, val name: String, val movies: List<Movie>) {
     val watched get() = movies.count { it.watched }
 }
 
-private val sagaCollator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+private val sagaCollator get() = app.flarebelt.Lang.collator()
 
 /** "John Wick - Colección" → "John Wick"; "Colección Harry Potter" → "Harry Potter"; "Iron Man Collection" → "Iron Man". */
 fun sagaName(raw: String): String {
@@ -32,8 +35,8 @@ fun sagaName(raw: String): String {
 data class Universe(val id: Long, val name: String, val keywords: List<Long>)
 
 val UNIVERSES = listOf(
-    Universe(-1, "Universo Marvel", listOf(180547)),
-    Universe(-2, "Universo DC", listOf(229266, 312528)),
+    Universe(-1, t(R.string.marvel_universe), listOf(180547)),
+    Universe(-2, t(R.string.dc_universe), listOf(229266, 312528)),
 )
 
 /**

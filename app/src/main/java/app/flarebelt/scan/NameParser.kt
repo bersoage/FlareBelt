@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import java.util.Calendar
 import java.util.Locale
 
@@ -134,12 +137,12 @@ object NameParser {
         val parts = path.split('/').filter { it.isNotBlank() }
         val file = parts.lastOrNull().orEmpty()
         parts.dropLast(1).firstOrNull { it.replace('_', ' ').trim().lowercase(Locale.ROOT) in EXTRAS_FOLDERS }?.let {
-            return "Está en la carpeta de extras «$it»: no se busca en TMDb."
+            return t(R.string.why_extras, it)
         }
         val name = VIDEO_EXT.replace(file, "").trim()
-        if (name.equals("sample", ignoreCase = true)) return "Es la muestra de una descarga: no se busca en TMDb."
-        if (CAMERA.matches(cleanRaw(name))) return "El nombre parece de cámara o celular: no se busca en TMDb."
-        return "No se pudo leer un título del nombre del archivo."
+        if (name.equals("sample", ignoreCase = true)) return t(R.string.why_sample)
+        if (CAMERA.matches(cleanRaw(name))) return t(R.string.why_camera)
+        return t(R.string.no_title_from_name)
     }
 
     private fun parseShow(raw: String): Guess.Episode? {

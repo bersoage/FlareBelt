@@ -1,5 +1,8 @@
 package app.flarebelt.update
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,15 +53,15 @@ class UpdateState {
 
     /** Botón "Buscar actualizaciones". */
     suspend fun checkNow() {
-        checking = true; message = "Buscando…"
+        checking = true; message = t(R.string.searching)
         val res = Updater.latest()
         checking = false
         val r = res.getOrNull()
         when {
-            r == null -> message = "No pude consultar GitHub (${res.exceptionOrNull()?.message}). Fijate la conexión."
-            Updater.installed == 0 -> { latest = r; message = "Versión de desarrollo. La última publicada es la beta ${r.beta}."; showDialog = true }
-            r.beta > Updater.installed -> { latest = r; message = "Hay una beta nueva: ${r.beta}."; showDialog = true }
-            else -> message = "Estás al día (beta ${Updater.installed})."
+            r == null -> message = t(R.string.github_failed, res.exceptionOrNull()?.message)
+            Updater.installed == 0 -> { latest = r; message = t(R.string.dev_latest, r.beta); showDialog = true }
+            r.beta > Updater.installed -> { latest = r; message = t(R.string.new_beta, r.beta); showDialog = true }
+            else -> message = t(R.string.up_to_date_beta, Updater.installed)
         }
     }
 
@@ -66,17 +69,17 @@ class UpdateState {
         val r = latest ?: return
         error = null
         if (!Updater.canInstall(ctx)) {
-            error = "Permití que FlareBelt instale apps y volvé a tocar Actualizar (se hace una sola vez)."
+            error = t(R.string.allow_install)
             Updater.openInstallPermission(ctx)
             return
         }
         downloading = true; progress = -1
         val res = Updater.download(ctx, r) { progress = it }
         downloading = false
-        val apk = res.getOrElse { error = "No se pudo bajar la beta ${r.beta}: ${it.message ?: it.javaClass.simpleName}. Probá de nuevo."; return }
+        val apk = res.getOrElse { error = t(R.string.beta_download_failed, r.beta, it.message ?: it.javaClass.simpleName); return }
         Updater.install(ctx, apk).onFailure {
-            error = "No se pudo abrir el instalador de Android (${it.message ?: it.javaClass.simpleName}). " +
-                "Bajala a mano: github.com/bersoage/FlareBelt/releases"
+            error = t(R.string.android_installer_failed, it.message ?: it.javaClass.simpleName) +
+                t(R.string.download_manually)
             return
         }
         showDialog = false
@@ -96,15 +99,15 @@ fun UpdateDialog(state: UpdateState) {
         text = {
             Column {
                 Text(
-                    if (Updater.installed > 0) "Tenés la beta ${Updater.installed}. Cambios de la nueva:" else "Cambios:",
+                    if (Updater.installed > 0) t(R.string.you_have_beta_changes, Updater.installed) else t(R.string.changes),
                     color = Fb.Texto2,
                 )
                 Text(
-                    r.notes.ifBlank { "La lista de cambios está en github.com/bersoage/FlareBelt/releases." },
+                    r.notes.ifBlank { t(R.string.changes_link) },
                     modifier = Modifier.padding(top = 8.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
                 )
                 if (state.downloading) {
-                    Text("Bajando…", color = Fb.Texto2, modifier = Modifier.padding(top = 12.dp))
+                    Text(t(R.string.downloading), color = Fb.Texto2, modifier = Modifier.padding(top = 12.dp))
                     if (state.progress >= 0) LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
@@ -117,13 +120,13 @@ fun UpdateDialog(state: UpdateState) {
             TextButton(
                 modifier = Modifier.focusRing(),
                 onClick = { if (!state.downloading) scope.launch { state.install(ctx) } },
-            ) { Text(if (state.downloading) "Bajando…" else if (state.error != null) "Reintentar" else "Actualizar") }
+            ) { Text(if (state.downloading) t(R.string.downloading) else if (state.error != null) t(R.string.retry) else t(R.string.refresh)) }
         },
         dismissButton = {
             TextButton(
                 modifier = Modifier.focusRing(),
                 onClick = { if (!state.downloading) { state.showDialog = false; state.error = null } },
-            ) { Text("Más tarde") }
+            ) { Text(t(R.string.later)) }
         },
     )
 }

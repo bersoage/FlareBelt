@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import java.io.IOException
 
 /*
@@ -60,12 +63,12 @@ private class Src(private val read: ReadAt, val size: Long) {
     var reads = 0; private set
 
     fun byte(pos: Long): Int {
-        if (pos < 0 || pos >= size) throw IOException("Fuera del archivo")
+        if (pos < 0 || pos >= size) throw IOException(t(R.string.tech_eof))
         if (start < 0 || pos < start || pos >= start + buf.size) {
             start = pos
             buf = read(pos, minOf(256L * 1024, size - pos).toInt())
             reads++
-            if (buf.isEmpty()) throw IOException("No se pudo leer")
+            if (buf.isEmpty()) throw IOException(t(R.string.couldnt_read))
         }
         return buf[(pos - start).toInt()].toInt() and 0xFF
     }
@@ -86,7 +89,7 @@ private class Mkv(private val read: ReadAt, size: Long) {
         var len = 1
         var mask = 0x80
         while (len <= 8 && first and mask == 0) { len++; mask = mask shr 1 }
-        if (len > 8) throw IOException("EBML inválido")
+        if (len > 8) throw IOException(t(R.string.tech_ebml))
         var v = (if (keepMarker) first else first and (mask - 1)).toLong()
         var allOnes = (first and (mask - 1)) == mask - 1
         for (i in 1 until len) {
@@ -126,7 +129,7 @@ private class Mkv(private val read: ReadAt, size: Long) {
     fun parse(): Tech {
         val header = el(0, s.size)
         val segment = el(header.end, s.size)
-        if (segment.id != 0x18538067L) throw IOException("No es un MKV")
+        if (segment.id != 0x18538067L) throw IOException(t(R.string.tech_not_mkv))
         var tracks: El? = null
         var info: El? = null
         var tracksAt = -1L
@@ -142,7 +145,7 @@ private class Mkv(private val read: ReadAt, size: Long) {
             if (++scanned > 64) break
         }
         if (tracks == null && tracksAt >= 0) tracks = el(tracksAt, s.size).takeIf { it.id == 0x1654AE6BL }
-        tracks ?: throw IOException("El MKV no tiene pistas")
+        tracks ?: throw IOException(t(R.string.tech_no_tracks))
         var duration = 0L
         info?.let { inf ->
             var scale = 1_000_000L
@@ -314,7 +317,7 @@ private class Mp4(read: ReadAt, size: Long) {
     private fun u(pos: Long, n: Int) = be(s.bytes(pos, n), 0, n)
 
     fun parse(): Tech {
-        val moov = kids(0, s.size).firstOrNull { it.type == "moov" } ?: throw IOException("El MP4 no tiene encabezado (moov)")
+        val moov = kids(0, s.size).firstOrNull { it.type == "moov" } ?: throw IOException(t(R.string.tech_no_moov))
         var duration = 0L
         moov.find("mvhd")?.let { m ->
             val v = s.byte(m.dataPos)
@@ -457,7 +460,7 @@ fun resolutionLabel(w: Int, h: Int) = when {
     else -> ""
 }
 
-fun channelsLabel(c: Int) = when (c) { 1 -> "1.0"; 2 -> "2.0"; 3 -> "2.1"; 6 -> "5.1"; 7 -> "6.1"; 8 -> "7.1"; else -> if (c > 0) "$c canales" else "" }
+fun channelsLabel(c: Int) = when (c) { 1 -> "1.0"; 2 -> "2.0"; 3 -> "2.1"; 6 -> "5.1"; 7 -> "6.1"; 8 -> "7.1"; else -> if (c > 0) app.flarebelt.t(app.flarebelt.R.string.channels_n, c) else "" }
 
 /** "Dolby Vision 8.1", "HDR10", "HLG" o "" (SDR). */
 fun hdrLabel(v: VideoInfo) = when {
@@ -478,7 +481,8 @@ private val ISO3 by lazy {
     java.util.Locale.getISOLanguages().associateBy { runCatching { java.util.Locale(it).isO3Language }.getOrDefault("") }
 }
 
-private val SPANISH = java.util.Locale.forLanguageTag("es")
+/** Beta 124: los nombres de idioma salen en el idioma de la app. Para comparar se usa [langKey]. */
+private val SHOWN get() = app.flarebelt.Lang.locale()
 
 /** Pasa cualquier código ("spa", "es-419", "fre", "pob") a etiqueta BCP 47 ("es", "es-419", "fr", "pt-BR"). */
 private fun bcp(code: String): String {
@@ -516,25 +520,38 @@ fun langName(code: String): String {
     val base = c.lowercase().substringBefore('-').substringBefore('_')
     if (base.isBlank() || base == "und" || base == "zxx" || base == "mis" || base == "mul") return ""
     val loc = java.util.Locale.forLanguageTag(bcp(c))
-    val lang = loc.getDisplayLanguage(SPANISH)
+    val shown = SHOWN
+    val lang = loc.getDisplayLanguage(shown)
     if (lang.isBlank() || lang.equals(loc.language, true)) return c
-    val region = loc.getDisplayCountry(SPANISH).let { if (it == "Latinoamérica" || loc.country == "419") "Latinoamérica" else it }
-    val name = lang.replaceFirstChar { it.titlecase(SPANISH) }
+    val region = if (loc.country == "419") app.flarebelt.t(app.flarebelt.R.string.latin_america) else loc.getDisplayCountry(shown)
+    val name = lang.replaceFirstChar { it.titlecase(shown) }
     return if (region.isBlank()) name else "$name ($region)"
 }
 
-/** Solo el idioma, sin la variante: "Español" para "es-419". */
+/** Solo el idioma, sin la variante: "Español" para "es-419". Para mostrar; para comparar, [langKey]. */
 fun langBase(code: String): String = langName(code).substringBefore(" (")
 
+/** Beta 124: el idioma como código, sin variante ("es" para "spa", "es-419" o "esp"); "" si no se sabe. Sirve para comparar. */
+fun langKey(code: String): String {
+    val c = code.trim()
+    val base = c.lowercase().substringBefore('-').substringBefore('_')
+    if (base.isBlank() || base == "und" || base == "zxx" || base == "mis" || base == "mul") return ""
+    if (langName(c).isEmpty()) return ""
+    return java.util.Locale.forLanguageTag(bcp(c)).language.ifEmpty { base }
+}
+
 /** Abreviatura para insignias: "ESP", "ING", "POR"… */
-fun langShort(code: String): String = when (val n = langBase(code)) {
-    "" -> ""
-    "Inglés" -> "ING"
-    else -> n.take(3).uppercase().replace("Á", "A").replace("É", "E").replace("Í", "I").replace("Ó", "O").replace("Ú", "U")
+fun langShort(code: String): String {
+    val n = langBase(code)
+    if (n.isEmpty()) return ""
+    if (langKey(code) == "en" && SHOWN.language == "es") return "ING"
+    val plain = java.text.Normalizer.normalize(n, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    // Escrituras que no son latinas (日本語, Русский…): el código del idioma.
+    return if (plain.take(3).all { it in 'A'..'Z' || it in 'a'..'z' }) plain.take(3).uppercase() else langKey(code).uppercase()
 }
 
 /** ¿Hay audio en español? (para el filtro). */
-fun Tech.hasSpanishAudio() = audio.any { langBase(it.lang) == "Español" }
+fun Tech.hasSpanishAudio() = audio.any { langKey(it.lang) == "es" }
 
 // ------------------------------------------------------------------------------------- Guardar y leer
 
@@ -582,20 +599,20 @@ fun Tech.badges(): List<String> {
 /** Para la tarjeta de la versión: "HEVC 10 bits · Dolby Vision 8.1 · 23,976 fps · 3840×1600". */
 fun Tech.videoLine(): String? = video?.let { v ->
     listOfNotNull(
-        listOfNotNull(v.codec.ifEmpty { null }, if (v.bits > 0) "${v.bits} bits" else null).joinToString(" ").ifEmpty { null },
+        listOfNotNull(v.codec.ifEmpty { null }, if (v.bits > 0) app.flarebelt.t(app.flarebelt.R.string.bits, v.bits) else null).joinToString(" ").ifEmpty { null },
         hdrLabel(v).ifEmpty { "SDR" },
-        if (v.fps > 0) "%.3f".format(java.util.Locale("es"), v.fps).trimEnd('0').trimEnd(',') + " fps" else null,
+        if (v.fps > 0) "%.3f".format(SHOWN, v.fps).trimEnd('0').trimEnd(',', '.') + " fps" else null,
         if (v.width > 0) "${v.width}×${v.height}" else null,
     ).joinToString(" · ")
 }
 
 /** "Español E-AC3 5.1 Atmos (por defecto) · Inglés AC3 2.0". */
 fun Tech.audioLine(): String? = audio.takeIf { it.isNotEmpty() }?.joinToString(" · ") { a ->
-    listOfNotNull(langName(a.lang).ifEmpty { "Sin idioma" }, a.codec, channelsLabel(a.channels).ifEmpty { null }, if (a.atmos) "Atmos" else null).joinToString(" ") +
-        if (a.default && audio.size > 1) " (por defecto)" else ""
+    listOfNotNull(langName(a.lang).ifEmpty { app.flarebelt.t(app.flarebelt.R.string.no_language) }, a.codec, channelsLabel(a.channels).ifEmpty { null }, if (a.atmos) "Atmos" else null).joinToString(" ") +
+        if (a.default && audio.size > 1) app.flarebelt.t(app.flarebelt.R.string.default_paren) else ""
 }
 
 /** "Español (SRT) · Inglés (ASS, forzados)". */
 fun Tech.subsLine(): String? = subs.takeIf { it.isNotEmpty() }?.joinToString(" · ") { s ->
-    langName(s.lang).ifEmpty { "Sin idioma" } + " (" + listOfNotNull(s.format, if (s.forced) "forzados" else null).joinToString(", ") + ")"
+    langName(s.lang).ifEmpty { app.flarebelt.t(app.flarebelt.R.string.no_language) } + " (" + listOfNotNull(s.format, if (s.forced) app.flarebelt.t(app.flarebelt.R.string.forced) else null).joinToString(", ") + ")"
 }

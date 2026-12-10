@@ -1,5 +1,9 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import org.json.JSONArray
 import java.time.Instant
 import java.time.LocalDate
@@ -69,37 +73,36 @@ fun soonGroup(u: Upcoming, now: Long, zone: ZoneId): Int {
 /** La cuenta de la derecha, en dos renglones: ("2", "horas"), ("5", "días"), ("Hoy", ""), ("Ya salió", ""). */
 fun countdown(u: Upcoming, now: Long, zone: ZoneId): Pair<String, String> {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val d = soonDay(u, zone) ?: return "?" to "sin fecha"
+    val d = soonDay(u, zone) ?: return "?" to t(R.string.cd_no_date)
     if (u.at > 0) {
         val mins = (u.at - now) / 60_000
-        if (mins < 0) return "Ya" to "salió"
-        if (mins < 60) return "${maxOf(mins, 1)}" to if (mins <= 1) "minuto" else "minutos"
-        if (mins < 24 * 60) { val h = mins / 60; return "$h" to if (h == 1L) "hora" else "horas" }
+        if (mins < 0) return t(R.string.cd_out1) to t(R.string.cd_out2)
+        if (mins < 60) { val m = maxOf(mins, 1).toInt(); return "$m" to tp(R.plurals.cd_minutes, m) }
+        if (mins < 24 * 60) { val h = (mins / 60).toInt(); return "$h" to tp(R.plurals.cd_hours, h) }
     }
     val days = ChronoUnit.DAYS.between(today, d)
     return when {
-        days < 0 -> "Ya" to "salió"
-        days == 0L -> "Hoy" to ""
-        days == 1L -> "1" to "día"
-        else -> "$days" to "días"
+        days < 0 -> t(R.string.cd_out1) to t(R.string.cd_out2)
+        days == 0L -> t(R.string.today_cap) to ""
+        else -> "$days" to tp(R.plurals.cd_days, days.toInt())
     }
 }
 
-private val weekday = DateTimeFormatter.ofPattern("EEEE", Locale("es"))
-private val dayMonth = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("es"))
-private val hour = DateTimeFormatter.ofPattern("HH:mm", Locale("es"))
+private val weekday get() = DateTimeFormatter.ofPattern("EEEE", app.flarebelt.Lang.locale())
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMM yyyy", app.flarebelt.Lang.locale())
+private val hour get() = DateTimeFormatter.ofPattern("HH:mm", app.flarebelt.Lang.locale())
 
 /** "T3 E9 · jueves 22:00", "T2 E1 · 14 ene 2027", "T5 E1 · Fecha a confirmar". */
 fun soonLine(u: Upcoming, now: Long, zone: ZoneId): String {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val d = soonDay(u, zone)
-    if (u.season == 0) return "Sin capítulo anunciado todavía"
-    val ep = "T${u.season} E${u.episode}"
+    if (u.season == 0) return t(R.string.no_ep_announced)
+    val ep = t(R.string.se_short, u.season, u.episode)
     val time = if (u.at > 0) " " + Instant.ofEpochMilli(u.at).atZone(zone).format(hour) else ""
     val day = when {
-        d == null -> "Fecha a confirmar"
-        d == today -> "hoy$time"
-        d == today.plusDays(1) -> "mañana$time"
+        d == null -> t(R.string.date_tbc)
+        d == today -> t(R.string.today_time, time)
+        d == today.plusDays(1) -> t(R.string.tomorrow_time, time)
         ChronoUnit.DAYS.between(today, d) in 2..6 -> d.format(weekday) + time
         else -> d.format(dayMonth).replace(".", "") + time
     }
@@ -120,17 +123,17 @@ fun upcomingEpisodes(infos: List<app.flarebelt.data.EpisodeInfoRow>, onDisk: Set
 
 /** «T3 E10 · La tormenta · 11 dic 2026 · en 7 días», «T3 E11 · 18 dic 2026» o «T3 E12 · Fecha a confirmar». */
 fun upcomingLine(e: app.flarebelt.data.EpisodeInfoRow, today: LocalDate): String {
-    val parts = arrayListOf("T${e.season} E${e.episode}")
+    val parts = arrayListOf(t(R.string.se_short, e.season, e.episode))
     if (e.name.isNotBlank()) parts += e.name
     val d = runCatching { LocalDate.parse(e.airDate) }.getOrNull()
-    if (d == null) parts += "Fecha a confirmar"
+    if (d == null) parts += t(R.string.date_tbc)
     else {
         parts += d.format(dayMonth).replace(".", "")
         val n = java.time.temporal.ChronoUnit.DAYS.between(today, d)
         parts += when {
-            n <= 0L -> "hoy"
-            n == 1L -> "mañana"
-            else -> "en $n días"
+            n <= 0L -> t(R.string.today_low)
+            n == 1L -> t(R.string.tomorrow)
+            else -> tp(R.plurals.in_n_days, n.toInt(), n)
         }
     }
     return parts.joinToString(" · ")

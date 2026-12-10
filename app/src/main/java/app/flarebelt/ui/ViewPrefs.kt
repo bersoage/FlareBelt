@@ -127,7 +127,7 @@ object ViewPrefs {
 
 /** Beta 61: idiomas preferidos de subtítulos (Ajustes): van primero en la ficha. Por defecto el de la tele, español e inglés. */
 object SubsPref {
-    val options = listOf("es" to "Español", "en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán", "ja" to "Japonés", "ko" to "Coreano")
+    val options get() = listOf("es", "en", "pt", "fr", "it", "de", "ja", "ko").map { it to app.flarebelt.scan.langName(it) }
     var langs by androidx.compose.runtime.mutableStateOf(listOf("es", "en")); private set
     private var ctx: android.content.Context? = null
 
@@ -146,7 +146,7 @@ object SubsPref {
 
 /** Beta 85: cada cuántos segundos cambia el destacado (0 = no cambia). Ajustes › Destacado. */
 object HeroPref {
-    val options = listOf(5 to "5 segundos", 8 to "8 segundos", 15 to "15 segundos", 30 to "30 segundos", 0 to "No cambiar")
+    val options get() = listOf(5, 8, 15, 30).map { it to app.flarebelt.t(app.flarebelt.R.string.seconds_n, it) } + (0 to app.flarebelt.t(app.flarebelt.R.string.dont_change))
     var seconds by androidx.compose.runtime.mutableIntStateOf(5); private set
     private var ctx: android.content.Context? = null
     private val prefs get() = ctx!!.getSharedPreferences("ajustes", android.content.Context.MODE_PRIVATE)

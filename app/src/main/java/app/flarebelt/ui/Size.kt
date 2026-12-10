@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,7 +13,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
 /** Ajustes → Tamaño de la interfaz. En la tele "Normal" es un 25 % más chico que el tamaño de Android. */
-enum class UiSize(val label: String, val factor: Float) { CHICO("Chico", 0.85f), NORMAL("Normal", 1f), GRANDE("Grande", 1.18f) }
+enum class UiSize(@androidx.annotation.StringRes private val labelId: Int, val factor: Float) {
+    CHICO(R.string.size_small, 0.85f), NORMAL(R.string.size_normal, 1f), GRANDE(R.string.size_large, 1.18f);
+    val label get() = t(labelId)
+}
 
 object SizePref {
     private const val KEY = "tamano_interfaz"
@@ -40,7 +46,10 @@ fun Sized(tv: Boolean, content: @Composable () -> Unit) {
  * Ajustes › Modo de pantalla (beta 94, pedido de Ber): Automático (según el aparato), TV o Teléfono.
  * Sirve para probar la interfaz de la tele desde el celular (y al revés). Al cambiarlo, la pantalla se rearma.
  */
-enum class UiMode(val label: String) { AUTO("Automático"), TV("TV"), TELEFONO("Teléfono") }
+enum class UiMode(@androidx.annotation.StringRes private val labelId: Int) {
+    AUTO(R.string.automatic), TV(R.string.tv), TELEFONO(R.string.phone);
+    val label get() = t(labelId)
+}
 
 object UiModePref {
     private const val KEY = "modo_pantalla"

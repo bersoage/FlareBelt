@@ -1,5 +1,8 @@
 package app.flarebelt.simkl
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import kotlinx.coroutines.flow.first
 import app.flarebelt.ui.Aviso
 import android.content.Context
@@ -68,7 +71,7 @@ object Simkl {
         lastSync = prefs.getLong("lastSync", 0)
         every = prefs.getInt("every", 10)
         Ratings.load(ctx)
-        if (prefs.getBoolean("reconnect", false)) status = "Simkl cortó la sesión: tocá «Conectar con Simkl» otra vez."
+        if (prefs.getBoolean("reconnect", false)) status = t(R.string.simkl_logged_out)
     }
 
     // ------------------------------------------------------------------ HTTP
@@ -116,14 +119,14 @@ object Simkl {
 
     /** Pedido con la sesión del usuario: renueva el token si está por vencer o si Simkl contesta 401 (una vez). */
     private suspend fun authed(method: String, path: String, query: Map<String, String> = emptyMap(), json: JSONObject? = null): Reply {
-        var token = token() ?: throw IOException("Sin sesión de Simkl")
+        var token = token() ?: throw IOException(t(R.string.no_simkl_session))
         var r = http(method, path, query, json, token = token)
         if (r.code == 401) {
-            token = refresh() ?: throw IOException("Simkl cortó la sesión")
+            token = refresh() ?: throw IOException(t(R.string.simkl_logged_out_short))
             r = http(method, path, query, json, token = token)
         }
-        if (r.code == 401) { lost(); throw IOException("Simkl cortó la sesión") }
-        if (r.code >= 400) throw IOException("Simkl contestó ${r.code}")
+        if (r.code == 401) { lost(); throw IOException(t(R.string.simkl_logged_out_short)) }
+        if (r.code >= 400) throw IOException(t(R.string.simkl_replied, r.code))
         return r
     }
 
@@ -161,7 +164,7 @@ object Simkl {
     private fun lost() {
         prefs.edit().remove("access").remove("refresh").putBoolean("reconnect", true).apply()
         connected = false
-        status = "Simkl cortó la sesión: tocá «Conectar con Simkl» otra vez. Lo marcado mientras tanto queda guardado y se sube al volver."
+        status = t(R.string.simkl_logged_out_long)
     }
 
     // ------------------------------------------------------------------ Login
@@ -171,10 +174,10 @@ object Simkl {
         loginJob = scope.launch {
             status = null
             val r = runCatching { http("POST", "/oauth2/device", form = mapOf("client_id" to clientId, "scope" to "media:read media:write")) }
-                .getOrElse { status = "Simkl no responde (${it.message}). Probá de nuevo."; return@launch }
+                .getOrElse { status = t(R.string.simkl_noresp, it.message); return@launch }
             val j = r.json()
             if (r.code >= 400 || !j.has("device_code")) {
-                status = if (r.code == 401) "Simkl no reconoce esta app (client_id de AUTH V2)." else "Simkl contestó ${r.code}. Probá de nuevo."
+                status = if (r.code == 401) t(R.string.simkl_unknown_app) else t(R.string.simkl_replied_retry, r.code)
                 return@launch
             }
             val device = j.getString("device_code")
@@ -192,7 +195,7 @@ object Simkl {
                     if (p.code < 400 && pj.has("access_token")) {
                         saveTokens(pj)
                         connected = true
-                        if (!pj.optString("scope").contains("media:write")) status = "Ojo: Simkl dio permiso solo para leer; lo que marques acá no se va a subir."
+                        if (!pj.optString("scope").contains("media:write")) status = t(R.string.simkl_read_only)
                         prefs.edit().remove("snapshot").apply()
                         login = null
                         runCatching { Widgets.updateAll(app) }
@@ -202,10 +205,10 @@ object Simkl {
                     when (pj.optString("error")) {
                         "slow_down" -> interval += 5000
                         "expired_token" -> break
-                        "invalid_client" -> { status = "Simkl no reconoce esta app (client_id de AUTH V2)."; break }
+                        "invalid_client" -> { status = t(R.string.simkl_unknown_app); break }
                     }
                 }
-                if (!connected && status == null) status = "Se venció el código. Tocá «Conectar con Simkl» para pedir otro."
+                if (!connected && status == null) status = t(R.string.simkl_code_expired)
             } finally {
                 login = null
             }
@@ -221,7 +224,7 @@ object Simkl {
         Ratings.clear()
         connected = false
         lastSync = 0
-        status = "Desconectado de Simkl. Lo visto queda en FlareBelt."
+        status = t(R.string.simkl_disconnected)
         runCatching { Widgets.updateAll(app) }
     }
 
@@ -335,7 +338,7 @@ object Simkl {
             added += known.values.count { it != null }
         }
         prefs.edit().putInt("diskHash", hash).putLong("listCheck", System.currentTimeMillis()).apply()
-        if (added > 0) Aviso.show("Se agregaron $added a tu lista de Simkl (Plan to watch)")
+        if (added > 0) Aviso.show(t(R.string.simkl_added, added))
     }
 
     /** Próximamente (beta 32): las series que estás viendo en Simkl (IDs de TMDb). Vacío si no hay sesión. */
@@ -368,7 +371,7 @@ object Simkl {
         syncing = true
         try {
             if (!force && System.currentTimeMillis() - lastSync < 60_000L) return
-            status = "Sincronizando con Simkl…"
+            status = t(R.string.syncing_simkl)
             runCatching { flush() }
             val act = authed("GET", "/sync/activities").json()
             val prev = prefs.getString("snapshot", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -413,7 +416,7 @@ object Simkl {
             lastSync = System.currentTimeMillis()
             status = null
         } catch (e: Exception) {
-            if (connected) status = "Simkl no responde (${e.message}). Se reintenta solo; lo marcado queda en cola."
+            if (connected) status = t(R.string.simkl_noresp_queue, e.message)
         } finally {
             syncing = false
             syncLock.unlock()

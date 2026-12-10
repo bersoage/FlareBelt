@@ -1,5 +1,10 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+import app.flarebelt.Lang
+import app.flarebelt.tp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Star
@@ -232,8 +237,8 @@ private fun RecentScreen(lib: Lib, first: FocusRequester, compact: Boolean) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item { Text("Recientes", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-        item { Text("${list.size} pelis agregadas en el último año · la más nueva primero", color = Fb.Texto2) }
+        item { Text(t(R.string.recent), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text(tp(R.plurals.recent_count, list.size, list.size), color = Fb.Texto2) }
         if (list.isEmpty()) item { Gone(first) }
         val firstKey = list.firstOrNull()?.key
         posterGrid(list, cols, { "reciente/" + it.key }) { m, mod ->
@@ -264,8 +269,8 @@ private fun GenreScreen(g: GenreGroup, series: Boolean, first: FocusRequester, c
             else item { Text(g.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
             // Sin carátulas (un filtro deja vacío): el foco de entrada va al primer botón del orden.
             item(key = "orden") { SortBar(series, if (shown.isEmpty()) Modifier.focusRequester(first) else Modifier) }
-            item(key = "cuenta") { FilterCount(series, "${shown.size} ${if (series) "series" else "pelis"} de ${g.name.lowercase()}") }
-            if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
+            item(key = "cuenta") { FilterCount(series, t(if (series) R.string.genre_shows_count else R.string.genre_movies_count, shown.size, g.name.lowercase(Lang.locale()))) }
+            if (shown.isEmpty()) item { Text(t(R.string.none_with_filter), color = Fb.Texto2) }
             val keyOf = { x: Any -> if (x is Movie) x.key else (x as Show).key }
             val firstKey = shown.firstOrNull()?.let(keyOf)
             posterGrid(shown, cols, { "genero/" + keyOf(it) }) { x, mod ->
@@ -292,9 +297,9 @@ private fun SagaScreen(s: app.flarebelt.scan.Saga, first: FocusRequester, compac
             item {
                 Text(
                     listOfNotNull(
-                        if (info != null && info.released >= n) "$n de ${info.released} en el disco" else "$n pelis en el disco",
-                        "${s.watched} vistas",
-                        "en orden de estreno",
+                        if (info != null && info.released >= n) t(R.string.saga_on_disk_of, n, info.released) else tp(R.plurals.movies_on_disk, n, n),
+                        tp(R.plurals.watched_f, s.watched, s.watched),
+                        t(R.string.release_order),
                     ).joinToString(" · "),
                     color = Fb.Texto2,
                 )
@@ -317,36 +322,36 @@ private fun OthersScreen(lib: Lib, first: FocusRequester) {
     val others = lib.others
     val scope = rememberCoroutineScope()
     val busy = Library.tmdbBusy
-    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("es")) }
+    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", app.flarebelt.Lang.locale()) }
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item(key = "titulo") { Text("Otros videos", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item(key = "titulo") { Text(t(R.string.other_videos), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
         item(key = "buscar") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(
-                    if (busy) "Buscando en TMDb…" else "Volver a buscar los no reconocidos",
+                    if (busy) t(R.string.searching_tmdb) else t(R.string.retry_unmatched),
                     Modifier.focusRequester(first).keep("o/buscar"),
                 ) { if (!busy && Tmdb.hasKey) scope.launch { Library.reidentify() } }
                 Text(
-                    (Library.tmdb ?: (if (Library.lastRetry > 0) "Última búsqueda: ${day.format(java.util.Date(Library.lastRetry))}" else "Todavía no se volvió a buscar")) +
-                        " · se repite sola cada semana y con cada beta que reconoce mejor. Lo corregido a mano no se toca.",
+                    (Library.tmdb ?: (if (Library.lastRetry > 0) t(R.string.last_search, day.format(java.util.Date(Library.lastRetry))) else t(R.string.not_retried_yet))) +
+                        t(R.string.retry_note),
                     color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
         if (others.isEmpty()) {
             item(key = "vacio") {
-                Text("Nada por acá. Acá van los videos que no son pelis ni series: los del perro, cumpleaños, grabaciones.", color = Fb.Texto2)
+                Text(t(R.string.others_empty), color = Fb.Texto2)
             }
             return@LazyColumn
         }
-        item(key = "cuenta") { Text("${others.size} videos · por carpeta, el más nuevo primero", color = Fb.Texto2) }
+        item(key = "cuenta") { Text(tp(R.plurals.others_count, others.size, others.size), color = Fb.Texto2) }
         others.groupBy { it.folder }.forEach { (folder, list) ->
             item(key = "f/" + folder) {
-                Text(folder.ifEmpty { "Raíz" }, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
+                Text(folder.ifEmpty { t(R.string.root) }, style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
             }
             items(list.size, key = { "o" + list[it].version.fingerprint }) { i ->
                 // Si TMDb lo reconoce y se va a Pelis, el foco pasa al de al lado (beta 21); si no queda ninguno, al botón.
@@ -363,8 +368,8 @@ private fun OthersScreen(lib: Lib, first: FocusRequester) {
 @Composable
 private fun Gone(first: FocusRequester) {
     Column(Modifier.padding(36.dp)) {
-        Text("Actualizando…", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-        OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text("Volver") }
+        Text(t(R.string.updating), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+        OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text(t(R.string.back)) }
     }
 }
 
@@ -465,9 +470,9 @@ private fun VersionPicker(vs: List<Version>, sel: Version, onPick: (Version) -> 
 
 /** "4K DV", y si dos versiones dicen lo mismo, con el tamaño. Las desconectadas lo avisan. */
 private fun versionChip(v: Version, all: List<Version>): String {
-    val base = qualityLabel(v) ?: "Versión"
-    val twin = all.count { (qualityLabel(it) ?: "Versión") == base } > 1
-    return base + (if (twin) " · " + humanSize(v.size) else "") + if (v.available) "" else " (desconectada)"
+    val base = qualityLabel(v) ?: t(R.string.version)
+    val twin = all.count { (qualityLabel(it) ?: t(R.string.version)) == base } > 1
+    return base + (if (twin) " · " + humanSize(v.size) else "") + if (v.available) "" else t(R.string.disconnected_suffix)
 }
 
 /** Un cuadro de datos: título y renglones enfocables (así el control baja y la pantalla se desplaza). */
@@ -511,23 +516,23 @@ private fun Table(head: List<String>, weights: List<Float>, rows: List<List<Stri
 private fun TechPanel(v: Version) {
     val t = v.tech
     // Sin foco: cuando llega el análisis este renglón se reemplaza, y si tuviera el foco se iría al menú.
-    if (t == null) InfoBox("Video y audio") { Text("Todavía sin analizar (se hace solo, en segundo plano).", color = Fb.Texto2) }
+    if (t == null) InfoBox(t(R.string.video_audio)) { Text(t(R.string.not_analyzed), color = Fb.Texto2) }
     t?.video?.let { vi ->
-        InfoBox("Video") {
-            InfoLine("Resolución", listOfNotNull(resolutionLabel(vi.width, vi.height).ifEmpty { null }, if (vi.width > 0) "${vi.width}×${vi.height}" else null).joinToString(" · "))
-            InfoLine("HDR", hdrLabel(vi).ifEmpty { "No (SDR)" } + if (vi.dvProfile > 0 && vi.dvCompat == 1) " · compatible con HDR10" else "")
-            InfoLine("Códec", listOfNotNull(vi.codec.ifEmpty { null }, if (vi.bits > 0) "${vi.bits} bits" else null).joinToString(" · "))
-            if (vi.fps > 0) InfoLine("Cuadros", "%.3f".format(Locale("es"), vi.fps).trimEnd('0').trimEnd(',') + " por segundo")
-            if (t.durationMs > 0) InfoLine("Duración", clock(t.durationMs))
+        InfoBox(t(R.string.video)) {
+            InfoLine(t(R.string.resolution), listOfNotNull(resolutionLabel(vi.width, vi.height).ifEmpty { null }, if (vi.width > 0) "${vi.width}×${vi.height}" else null).joinToString(" · "))
+            InfoLine("HDR", hdrLabel(vi).ifEmpty { t(R.string.no_sdr) } + if (vi.dvProfile > 0 && vi.dvCompat == 1) t(R.string.hdr10_compatible) else "")
+            InfoLine(t(R.string.codec), listOfNotNull(vi.codec.ifEmpty { null }, if (vi.bits > 0) t(R.string.bits, vi.bits) else null).joinToString(" · "))
+            if (vi.fps > 0) InfoLine(t(R.string.frame_rate), "%.3f".format(app.flarebelt.Lang.locale(), vi.fps).trimEnd('0').trimEnd(',', '.') + t(R.string.fps_suffix))
+            if (t.durationMs > 0) InfoLine(t(R.string.duration), clock(t.durationMs))
         }
     }
-    if (t != null && t.audio.isNotEmpty()) InfoBox("Audio (${t.audio.size})") {
+    if (t != null && t.audio.isNotEmpty()) InfoBox(t(R.string.audio_n, t.audio.size)) {
         Table(
-            listOf("Idioma", "Códec", "Canales", "", "Nombre"), listOf(1.2f, 1f, 0.8f, 1.2f, 1.8f),
+            listOf(t(R.string.language), t(R.string.codec), t(R.string.channels), "", t(R.string.name)), listOf(1.2f, 1f, 0.8f, 1.2f, 1.8f),
             t.audio.map { a ->
                 listOf(
-                    langName(a.lang).ifEmpty { "Sin idioma" }, a.codec, channelsLabel(a.channels),
-                    listOfNotNull(if (a.atmos) "Atmos" else null, if (a.default) "Por defecto" else null).joinToString(" · "), a.name,
+                    langName(a.lang).ifEmpty { t(R.string.no_language) }, a.codec, channelsLabel(a.channels),
+                    listOfNotNull(if (a.atmos) "Atmos" else null, if (a.default) t(R.string.default_cap) else null).joinToString(" · "), a.name,
                 )
             },
         )
@@ -543,21 +548,21 @@ private fun TechPanel(v: Version) {
         online = false
         panelScope.launch { kotlinx.coroutines.delay(150); runCatching { onlineBtn.requestFocus() } }
     }
-    if (t != null || ext.isNotEmpty() || app.flarebelt.scan.OpenSubs.configured) InfoBox("Subtítulos (${(t?.subs?.size ?: 0) + ext.size})") {
+    if (t != null || ext.isNotEmpty() || app.flarebelt.scan.OpenSubs.configured) InfoBox(t(R.string.subs_n, (t?.subs?.size ?: 0) + ext.size)) {
         // Externos (beta 43): «Peli.es.srt» al lado del video.
         if (ext.isNotEmpty()) InfoLine(
-            "Externos",
+            t(R.string.external),
             ext.joinToString(" · ") { x ->
-                langName(x.lang).ifEmpty { "Sin idioma" } + (if (x.forced) " forzados" else "") + " (.${x.format})"
+                langName(x.lang).ifEmpty { t(R.string.no_language) } + (if (x.forced) t(R.string.forced_suffix) else "") + " (.${x.format})"
             },
         )
         if (t == null) Unit
-        else if (t.subs.isEmpty()) InfoLine("Internos", "No tiene")
+        else if (t.subs.isEmpty()) InfoLine(t(R.string.embedded), t(R.string.none_has))
         else {
             // Solo el idioma, en 3 columnas llenadas de arriba abajo (beta 22): la lista queda tres veces más corta.
             val cells = t.subs.map { x ->
-                langName(x.lang).ifEmpty { "Sin idioma" } +
-                    listOfNotNull(if (x.forced) "forzados" else null, if (x.default) "por defecto" else null).joinToString("") { " · $it" }
+                langName(x.lang).ifEmpty { t(R.string.no_language) } +
+                    listOfNotNull(if (x.forced) "forzados" else null, if (x.default) t(R.string.default_low) else null).joinToString("") { " · $it" }
             }
             // Beta 61: primero los idiomas preferidos (Ajustes); el resto, plegado en «+N idiomas más».
             val (mine, rest) = app.flarebelt.scan.splitPreferred(t.subs.map { it.lang }, SubsPref.langs)
@@ -570,22 +575,22 @@ private fun TechPanel(v: Version) {
                     }
                 }
             }
-            if (mine.isEmpty()) InfoLine("En tus idiomas", "Ninguno") else grid(mine)
+            if (mine.isEmpty()) InfoLine(t(R.string.in_your_languages), t(R.string.none_m)) else grid(mine)
             if (rest.isNotEmpty()) {
                 // Siempre el mismo botón (solo cambia el texto): el foco no se va.
-                Pill(if (open) "Ocultar los otros idiomas" else "+${rest.size} idiomas más", Modifier.padding(top = 4.dp)) { open = !open }
+                Pill(if (open) t(R.string.hide_other_languages) else tp(R.plurals.more_languages, rest.size, rest.size), Modifier.padding(top = 4.dp)) { open = !open }
                 if (open) grid(rest)
             }
         }
         if (app.flarebelt.scan.OpenSubs.configured && v.available) {
-            Pill("Buscar subtítulos online", Modifier.focusRequester(onlineBtn).padding(top = 4.dp)) { online = true }
+            Pill(t(R.string.search_subs_online), Modifier.focusRequester(onlineBtn).padding(top = 4.dp)) { online = true }
         }
     }
-    InfoBox("Archivo") {
-        InfoLine("Nombre", v.fileName)
-        InfoLine("Tamaño", humanSize(v.size))
-        InfoLine("Fuente", v.sources.joinToString(" y ") + if (v.available) "" else " (desconectada)")
-        v.locations.forEachIndexed { i, l -> InfoLine(if (i == 0) "Dónde está" else "", l) }
+    InfoBox(t(R.string.file)) {
+        InfoLine(t(R.string.name), v.fileName)
+        InfoLine(t(R.string.size), humanSize(v.size))
+        InfoLine(t(R.string.source), v.sources.joinToString(" y ") + if (v.available) "" else t(R.string.disconnected_suffix))
+        v.locations.forEachIndexed { i, l -> InfoLine(if (i == 0) t(R.string.location) else "", l) }
     }
 }
 
@@ -594,15 +599,15 @@ private fun guessOf(path: String) = NameParser.parse(path)
 /** "Vista ✓" o "Empezada 22%" (null = sin ver). */
 private fun watchBadge(w: WatchRow?): String? = when {
     w == null -> null
-    w.watched -> "Vista ✓"
-    w.started -> "Empezada ${w.percent}%"
+    w.watched -> t(R.string.watched_check)
+    w.started -> t(R.string.started_pct, w.percent)
     else -> null
 }
 
 private fun watchLine(w: WatchRow?): String? = when {
     w == null -> null
-    w.watched -> "Vista el ${java.text.SimpleDateFormat("d MMM yyyy", Locale("es")).format(java.util.Date(w.watchedAt.takeIf { it > 0 } ?: w.lastPlayed))}"
-    w.started -> "Empezada: vas por ${clock(w.position)}" + (if (w.duration > 0) " de ${clock(w.duration)} (${w.percent}%)" else "")
+    w.watched -> t(R.string.watched_on, java.text.SimpleDateFormat("d MMM yyyy", Lang.locale()).format(java.util.Date(w.watchedAt.takeIf { it > 0 } ?: w.lastPlayed)))
+    w.started -> t(R.string.started_at, clock(w.position)) + (if (w.duration > 0) t(R.string.of_duration_pct, clock(w.duration), w.percent) else "")
     else -> null
 }
 
@@ -617,9 +622,9 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
         Head(
             m.poster, m.title,
             listOfNotNull(
-                if (m.original.isNotBlank() && m.original != m.title) "Título original: ${m.original}" else null,
-                if (m.releaseDate.isNotBlank()) "Estreno: ${fecha(m.releaseDate)}" else null,
-                if (m.manual) "Corregida a mano" else null,
+                if (m.original.isNotBlank() && m.original != m.title) t(R.string.original_title, m.original) else null,
+                if (m.releaseDate.isNotBlank()) t(R.string.release_date, fecha(m.releaseDate)) else null,
+                if (m.manual) t(R.string.fixed_manually) else null,
             ),
             m.overview, compact,
             below = { VersionPicker(m.versions, sel) { pick = it.fingerprint } },
@@ -630,12 +635,12 @@ private fun MovieScreen(m: Movie, first: FocusRequester, compact: Boolean) {
             },
         ) {
             PlayButtons(sel, m.watch, m.key, m.title, first, scope)
-            Pill(if (m.watched) "Marcar no vista" else "Marcar vista") { scope.launch { Player.mark(m.key, !m.watched) } }
-            Pill("Buscar en TMDb") {
+            Pill(if (m.watched) t(R.string.mark_unwatched) else t(R.string.mark_watched)) { scope.launch { Player.mark(m.key, !m.watched) } }
+            Pill(t(R.string.search_tmdb)) {
                 val g = guessOf(m.versions.first().path) as? Guess.Movie
                 Nav.open(Level.SearchL(fps, true, g?.title ?: m.title, g?.year ?: m.year.toIntOrNull(), m.key, m.versions.map { versionText(it) + " · " + it.fileName }))
             }
-            if (m.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(fps); Nav.back() } }
+            if (m.manual) Pill(t(R.string.back_to_auto)) { scope.launch { Library.automatic(fps); Nav.back() } }
             SimklLink(m.tmdbId, show = false)
         }
         watchLine(m.watch)?.let { Text(it, color = Fb.AcentoSuave) }
@@ -667,46 +672,46 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         Head(
             s.poster, s.title,
             listOfNotNull(
-                listOfNotNull(s.year.ifEmpty { null }, if (s.rating > 0) "★ %.1f".format(Locale("es"), s.rating) else null).joinToString(" · ").ifEmpty { null },
-                if (s.original.isNotBlank() && s.original != s.title) "Título original: ${s.original}" else null,
-                "${s.episodes.size} capítulos en ${s.seasons.size} temporadas · " + if (s.upToDate) "Al día" else "${s.watchedCount} vistos",
-                if (s.manual) "Corregida a mano" else null,
+                listOfNotNull(s.year.ifEmpty { null }, if (s.rating > 0) "★ %.1f".format(app.flarebelt.Lang.locale(), s.rating) else null).joinToString(" · ").ifEmpty { null },
+                if (s.original.isNotBlank() && s.original != s.title) t(R.string.original_title, s.original) else null,
+                t(R.string.eps_in_seasons, s.episodes.size, s.seasons.size) + if (s.upToDate) t(R.string.caught_up) else tp(R.plurals.watched_m, s.watchedCount, s.watchedCount),
+                if (s.manual) t(R.string.fixed_manually) else null,
             ),
             s.overview, compact,
         ) {
             // Seguir: el último empezado; si no, el primero sin ver.
             val next = s.episodes.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 } ?: s.episodes.firstOrNull { !it.watched }
             if (next != null) {
-                val label = "T${next.season} E${next.number}"
+                val label = t(R.string.se_short, next.season, next.number)
                 val v = bestOf(next.versions)
                 val q = qualityLabel(v)?.let { " · $it" } ?: ""
-                Pill(if (next.started) "Retomar $label$q desde ${clock(next.watch!!.position)}" else "Reproducir $label$q", Modifier.focusRequester(first), strong = true) {
+                Pill(if (next.started) t(R.string.resume_label_from, label, q, clock(next.watch!!.position)) else t(R.string.play_label, label, q), Modifier.focusRequester(first), strong = true) {
                     scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
                 }
             }
-            Pill("Buscar en TMDb", if (next == null) Modifier.focusRequester(first) else Modifier, strong = next == null) {
+            Pill(t(R.string.search_tmdb), if (next == null) Modifier.focusRequester(first) else Modifier, strong = next == null) {
                 val g = guessOf(s.episodes.first().versions.first().path) as? Guess.Episode
                 Nav.open(Level.SearchL(s.fingerprints, false, g?.show ?: s.title, g?.year, s.key))
             }
             // Interruptor «Próximamente» (beta 32): la serie entra en la pantalla Próximamente. Mismo botón, cambia el texto.
-            if (s.tmdbId > 0) Pill(if (app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) "✓ Próximamente" else "Próximamente", Modifier.keep("serie/prox", "serie/aldia")) {
+            if (s.tmdbId > 0) Pill(if (app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) t(R.string.upcoming_check) else t(R.string.upcoming), Modifier.keep("serie/prox", "serie/aldia")) {
                 val on = !app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)
                 app.flarebelt.scan.SoonRepo.toggle(s.tmdbId)
-                Aviso.show(if (on) "Va a aparecer en Próximamente" else "Ya no aparece en Próximamente (salvo que la estés viendo en Simkl)")
+                Aviso.show(if (on) t(R.string.will_show_upcoming) else t(R.string.not_in_upcoming))
             }
             // "Al día" y su "Deshacer" son el mismo botón (si cambiara de tipo, el foco se escapa).
             Pill(
-                when { busy == "todo" -> "Buscando capítulos…"; undo != null -> "Deshacer «Al día»"; else -> "Al día" },
+                when { busy == "todo" -> t(R.string.searching_episodes); undo != null -> t(R.string.undo_caught_up); else -> t(R.string.caught_up) },
                 Modifier.keep("serie/aldia", "serie/orden"),
             ) {
                 val u = undo
                 if (u != null) work("todo") { Player.restore(u); undo = null }
                 else work("todo") {
                     val list = unwatchedAired(s.key, Library.episodesFor(s) { it > 0 }, watches().associateBy { it.key })
-                    if (list.isEmpty()) Player.notice = "Ya está al día: todo lo emitido está visto." else askAll = list
+                    if (list.isEmpty()) Player.notice = t(R.string.all_caught_up) else askAll = list
                 }
             }
-            if (s.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
+            if (s.manual) Pill(t(R.string.back_to_auto)) { scope.launch { Library.automatic(s.fingerprints); Nav.back() } }
             SimklLink(s.tmdbId, show = true)
         }
         StarRow(s.key, s.title, compact)
@@ -720,21 +725,21 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         // Cada temporada y capítulo por su número: si entra uno nuevo, el foco sigue en el mismo (beta 21).
         val all = if (multi) emptyList() else groups.flatMap { (_, l) -> l.map { it.key } }
         if (!multi) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Capítulos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("serie/orden", "serie/aldia", all.firstOrNull())) {
+            Text(t(R.string.episodes), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Pill(if (newest) t(R.string.order_newest) else t(R.string.order_first), Modifier.keep("serie/orden", "serie/aldia", all.firstOrNull())) {
                 ViewPrefs.toggleEpisodeOrder()
             }
         }
         if (!multi) groups.forEach { (season, eps) ->
-            key("T$season") {
+            key(t(R.string.s_short, season)) {
                 val seen = eps.all { it.watched }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Text(if (season == 0) "Especiales" else "Temporada $season", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+                    Text(if (season == 0) t(R.string.specials) else t(R.string.season_n, season), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
                     Pill(
-                        when { busy == "T$season" -> "Marcando…"; seen -> "Marcar temporada no vista"; else -> "Marcar temporada vista" },
+                        when { busy == t(R.string.s_short, season) -> t(R.string.marking); seen -> t(R.string.mark_season_unwatched); else -> t(R.string.mark_season_watched) },
                         Modifier.keep("T$season/marcar", eps.firstOrNull()?.key, "serie/orden"),
                     ) {
-                        work("T$season") {
+                        work(t(R.string.s_short, season)) {
                             val w = watches()
                             if (seen) Player.markMany(watchedInSeason(s.key, season, w), false)
                             else Player.markMany(unwatchedInSeason(s.key, season, Library.episodesFor(s) { it == season }, w.associateBy { it.key }), true)
@@ -753,48 +758,48 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
         if (s.tmdbId > 0 && app.flarebelt.scan.SoonRepo.isPinned(s.tmdbId)) UpcomingSection(s)
         // Carpeta asignada (beta 48): de dónde salen los capítulos, y cómo deshacerlo.
         val rules = app.flarebelt.scan.FolderRepo.forShow(s.tmdbId)
-        if (rules.isNotEmpty()) InfoBox("Carpeta asignada") {
+        if (rules.isNotEmpty()) InfoBox(t(R.string.assigned_folder)) {
             rules.forEach { r ->
                 Text("📁 ${r.sourceName}" + (if (r.dir.isEmpty()) "" else " / " + r.dir.replace("/", " / ")), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             }
-            Text("Lo que entre en esa carpeta pasa solo a esta serie.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-            Pill("Quitar asignación", Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
+            Text(t(R.string.assigned_folder_text), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Pill(t(R.string.remove_assignment), Modifier.padding(top = 6.dp).keep("serie/carpeta", all.lastOrNull(), "serie/orden")) { unassign = rules }
         }
         CastRow(s.tmdbId, movie = false)
         ImagesBox("t${s.tmdbId}", s.tmdbId, false, s.title)
         // Beta 60: quitar la serie entera (opción A de Ber): solo de FlareBelt, sin tocar archivos ni Simkl.
-        InfoBox("Quitar serie") {
-            Text("Saca de la biblioteca los ${s.fingerprints.size} archivos de esta serie. Los archivos quedan en el disco y Simkl no se toca. " +
-                "Un capítulo nuevo que aparezca después entra solo.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-            Pill("Quitar la serie de la biblioteca", Modifier.padding(top = 6.dp).keep("serie/quitar", "serie/carpeta", all.lastOrNull(), "serie/orden")) { quitShow = true }
+        InfoBox(t(R.string.remove_show)) {
+            Text(t(R.string.remove_show_text, s.fingerprints.size) +
+                t(R.string.new_episode_enters), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Pill(t(R.string.remove_show_library), Modifier.padding(top = 6.dp).keep("serie/quitar", "serie/carpeta", all.lastOrNull(), "serie/orden")) { quitShow = true }
         }
-        Text(if (multi) "OK sobre una temporada: ver sus capítulos." else "OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        Text(if (multi) t(R.string.hint_ok_season) else t(R.string.hint_ok_episode), color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
     if (quitShow) Ask(
-        "Se sacan los ${s.fingerprints.size} archivos de «${s.title}». Quedan en el disco y Simkl no se toca.",
-        "Sí, quitar", "No",
-        title = "¿Quitar la serie de la biblioteca?",
-        note = "Para volver a mostrarla: Index → Excluidos.",
+        t(R.string.remove_show_confirm, s.fingerprints.size, s.title),
+        t(R.string.yes_remove), t(R.string.no),
+        title = t(R.string.remove_show_q),
+        note = t(R.string.show_again_hint),
         danger = true,
         onYes = {
             quitShow = false
             val fps = s.fingerprints
             val title = s.title
             Nav.back()
-            app.flarebelt.scan.Remover.excludeShow(fps, title) { Aviso.show("Serie quitada · Volvé a mostrarla en Index → Excluidos") }
+            app.flarebelt.scan.Remover.excludeShow(fps, title) { Aviso.show(t(R.string.show_removed)) }
         },
         onNo = { quitShow = false },
     )
     unassign?.let { rules ->
         Ask(
-            "Los capítulos de esa carpeta vuelven a identificarse solos por el nombre del archivo. Lo visto no se pierde.",
-            "Sí", "No",
-            title = "¿Quitar la asignación de carpeta?",
+            t(R.string.unassign_text),
+            t(R.string.yes), t(R.string.no),
+            title = t(R.string.unassign_q),
             onYes = {
                 unassign = null
                 scope.launch {
                     rules.forEach { Library.unassignFolder(it) }
-                    Aviso.show("Asignación quitada: «${s.title}» vuelve a lo automático")
+                    Aviso.show(t(R.string.unassigned, s.title))
                     Nav.back()
                 }
             },
@@ -803,8 +808,8 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
     }
     askAll?.let { list ->
         Ask(
-            if (list.size == 1) "¿Marcar como visto el capítulo emitido que falta?" else "¿Marcar como vistos los ${list.size} capítulos emitidos que faltan? Se puede deshacer.",
-            "Sí, al día", "Cancelar",
+            if (list.size == 1) t(R.string.mark_missing_one_q) else t(R.string.mark_missing_n_q, list.size),
+            t(R.string.yes_caught_up), t(R.string.cancel),
             onYes = { askAll = null; work("todo") { undo = Player.markMany(list, true) } },
             onNo = { askAll = null },
         )
@@ -828,7 +833,7 @@ private fun seasonPoster(s: Show, season: Int): String =
     SeasonInfos.map[s.tmdbId]?.firstOrNull { it.number == season }?.poster?.ifBlank { null } ?: s.poster
 
 private fun seasonName(n: Int, info: Tmdb.SeasonInfo?) =
-    if (n == 0) "Especiales" else info?.name?.takeIf { it.isNotBlank() && !Regex("(?i)^(temporada|season) \\d+$").matches(it) }?.let { "Temporada $n · $it" } ?: "Temporada $n"
+    if (n == 0) t(R.string.specials) else info?.name?.takeIf { it.isNotBlank() && !Regex("(?i)^(temporada|season) \\d+$").matches(it) }?.let { t(R.string.season_n_dot, n, it) } ?: t(R.string.season_n, n)
 
 /** Nivel 2 de la serie (beta 49): una tarjeta por temporada con su póster y cuánto se vio. OK abre la temporada. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -838,10 +843,10 @@ private fun SeasonCards(s: Show) {
     val infos = SeasonInfos.map[s.tmdbId].orEmpty().associateBy { it.number }
     val newest = ViewPrefs.episodesNewest
     val seasons = s.seasons.let { if (newest) it.reversed() else it }
-    val keys = seasons.map { "T$it" }
+    val keys = seasons.map { t(R.string.s_short, it) }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Temporadas", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-        Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("serie/orden", "serie/aldia", keys.firstOrNull())) {
+        Text(t(R.string.seasons), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+        Pill(if (newest) t(R.string.order_newest) else t(R.string.order_first), Modifier.keep("serie/orden", "serie/aldia", keys.firstOrNull())) {
             ViewPrefs.toggleEpisodeOrder()
         }
     }
@@ -861,7 +866,7 @@ private fun SeasonCards(s: Show) {
                         if (p.isNotBlank()) AsyncImage(Tmdb.poster(p, 185), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         // Beta 90: temporada vista = «Vista» arriba a la izquierda, como en los pósters.
                         if (eps.isNotEmpty() && seen == eps.size) Text(
-                            "Vista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
+                            t(R.string.watched_f1), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
                             modifier = Modifier.align(Alignment.TopStart).background(Fb.Acento, RoundedCornerShape(bottomEnd = 8.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
@@ -870,9 +875,9 @@ private fun SeasonCards(s: Show) {
                         if (seen > 0) Box(Modifier.fillMaxWidth(seen.toFloat() / eps.size.coerceAtLeast(1)).height(4.dp).background(Fb.Acento))
                     }
                     Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Text(if (n == 0) "Especiales" else "Temporada $n", color = Fb.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(if (n == 0) t(R.string.specials) else t(R.string.season_n, n), color = Fb.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
-                            "${eps.size} caps · " + if (seen == eps.size) "vista" else "$seen vistos",
+                            tp(R.plurals.eps_short, eps.size, eps.size) + if (seen == eps.size) "vista" else tp(R.plurals.watched_m, seen, seen),
                             color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                         )
                     }
@@ -898,23 +903,23 @@ private fun SeasonScreen(s: Show, season: Int, first: FocusRequester, compact: B
             info?.poster?.ifBlank { null } ?: s.poster, s.title + " · " + seasonName(season, info),
             listOfNotNull(
                 info?.airDate?.take(4)?.ifBlank { null },
-                "${eps.size} capítulos en el disco · " + if (seen) "Vista" else "${eps.count { it.watched }} vistos",
+                tp(R.plurals.eps_on_disk, eps.size, eps.size) + if (seen) t(R.string.watched_f1) else eps.count { it.watched }.let { tp(R.plurals.watched_m, it, it) },
             ),
             info?.overview.orEmpty(), compact,
         ) {
             val next = eps.filter { it.started }.maxByOrNull { it.watch?.lastPlayed ?: 0 }
                 ?: eps.sortedBy { it.number }.firstOrNull { !it.watched }
             if (next != null) {
-                val label = "T${next.season} E${next.number}"
+                val label = t(R.string.se_short, next.season, next.number)
                 val v = bestOf(next.versions)
                 val q = qualityLabel(v)?.let { " · $it" } ?: ""
-                Pill(if (next.started) "Retomar $label$q desde ${clock(next.watch!!.position)}" else "Reproducir $label$q", Modifier.focusRequester(first), strong = true) {
+                Pill(if (next.started) t(R.string.resume_label_from, label, q, clock(next.watch!!.position)) else t(R.string.play_label, label, q), Modifier.focusRequester(first), strong = true) {
                     scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
                 }
             }
             // Mismo botón para marcar y desmarcar: el foco no se mueve.
             Pill(
-                when { busy -> "Marcando…"; seen -> "Marcar temporada no vista"; else -> "Marcar temporada vista" },
+                when { busy -> t(R.string.marking); seen -> t(R.string.mark_season_unwatched); else -> t(R.string.mark_season_watched) },
                 (if (next == null) Modifier.focusRequester(first) else Modifier).keep("temp/marcar", "temp/orden"),
             ) {
                 if (busy) return@Pill
@@ -927,14 +932,14 @@ private fun SeasonScreen(s: Show, season: Int, first: FocusRequester, compact: B
                     } finally { busy = false }
                 }
             }
-            Pill(if (newest) "Orden: del más nuevo" else "Orden: del primero", Modifier.keep("temp/orden", "temp/marcar", keys.firstOrNull())) {
+            Pill(if (newest) t(R.string.order_newest) else t(R.string.order_first), Modifier.keep("temp/orden", "temp/marcar", keys.firstOrNull())) {
                 ViewPrefs.toggleEpisodeOrder()
             }
         }
         eps.forEachIndexed { i, e ->
             key(e.key) { EpisodeRow(e, Modifier.keep(e.key, keys.getOrNull(i + 1), keys.getOrNull(i - 1)), seasonPoster(s, season)) }
         }
-        Text("OK sobre un capítulo: abrirlo (reproducir, versiones, corregir).", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+        Text(t(R.string.hint_ok_episode), color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -945,11 +950,11 @@ private fun UpcomingSection(s: Show) {
         value = runCatching { Library.upcomingFor(s) }.getOrDefault(emptyList())
     }
     val today = remember { java.time.LocalDate.now() }
-    Text("Próximamente", style = MaterialTheme.typography.titleLarge, color = Fb.Texto2, modifier = Modifier.padding(top = 10.dp))
+    Text(t(R.string.upcoming), style = MaterialTheme.typography.titleLarge, color = Fb.Texto2, modifier = Modifier.padding(top = 10.dp))
     val l = list
     when {
-        l == null -> Text("Buscando en TMDb…", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-        l.isEmpty() -> Text("TMDb todavía no anunció capítulos nuevos.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        l == null -> Text(t(R.string.searching_tmdb), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        l.isEmpty() -> Text(t(R.string.no_new_episodes), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         else -> l.forEach { e ->
             key("prox/${e.season}/${e.episode}") {
                 Text(
@@ -1012,13 +1017,13 @@ private fun EpisodeRow(e: Episode, keep: Modifier, fallback: String = "") {
         }
         Column(Modifier.weight(1f)) {
             Text(
-                "Capítulo ${e.number}" + if (e.name.isNotBlank()) " · ${e.name}" else "",
+                t(R.string.episode_n, e.number) + if (e.name.isNotBlank()) " · ${e.name}" else "",
                 color = if (e.versions.any { it.available }) Fb.Texto else Fb.Empezada, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (e.airDate.isNotBlank()) Text("Estreno: ${dayLabel(e.airDate)}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            if (e.airDate.isNotBlank()) Text(t(R.string.release_date, dayLabel(e.airDate)), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
-        if (qs.isNotEmpty()) Text(qs.joinToString(" · ") + if (e.versions.size > 1) " (${e.versions.size} versiones)" else "", color = Fb.Texto2)
+        if (qs.isNotEmpty()) Text(qs.joinToString(" · ") + if (e.versions.size > 1) t(R.string.versions_suffix, e.versions.size) else "", color = Fb.Texto2)
         watchBadge(e.watch)?.let { Text(it, color = if (e.watched) Fb.AcentoSuave else Fb.Empezada) }
     }
 }
@@ -1030,19 +1035,19 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
     var fix by remember { mutableStateOf(false) }
     // Beta 26: al marcar, ofrece los anteriores; al desmarcar, los siguientes.
     var more by remember(e.key) { mutableStateOf<Pair<Boolean, List<String>>?>(null) }
-    val label = "T${e.season} E${e.number}"
+    val label = t(R.string.se_short, e.season, e.number)
     var pick by remember(e.key) { mutableStateOf(bestOf(e.versions).fingerprint) }
     val sel = e.versions.firstOrNull { it.fingerprint == pick } ?: bestOf(e.versions)
     LaunchedEffect(s.tmdbId) { SeasonInfos.load(s.tmdbId) }
     Screen(e.still.ifBlank { s.backdrop }) {
         Head(
-            seasonPoster(s, e.season), "$label · " + e.name.ifBlank { "Capítulo ${e.number}" },
-            listOfNotNull(s.title, "Temporada ${e.season}", if (e.airDate.isNotBlank()) "Estreno: ${dayLabel(e.airDate)}" else null),
+            seasonPoster(s, e.season), "$label · " + e.name.ifBlank { t(R.string.episode_n, e.number) },
+            listOfNotNull(s.title, t(R.string.season_n, e.season), if (e.airDate.isNotBlank()) t(R.string.release_date, dayLabel(e.airDate)) else null),
             e.overview, compact,
             below = { VersionPicker(e.versions, sel) { pick = it.fingerprint } },
         ) {
             PlayButtons(sel, e.watch, e.key, "${s.title} · $label", first, scope)
-            Pill(if (e.watched) "Marcar no visto" else "Marcar visto") {
+            Pill(if (e.watched) t(R.string.mark_unwatched_m) else t(R.string.mark_watched_m)) {
                 val to = !e.watched
                 scope.launch {
                     Player.mark(e.key, to)
@@ -1054,7 +1059,7 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
                     if (list.isNotEmpty()) more = to to list
                 }
             }
-            Pill("Corregir temporada y capítulo") { fix = true }
+            Pill(t(R.string.fix_season_episode)) { fix = true }
         }
         watchLine(e.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(sel)
@@ -1064,12 +1069,12 @@ private fun EpisodeScreen(s: Show, e: Episode, first: FocusRequester, compact: B
         val n = list.size
         Ask(
             when {
-                to && n == 1 -> "¿Marcar también el capítulo anterior como visto?"
-                to -> "¿Marcar también los $n anteriores como vistos?"
-                n == 1 -> "¿Desmarcar también el capítulo siguiente?"
-                else -> "¿Desmarcar también los $n siguientes?"
+                to && n == 1 -> t(R.string.mark_prev_one_q)
+                to -> t(R.string.mark_prev_n_q, n)
+                n == 1 -> t(R.string.unmark_next_one_q)
+                else -> t(R.string.unmark_next_n_q, n)
             },
-            "Sí, todos", "Solo este",
+            t(R.string.yes_all), t(R.string.only_this),
             onYes = { more = null; scope.launch { Player.markMany(list, to) } },
             onNo = { more = null },
         )
@@ -1094,30 +1099,30 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
     var sure by remember { mutableStateOf<app.flarebelt.scan.Remover.Copy?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
-    InfoBox("Quitar o borrar") {
-        Text("Para la versión elegida arriba: ${versionChip(v, listOf(v))} · ${v.fileName}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+    InfoBox(t(R.string.remove_or_delete)) {
+        Text(t(R.string.for_version, versionChip(v, listOf(v)), v.fileName), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         // Beta 114: en el teléfono no entran los tres en un renglón; bajan al siguiente (antes «Eliminar archivo» quedaba de a una letra).
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp),
         ) {
-            if (notVideo != null) Pill("No es peli ni serie") { scope.launch { notVideo(); Nav.back() } }
-            Pill("Quitar de la biblioteca") { quit = true }
-            Pill(if (checking) "Revisando…" else "Eliminar archivo") {
+            if (notVideo != null) Pill(t(R.string.not_movie_show)) { scope.launch { notVideo(); Nav.back() } }
+            Pill(t(R.string.remove_from_library)) { quit = true }
+            Pill(if (checking) t(R.string.checking) else t(R.string.delete_file)) {
                 if (!checking) scope.launch { checking = true; copies = app.flarebelt.scan.Remover.copies(v.fingerprint); checking = false }
             }
         }
     }
     // Sí / No con el camino de vuelta a la vista, y aviso al terminar (beta 27).
     if (quit) Ask(
-        "${v.fileName}\n\nEl archivo queda en el disco y no se vuelve a agregar al escanear.",
-        "Sí", "No",
-        title = "¿Seguro que querés quitarla de la biblioteca?",
-        note = "Para volver a mostrarla: Index → Excluidos.",
+        t(R.string.remove_file_text, v.fileName),
+        t(R.string.yes), t(R.string.no),
+        title = t(R.string.remove_it_q),
+        note = t(R.string.show_again_hint),
         onYes = {
             quit = false
             scope.launch {
                 app.flarebelt.scan.Remover.exclude(listOf(v.fingerprint), v.fileName)
-                Aviso.show("Quitada · Volvé a mostrarla en Index → Excluidos")
+                Aviso.show(t(R.string.removed_hint))
                 if (last) Nav.back()
             }
         },
@@ -1129,12 +1134,12 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
         LaunchedEffect(list) { kotlinx.coroutines.delay(150); runCatching { cancel.requestFocus() } }
         AlertDialog(
             onDismissRequest = { copies = null }, containerColor = Fb.Superficie, tonalElevation = 0.dp,
-            title = { Text("Eliminar archivo", color = Fb.Texto) },
+            title = { Text(t(R.string.delete_file), color = Fb.Texto) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${v.fileName} · ${humanSize(v.size)}", color = Fb.Texto)
-                    if (list.isEmpty()) Text("No está en ninguna fuente conectada.", color = Fb.Empezada)
-                    else if (list.size > 1) Text("Está en ${list.size} lugares: elegí de cuál borrarlo.", color = Fb.Texto2)
+                    Text(t(R.string.two_dot, v.fileName, humanSize(v.size)), color = Fb.Texto)
+                    if (list.isEmpty()) Text(t(R.string.not_in_connected), color = Fb.Empezada)
+                    else if (list.size > 1) Text(t(R.string.in_n_places, list.size), color = Fb.Texto2)
                     list.forEach { c ->
                         // Beta 92: la fuente en letra normal y la ruta entera abajo, bien chica (antes no entraba).
                         if (c.canDelete) {
@@ -1145,30 +1150,30 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
                                     .glass(RoundedCornerShape(12.dp)).clickable { copies = null; sure = c }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                             ) {
-                                Text("Borrar de $source", color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                Text(t(R.string.delete_from, source), color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                 if (path.isNotBlank()) Text(path, color = Fb.Texto2, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
                             }
                         }
-                        else Text("${c.where}\n${c.why}: no se puede borrar.", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+                        else Text(t(R.string.cant_delete, c.where, c.why), color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRequester(cancel).focusRing()) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { copies = null }, modifier = Modifier.focusRequester(cancel).focusRing()) { Text(t(R.string.cancel)) } },
         )
     }
     // Sí / No con el foco en "No": un OK de más con el control no borra nada (beta 27).
     sure?.let { c ->
         Ask(
-            "Se borra del disco:\n${c.where}\n\nLo visto queda guardado.",
-            "Sí", "No",
-            title = "¿Seguro que querés borrar el archivo?",
-            note = "No se puede deshacer.",
+            t(R.string.delete_disk_text, c.where),
+            t(R.string.yes), t(R.string.no),
+            title = t(R.string.delete_file_q),
+            note = t(R.string.cant_undo),
             danger = true,
             onYes = {
                 sure = null
                 scope.launch {
                     val err = app.flarebelt.scan.Remover.delete(c)
-                    result = err ?: "Listo, se borró."
+                    result = err ?: t(R.string.deleted_done)
                 }
             },
             onNo = { sure = null },
@@ -1181,8 +1186,8 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
             confirmButton = {
                 TextButton(onClick = {
                     result = null
-                    if (r == "Listo, se borró." && last) Nav.back()
-                }, modifier = Modifier.focusRing()) { Text("Entendido") }
+                    if (r == t(R.string.deleted_done) && last) Nav.back()
+                }, modifier = Modifier.focusRing()) { Text(t(R.string.got_it)) }
             },
         )
     }
@@ -1193,10 +1198,10 @@ private fun RemoveBox(v: Version, last: Boolean, notVideo: (suspend () -> Unit)?
 private fun SimklLink(tmdbId: Long, show: Boolean) {
     if (!app.flarebelt.simkl.Simkl.hasId || tmdbId <= 0) return
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    Pill("Ver en Simkl") {
+    Pill(t(R.string.see_simkl)) {
         val url = app.flarebelt.simkl.Simkl.pageUrl(tmdbId, show)
         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-            .onFailure { Player.notice = "No hay navegador en este equipo. La página es: simkl.com" }
+            .onFailure { Player.notice = t(R.string.no_browser_simkl) }
     }
 }
 
@@ -1222,10 +1227,10 @@ private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String,
     val started = w?.started == true
     val playTitle = listOfNotNull(title, q).joinToString(" · ")
     Pill(
-        listOfNotNull(if (started) "Retomar" else "Reproducir", q).joinToString(" ") + if (started) " desde ${clock(w!!.position)}" else "",
+        listOfNotNull(if (started) t(R.string.resume) else t(R.string.play), q).joinToString(" ") + if (started) t(R.string.from_time, clock(w!!.position)) else "",
         Modifier.focusRequester(first), strong = true,
     ) { scope.launch { Player.play(best, key, playTitle) } }
-    if (started) Pill("Desde el principio") { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }
+    if (started) Pill(t(R.string.from_start)) { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }
 }
 
 /** Corregir temporada y capítulo de un archivo. */
@@ -1239,21 +1244,21 @@ private fun EpisodeFix(e: Episode, fps: List<String>, close: () -> Unit) {
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { f.requestFocus() } }
     AlertDialog(
         onDismissRequest = close, containerColor = Fb.Superficie,
-        title = { Text("Corregir capítulo") },
+        title = { Text(t(R.string.fix_episode)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (fps.size > 1) "Se corrigen sus ${fps.size} versiones." else "", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-                ValueRow("Temporada", season, f) { edit = Input("Temporada", season, KeyboardType.Number, false) { season = it } }
-                ValueRow("Capítulo", number) { edit = Input("Capítulo", number, KeyboardType.Number, false) { number = it } }
+                Text(if (fps.size > 1) t(R.string.fix_versions, fps.size) else "", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                ValueRow(t(R.string.season), season, f) { edit = Input(t(R.string.season), season, KeyboardType.Number, false) { season = it } }
+                ValueRow(t(R.string.episode), number) { edit = Input(t(R.string.episode), number, KeyboardType.Number, false) { number = it } }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val sn = season.toIntOrNull(); val ep = number.toIntOrNull()
                 if (sn != null && ep != null) scope.launch { fps.forEach { Library.setEpisode(it, sn, ep) }; close() }
-            }, modifier = Modifier.focusRing()) { Text("Guardar") }
+            }, modifier = Modifier.focusRing()) { Text(t(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = close, modifier = Modifier.focusRing()) { Text(t(R.string.cancel)) } },
     )
     edit?.let { InputDialog(it) { edit = null } }
 }
@@ -1264,14 +1269,14 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
     val v = o.version
     Screen {
         Text(cleanTitle(v.fileName), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-        Text("Carpeta: " + o.folder.ifEmpty { "(raíz de la fuente)" }, color = Fb.Texto2)
+        Text(t(R.string.folder_colon) + o.folder.ifEmpty { t(R.string.source_root) }, color = Fb.Texto2)
         val sug = suggestionOf(o)
         Text(
             when {
-                o.pending -> "Todavía no se buscó en TMDb."
-                o.manual -> "Lo marcaste como «no es peli ni serie»."
-                sug != null -> "TMDb no lo encontró con el nombre exacto, pero hay algo parecido."
-                else -> "TMDb no lo reconoció. Si es una peli o una serie, buscala."
+                o.pending -> t(R.string.not_searched_tmdb)
+                o.manual -> t(R.string.marked_not_movie)
+                sug != null -> t(R.string.tmdb_similar)
+                else -> t(R.string.tmdb_unmatched)
             },
             color = Fb.Texto2,
         )
@@ -1282,10 +1287,10 @@ private fun OtherScreen(o: OtherVideo, first: FocusRequester) {
         if (sug != null) SuggestBox(v, sug, first, inFicha = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PlayButtons(v, o.watch, otherKey(v.fingerprint), cleanTitle(v.fileName), first, scope)
-            Pill("Buscar en TMDb") { openSearch(v) }
-            if (o.manual) Pill("Volver a lo automático") { scope.launch { Library.automatic(listOf(v.fingerprint)) } }
+            Pill(t(R.string.search_tmdb)) { openSearch(v) }
+            if (o.manual) Pill(t(R.string.back_to_auto)) { scope.launch { Library.automatic(listOf(v.fingerprint)) } }
             val k = otherKey(v.fingerprint)
-            Pill(if (o.watch?.watched == true) "Marcar no visto" else "Marcar visto") { scope.launch { Player.mark(k, o.watch?.watched != true) } }
+            Pill(if (o.watch?.watched == true) t(R.string.mark_unwatched_m) else t(R.string.mark_watched_m)) { scope.launch { Player.mark(k, o.watch?.watched != true) } }
         }
         watchLine(o.watch)?.let { Text(it, color = Fb.AcentoSuave) }
         TechPanel(v)
@@ -1336,15 +1341,15 @@ private fun SuggestBox(
             val extra = listOfNotNull(s.original.takeIf { it.isNotBlank() && it != s.title }, s.date.take(4).ifBlank { null }).joinToString(", ")
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    append("¿Es ")
+                    append(t(R.string.is_it_prefix))
                     pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)); append(s.title); pop()
                     if (extra.isNotEmpty()) append(" ($extra)")
-                    append(if (s.movie) "?" else "? (serie)")
+                    append(if (s.movie) "?" else t(R.string.show_q_suffix))
                 },
                 color = Fb.Texto, style = MaterialTheme.typography.titleMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Pill(if (busy) "Guardando…" else "Sí", me, strong = true) {
+                Pill(if (busy) t(R.string.saving) else t(R.string.yes), me, strong = true) {
                     if (busy) return@Pill
                     onAnswer?.invoke()
                     busy = true; error = null
@@ -1352,18 +1357,18 @@ private fun SuggestBox(
                         runCatching { Library.correct(listOf(fp), s.movie, s.id) }
                             .onSuccess { key ->
                                 if (inFicha && Nav.stack.isNotEmpty()) Nav.stack[Nav.stack.lastIndex] = if (s.movie) Level.MovieL(key) else Level.ShowL(key)
-                                Aviso.show("Listo: ${s.title} pasó a ${if (s.movie) "Pelis" else "Series"}" + Library.followed.let { if (it > 0) ", con $it capítulos más" else "" })
+                                Aviso.show(t(R.string.moved_to_section, s.title, t(if (s.movie) R.string.movies else R.string.shows)) + Library.followed.let { if (it > 0) t(R.string.with_more_eps, it) else "" })
                             }
                             .onFailure { error = Library.friendly(it) }
                         busy = false
                     }
                 }
-                Pill("No") {
+                Pill(t(R.string.no)) {
                     onAnswer?.invoke()
                     SuggestRepo.refuse(fp)
                     if (first != null) scope.launch { kotlinx.coroutines.delay(80); runCatching { first.requestFocus() } }
                 }
-                Pill(if (inFicha) "Buscar otra" else "Ver detalles") { if (inFicha) openSearch(v) else Nav.open(Level.OtherL(fp), "c$fp") }
+                Pill(if (inFicha) t(R.string.search_another) else t(R.string.see_details)) { if (inFicha) openSearch(v) else Nav.open(Level.OtherL(fp), "c$fp") }
             }
             error?.let { Text(it, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall) }
         }
@@ -1395,10 +1400,10 @@ private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
     }
     if (list.isEmpty()) {
         Column(Modifier.padding(36.dp)) {
-            Text("Por confirmar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
-            Text("Nada para confirmar. Cuando TMDb no reconoce un video pero encuentra algo parecido, te lo pregunta acá.",
+            Text(t(R.string.to_confirm), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+            Text(t(R.string.confirm_empty),
                 color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
-            OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text("Volver") }
+            OutlinedButton(onClick = { Nav.back() }, modifier = Modifier.padding(top = 16.dp).focusRequester(first).focusRing(RoundedCornerShape(50))) { Text(t(R.string.back)) }
         }
         return
     }
@@ -1409,8 +1414,8 @@ private fun ConfirmScreen(lib: Lib, first: FocusRequester) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item { Text("Por confirmar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-        item { Text("${list.size} videos que TMDb no reconoció con el nombre exacto, pero encontró algo parecido.", color = Fb.Texto2) }
+        item { Text(t(R.string.to_confirm), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+        item { Text(tp(R.plurals.confirm_count, list.size, list.size), color = Fb.Texto2) }
         items(list.size, key = { "c" + list[it].first.version.fingerprint }) { i ->
             val (o, s) = list[i]
             val fp = o.version.fingerprint
@@ -1470,7 +1475,7 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
                 .onSuccess { key ->
                     Nav.back() // sale de la búsqueda
                     // Beta 110: los demás capítulos con el mismo nombre de serie pasaron solos.
-                    Library.followed.let { if (it > 0) Aviso.show("Listo: también pasaron $it capítulos más con ese nombre") }
+                    Library.followed.let { if (it > 0) Aviso.show(t(R.string.also_moved_eps, it)) }
                     // La ficha que estaba abierta pasa a ser la correcta.
                     if (Nav.stack.isNotEmpty()) Nav.stack[Nav.stack.lastIndex] = if (movie) Level.MovieL(key) else Level.ShowL(key)
                 }
@@ -1480,36 +1485,36 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
     }
 
     Screen {
-        Text("Buscar en TMDb", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        Text(t(R.string.search_tmdb), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
         val f = l.folder
         Text(
             when {
-                f != null -> "Qué serie es la carpeta «${f.dir.substringAfterLast('/').ifEmpty { f.sourceName }}»."
-                l.fps.size == 1 -> "Para 1 archivo."
-                else -> "Para ${l.fps.size} archivos."
+                f != null -> t(R.string.which_show_folder, f.dir.substringAfterLast('/').ifEmpty { f.sourceName })
+                l.fps.size == 1 -> t(R.string.for_one_file)
+                else -> t(R.string.for_n_files, l.fps.size)
             },
             color = Fb.Texto2,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                ValueRow("Título", query, first) { edit = Input("Título", query, KeyboardType.Text, false) { query = it; run() } }
+                ValueRow(t(R.string.title), query, first) { edit = Input(t(R.string.title), query, KeyboardType.Text, false) { query = it; run() } }
             }
             Box(Modifier.width(140.dp)) {
-                ValueRow("Año (opcional)", year) { edit = Input("Año", year, KeyboardType.Number, false) { year = it; run() } }
+                ValueRow(t(R.string.year_optional), year) { edit = Input(t(R.string.year), year, KeyboardType.Number, false) { year = it; run() } }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (f == null) listOf(true to "Peli", false to "Serie").forEach { (v, label) ->
-                Pill(if (movie == v) "✓ $label" else label, strong = movie == v) { if (movie != v) { movie = v; hits = null; run() } }
+            if (f == null) listOf(true to t(R.string.movie), false to t(R.string.show)).forEach { (v, label) ->
+                Pill(if (movie == v) t(R.string.check_label, label) else label, strong = movie == v) { if (movie != v) { movie = v; hits = null; run() } }
             }
-            Pill(if (busy) "Buscando…" else "Buscar") { run() }
-            if (f == null) Pill("No es peli ni serie") { scope.launch { Library.markOther(l.fps); Nav.back(); Nav.back() } }
+            Pill(if (busy) t(R.string.searching) else t(R.string.search)) { run() }
+            if (f == null) Pill(t(R.string.not_movie_show)) { scope.launch { Library.markOther(l.fps); Nav.back(); Nav.back() } }
         }
-        if (!Tmdb.hasKey) Text("Esta compilación no tiene clave de TMDb.", color = Fb.Empezada)
+        if (!Tmdb.hasKey) Text(t(R.string.no_tmdb_key), color = Fb.Empezada)
         error?.let { Text(it, color = Fb.Empezada) }
-        if (applying) Text("Guardando…", color = Fb.AcentoSuave)
+        if (applying) Text(t(R.string.saving), color = Fb.AcentoSuave)
         hits?.let { list ->
-            if (list.isEmpty()) Text("No encontré nada. Probá con otro título, sin año o en inglés.", color = Fb.Texto2)
+            if (list.isEmpty()) Text(t(R.string.nothing_found), color = Fb.Texto2)
             list.take(20).forEach { h -> HitCard(h) { if (l.fps.size > 1 && movie) scopeAsk = h else choose(h, l.fps) } }
         }
     }
@@ -1517,19 +1522,19 @@ private fun SearchScreen(l: Level.SearchL, first: FocusRequester) {
     scopeAsk?.let { h ->
         AlertDialog(
             onDismissRequest = { scopeAsk = null }, containerColor = Fb.Superficie,
-            title = { Text("¿Para cuáles?") },
+            title = { Text(t(R.string.for_which_q)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Esta peli tiene ${l.fps.size} versiones. ¿Paso todas a «${h.title}» o solo una?", color = Fb.Texto2)
+                    Text(t(R.string.versions_move_q, l.fps.size, h.title), color = Fb.Texto2)
                     l.fps.forEachIndexed { i, fp ->
                         TextButton(onClick = { scopeAsk = null; choose(h, listOf(fp)) }, modifier = Modifier.fillMaxWidth().focusRing()) {
-                            Text("Solo: " + (l.labels.getOrNull(i) ?: "versión ${i + 1}"), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(t(R.string.only_colon) + (l.labels.getOrNull(i) ?: t(R.string.version_n, i + 1)), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { scopeAsk = null; choose(h, l.fps) }, modifier = Modifier.focusRing()) { Text("Todas") } },
-            dismissButton = { TextButton(onClick = { scopeAsk = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { scopeAsk = null; choose(h, l.fps) }, modifier = Modifier.focusRing()) { Text(t(R.string.all_f)) } },
+            dismissButton = { TextButton(onClick = { scopeAsk = null }, modifier = Modifier.focusRing()) { Text(t(R.string.cancel)) } },
         )
     }
 }
@@ -1555,60 +1560,60 @@ private fun FolderScreen(l: Level.FolderL, first: FocusRequester) {
     val ignored = p.orEmpty().filter { rule.seasons[it.item.sub] == -1 }
 
     Screen {
-        Text("Asignar carpeta", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        Text(t(R.string.assign_folder), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
         Text("📁 ${rule.sourceName}" + (if (rule.dir.isEmpty()) "" else " / " + rule.dir.replace("/", " / ")) + "  →  " + rule.title, color = Fb.Texto2)
         when {
-            p == null -> Text("Leyendo la carpeta…", color = Fb.Texto2)
-            p.isEmpty() -> Text("No hay videos indexados en esta carpeta. Escaneá la fuente y volvé a probar.", color = Fb.Empezada)
-            else -> Text("${ok.size} capítulos en ${ok.map { it.item.season }.distinct().size} temporadas" +
-                (if (pending.isNotEmpty()) " · ${pending.size} carpetas sin temporada" else "") +
-                (if (noNumber.isNotEmpty()) " · ${noNumber.size} sin número" else ""), color = Fb.Texto)
+            p == null -> Text(t(R.string.reading_folder), color = Fb.Texto2)
+            p.isEmpty() -> Text(t(R.string.no_indexed_folder), color = Fb.Empezada)
+            else -> Text(t(R.string.eps_in_seasons_plain, ok.size, ok.map { it.item.season }.distinct().size) +
+                (if (pending.isNotEmpty()) t(R.string.folders_no_season, pending.size) else "") +
+                (if (noNumber.isNotEmpty()) t(R.string.without_number, noNumber.size) else ""), color = Fb.Texto)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (ok.isNotEmpty()) Pill(if (applying) "Aplicando…" else "Aplicar (${ok.size} capítulos)", Modifier.focusRequester(first), strong = true) {
+            if (ok.isNotEmpty()) Pill(if (applying) t(R.string.applying) else t(R.string.apply_eps, ok.size), Modifier.focusRequester(first), strong = true) {
                 if (applying) return@Pill
                 applying = true
                 scope.launch {
                     runCatching { Library.assignFolder(rule) }
-                        .onSuccess { n -> Aviso.show("Listo: $n capítulos pasaron a ${rule.title}"); Nav.back() }
-                        .onFailure { Aviso.show("No se pudo: ${Library.friendly(it)}") }
+                        .onSuccess { n -> Aviso.show(t(R.string.eps_moved_to, n, rule.title)); Nav.back() }
+                        .onFailure { Aviso.show(t(R.string.couldnt, Library.friendly(it))) }
                     applying = false
                 }
             }
-            Pill("Cancelar", if (ok.isEmpty()) Modifier.focusRequester(first) else Modifier) { Nav.back() }
+            Pill(t(R.string.cancel), if (ok.isEmpty()) Modifier.focusRequester(first) else Modifier) { Nav.back() }
         }
-        if (pending.isNotEmpty()) InfoBox("Carpetas sin número de temporada") {
+        if (pending.isNotEmpty()) InfoBox(t(R.string.folders_no_season_title)) {
             pending.forEach { sub ->
                 key(sub) {
                     val n = p.orEmpty().count { it.item.sub == sub }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                        Text("📁 $sub · $n archivos", color = Fb.Texto, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Pill("Es la temporada…") {
-                            edit = Input("Temporada de «$sub» (0 = especiales)", "", KeyboardType.Number, false) { v ->
+                        Text(t(R.string.folder_files, sub, n), color = Fb.Texto, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Pill(t(R.string.is_season)) {
+                            edit = Input(t(R.string.season_of, sub), "", KeyboardType.Number, false) { v ->
                                 v.trim().toIntOrNull()?.takeIf { it in 0..99 }?.let { rule = rule.copy(seasons = rule.seasons + (sub to it)); refocus() }
                             }
                         }
-                        Pill("Ignorar") { rule = rule.copy(seasons = rule.seasons + (sub to -1)); refocus() }
+                        Pill(t(R.string.ignore)) { rule = rule.copy(seasons = rule.seasons + (sub to -1)); refocus() }
                     }
                 }
             }
         }
-        if (ok.isNotEmpty()) InfoBox("Lo que va a quedar") {
+        if (ok.isNotEmpty()) InfoBox(t(R.string.result_preview)) {
             ok.groupBy { it.item.season!! }.toSortedMap().forEach { (season, l) ->
                 val eps = l.map { it.item.episode!! }
                 val dup = eps.size - eps.distinct().size
                 Text(
-                    (if (season == 0) "Especiales" else "Temporada $season") + ": ${eps.distinct().size} caps (${eps.min()}–${eps.max()})" +
-                        (if (dup > 0) " · $dup repetidos (quedan como versiones)" else ""),
+                    (if (season == 0) t(R.string.specials) else t(R.string.season_n, season)) + t(R.string.eps_range, eps.distinct().size, eps.min(), eps.max()) +
+                        (if (dup > 0) t(R.string.dups_versions, dup) else ""),
                     color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
-        if (noNumber.isNotEmpty()) InfoBox("Sin número de capítulo (quedan como están)") {
+        if (noNumber.isNotEmpty()) InfoBox(t(R.string.no_ep_number)) {
             noNumber.take(12).forEach { Text(it.item.path.substringAfterLast('/'), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (noNumber.size > 12) Text("y ${noNumber.size - 12} más", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            if (noNumber.size > 12) Text(t(R.string.and_n_more, noNumber.size - 12), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
-        if (ignored.isNotEmpty()) Text("Se ignoran ${ignored.size} archivos de carpetas marcadas «Ignorar».", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+        if (ignored.isNotEmpty()) Text(t(R.string.ignored_files, ignored.size), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
     }
     edit?.let { InputDialog(it) { edit = null; refocus() } }
 }
@@ -1628,7 +1633,7 @@ private fun HitCard(h: Tmdb.Hit, onClick: () -> Unit) {
             Text(h.title + if (h.date.length >= 4) " (${h.date.take(4)})" else "", color = Fb.Texto, fontWeight = FontWeight.SemiBold)
             if (h.original.isNotBlank() && h.original != h.title) Text(h.original, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             if (h.overview.isNotBlank()) Text(h.overview, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (h.date.isNotBlank()) Text("Estreno: " + fecha(h.date), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            if (h.date.isNotBlank()) Text(t(R.string.release_colon) + fecha(h.date), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -1669,7 +1674,7 @@ private fun CastRow(tmdbId: Long, movie: Boolean) {
     LaunchedEffect(k) { Extras.loadCast(tmdbId, movie) }
     val list = Extras.cast[k].orEmpty()
     if (list.isEmpty()) return
-    Text("Reparto", style = MaterialTheme.typography.titleMedium, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
+    Text(t(R.string.cast), style = MaterialTheme.typography.titleMedium, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         items(list.size, key = { list[it].id }) { i ->
             val p = list[i]
@@ -1695,15 +1700,15 @@ private fun CastRow(tmdbId: Long, movie: Boolean) {
 private fun ImagesBox(key: String, tmdbId: Long, movie: Boolean, title: String) {
     if (tmdbId <= 0) return
     val art = app.flarebelt.scan.ArtRepo.flow.collectAsState().value[key]
-    InfoBox("Imágenes") {
+    InfoBox(t(R.string.images)) {
         Text(
-            if (art == null) "Póster y fondo de TMDb. Podés elegir otros (por ejemplo, el póster en castellano)."
-            else "Elegiste " + listOfNotNull(if (art.poster.isNotBlank()) "el póster" else null, if (art.backdrop.isNotBlank()) "el fondo" else null).joinToString(" y ") + " a mano.",
+            if (art == null) t(R.string.images_text)
+            else t(R.string.you_chose) + listOfNotNull(if (art.poster.isNotBlank()) t(R.string.the_poster) else null, if (art.backdrop.isNotBlank()) t(R.string.the_backdrop) else null).joinToString(" y ") + t(R.string.by_hand),
             color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Pill("Elegir póster", Nav.mark("img/p/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, false, title), "img/p/$key") }
-            Pill("Elegir fondo", Nav.mark("img/b/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, true, title), "img/b/$key") }
+            Pill(t(R.string.choose_poster), Nav.mark("img/p/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, false, title), "img/p/$key") }
+            Pill(t(R.string.choose_backdrop), Nav.mark("img/b/$key")) { Nav.open(Level.ImagesL(key, tmdbId, movie, true, title), "img/b/$key") }
         }
     }
 }
@@ -1718,21 +1723,21 @@ private fun ImagesScreen(l: Level.ImagesL, first: FocusRequester) {
     val chosen = if (l.backdrop) art?.backdrop.orEmpty() else art?.poster.orEmpty()
     fun pick(path: String) {
         if (l.backdrop) app.flarebelt.scan.ArtRepo.set(l.key, backdrop = path) else app.flarebelt.scan.ArtRepo.set(l.key, poster = path)
-        Aviso.show(if (path.isEmpty()) "Vuelve el de TMDb" else if (l.backdrop) "Fondo elegido" else "Póster elegido")
+        Aviso.show(if (path.isEmpty()) t(R.string.tmdb_back) else if (l.backdrop) t(R.string.backdrop_chosen) else t(R.string.poster_chosen))
         Nav.back()
     }
     Screen {
-        Text((if (l.backdrop) "Elegir fondo" else "Elegir póster") + " · ${l.title}", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+        Text((if (l.backdrop) t(R.string.choose_backdrop) else t(R.string.choose_poster)) + " · ${l.title}", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
         Text(
             when {
-                imgs == null -> "Buscando en TMDb…"
-                list.isEmpty() -> "TMDb no tiene otras imágenes para elegir."
-                else -> "${list.size} de TMDb" + if (!l.backdrop) ", primero las en castellano." else ", primero las sin texto."
+                imgs == null -> t(R.string.searching_tmdb)
+                list.isEmpty() -> t(R.string.no_other_images)
+                else -> t(R.string.n_from_tmdb, list.size) + if (!l.backdrop) t(R.string.spanish_first) else t(R.string.textless_first)
             },
             color = Fb.Texto2,
         )
         // Siempre está (con la lista cargando o vacía): el foco arranca acá y nunca se queda sin dónde estar.
-        Pill(if (chosen.isEmpty()) "✓ El de TMDb" else "Volver al de TMDb", Modifier.focusRequester(first)) { pick("") }
+        Pill(if (chosen.isEmpty()) t(R.string.tmdb_check) else t(R.string.back_to_tmdb), Modifier.focusRequester(first)) { pick("") }
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             list.forEach { path ->
                 val on = path == chosen
@@ -1772,20 +1777,20 @@ private fun PersonScreen(l: Level.PersonL, lib: Lib, first: FocusRequester, comp
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(l.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
                     Text(
-                        if (c == null) "Buscando en TMDb…" else "${movies.size} pelis y ${shows.size} series en el disco",
+                        if (c == null) t(R.string.searching_tmdb) else t(R.string.movies_shows_disk, movies.size, shows.size),
                         color = Fb.Texto2,
                     )
                     // Siempre está: el foco arranca acá (las carátulas llegan después).
-                    Pill("Volver", Modifier.focusRequester(first)) { Nav.back() }
+                    Pill(t(R.string.back), Modifier.focusRequester(first)) { Nav.back() }
                 }
             }
         }
         if (movies.isNotEmpty()) {
-            item(key = "hp") { Text("Pelis", style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
+            item(key = "hp") { Text(t(R.string.movies), style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
             posterGrid(movies, cols, { "pp/" + it.key }, "gm") { m, mod -> MoviePoster(m, mod) }
         }
         if (shows.isNotEmpty()) {
-            item(key = "hs") { Text("Series", style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
+            item(key = "hs") { Text(t(R.string.shows), style = MaterialTheme.typography.titleLarge, color = Fb.Texto) }
             posterGrid(shows, cols, { "ps/" + it.key }, "gs") { x, mod -> ShowPoster(x, mod) }
         }
     }
@@ -1794,8 +1799,8 @@ private fun PersonScreen(l: Level.PersonL, lib: Lib, first: FocusRequester, comp
 
 /** Las palabras de Simkl para cada puntaje. */
 private fun starWord(n: Int) = when (n) {
-    10 -> "Obra maestra"; 9 -> "Excelente"; 8 -> "Muy buena"; 7 -> "Buena"; 6 -> "Está bien"
-    5 -> "Regular"; 4 -> "Mala"; 3 -> "Muy mala"; 2 -> "Horrible"; else -> "Pésima"
+    10 -> t(R.string.r10); 9 -> t(R.string.r9); 8 -> t(R.string.r8); 7 -> t(R.string.r7); 6 -> t(R.string.r6)
+    5 -> t(R.string.r5); 4 -> t(R.string.r4); 3 -> t(R.string.r3); 2 -> t(R.string.r2); else -> t(R.string.r1)
 }
 
 /**
@@ -1812,7 +1817,7 @@ private fun StarRow(key: String, title: String, compact: Boolean) {
     val gold = Color(0xFFFFC94D)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "Tu puntaje" + if (shown > 0) ":  $shown · ${starWord(shown)}" else ":  sin puntuar",
+            t(R.string.your_rating) + if (shown > 0) ":  $shown · ${starWord(shown)}" else t(R.string.not_rated),
             color = if (preview > 0) Fb.AcentoSuave else Fb.Texto2,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
@@ -1828,7 +1833,7 @@ private fun StarRow(key: String, title: String, compact: Boolean) {
                             else {
                                 app.flarebelt.simkl.Ratings.rate(key, n)
                                 app.flarebelt.simkl.Simkl.rated()
-                                Aviso.show("Tu puntaje: $n · ${starWord(n)}")
+                                Aviso.show(t(R.string.your_rating_n, n, starWord(n)))
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -1844,9 +1849,9 @@ private fun StarRow(key: String, title: String, compact: Boolean) {
         }
     }
     if (ask) Ask(
-        title, "Sacarlo", "Dejarlo",
-        title = "¿Sacar tu puntaje?",
-        onYes = { ask = false; app.flarebelt.simkl.Ratings.rate(key, 0); app.flarebelt.simkl.Simkl.rated(); Aviso.show("Puntaje sacado") },
+        title, t(R.string.remove_it), t(R.string.keep_it),
+        title = t(R.string.remove_rating_q),
+        onYes = { ask = false; app.flarebelt.simkl.Ratings.rate(key, 0); app.flarebelt.simkl.Simkl.rated(); Aviso.show(t(R.string.rating_removed)) },
         onNo = { ask = false },
     )
 }

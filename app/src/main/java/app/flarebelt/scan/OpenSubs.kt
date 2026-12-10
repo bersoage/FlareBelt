@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,11 +108,11 @@ object OpenSubs {
                 tokenAt = System.currentTimeMillis()
                 j.optString("base_url").takeIf { it.isNotBlank() }?.let { base = "https://$it/api/v1/" }
                 j.optJSONObject("user")?.let { u ->
-                    note("Conectado como $user · ${u.optInt("allowed_downloads")} descargas por día" + if (u.optBoolean("vip")) " (VIP)" else "")
+                    note(t(R.string.os_connected_as, user, u.optInt("allowed_downloads")) + if (u.optBoolean("vip")) t(R.string.vip) else "")
                 }
             }
-            401, 400 -> { note("Usuario o contraseña mal."); throw Failure("OpenSubtitles no aceptó el usuario o la contraseña (Ajustes › Subtítulos online).") }
-            else -> throw Failure("OpenSubtitles no responde ($code). Probá más tarde.")
+            401, 400 -> { note(t(R.string.bad_login_short)); throw Failure(t(R.string.os_bad_login)) }
+            else -> throw Failure(t(R.string.os_noresp, code))
         }
     }
 
@@ -117,7 +120,7 @@ object OpenSubs {
 
     /** Busca para la huella [fp] en los idiomas [langs]. Primero los que coinciden con el archivo exacto. */
     suspend fun search(fp: String, langs: List<String>): List<Result> = withContext(Dispatchers.IO) {
-        if (!configured) throw Failure("Esta versión no tiene la clave de OpenSubtitles.")
+        if (!configured) throw Failure(t(R.string.os_no_key))
         login()
         val q = sortedMapOf<String, String>()
         q["languages"] = langs.map { it.lowercase() }.distinct().sorted().joinToString(",").ifBlank { "es" }
@@ -135,7 +138,7 @@ object OpenSubs {
         val params = q.entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8").replace("%2C", ",") }
         val (code, j) = call("GET", "subtitles?$params")
         if (code == 401 && token != null) { token = null; login(); return@withContext search(fp, langs) }
-        if (code != 200) throw Failure("OpenSubtitles contestó $code: ${j.optString("message").ifBlank { j.optString("errors") }}")
+        if (code != 200) throw Failure(t(R.string.os_replied, code, j.optString("message").ifBlank { j.optString("errors") }))
         val data = j.optJSONArray("data") ?: JSONArray()
         (0 until data.length()).mapNotNull { i ->
             val a = data.optJSONObject(i)?.optJSONObject("attributes") ?: return@mapNotNull null
@@ -170,17 +173,17 @@ object OpenSubs {
         val (code, j) = call("POST", "download", JSONObject().put("file_id", r.fileId))
         if (code == 401 && token != null) { token = null; login(); return@withContext download(fp, r) }
         if (code == 406 || code == 429) {
-            val reset = j.optString("reset_time").ifBlank { "mañana" }
-            note("Se terminaron las descargas de hoy. Se renuevan en $reset.")
+            val reset = j.optString("reset_time").ifBlank { t(R.string.tomorrow) }
+            note(t(R.string.os_quota, reset))
             throw Failure(
-                "Se terminaron las descargas de hoy (se renuevan en $reset)." +
-                    if (user.isBlank()) " Con tu cuenta de OpenSubtitles (Ajustes › Subtítulos online) son 20 por día." else ""
+                t(R.string.os_quota2, reset) +
+                    if (user.isBlank()) t(R.string.os_quota_account) else ""
             )
         }
-        if (code != 200) throw Failure("OpenSubtitles no dejó bajarlo ($code): ${j.optString("message")}")
-        val link = j.optString("link").ifBlank { throw Failure("OpenSubtitles no mandó el archivo.") }
+        if (code != 200) throw Failure(t(R.string.os_denied_download, code, j.optString("message")))
+        val link = j.optString("link").ifBlank { throw Failure(t(R.string.os_no_file)) }
         j.optInt("remaining", -1).takeIf { it >= 0 }?.let { left ->
-            note((if (user.isNotBlank()) "Conectado como $user · " else "Sin cuenta · ") + "te quedan $left descargas hoy")
+            note((if (user.isNotBlank()) t(R.string.signed_in_as, user) else t(R.string.no_account_dot)) + t(R.string.downloads_left, left))
         }
         val bytes = (URL(link).openConnection() as HttpURLConnection).run {
             connectTimeout = 10_000; readTimeout = 30_000
@@ -206,7 +209,7 @@ object OpenSubs {
                     fs.read(path, 0, minOf(bytes.size, 64)).size == minOf(bytes.size, 64)
                 }
             }.getOrDefault(false)
-            if (ok) { Library.forgetSubs(fp); saves++; return "Listo, se guardó junto al video:\n$name" }
+            if (ok) { Library.forgetSubs(fp); saves++; return t(R.string.sub_saved_next, name) }
         }
         // Beta 70: la carpeta del video no dejó. Documentos (directo o por la vía de Android para archivos) y, si
         // tampoco, la carpeta propia de FlareBelt, que siempre deja: la descarga ya se gastó, no se puede perder.
@@ -215,13 +218,13 @@ object OpenSubs {
         val docs = File(Backup.localDir(), "Subtitulos")
         val (file, where) = runCatching { docs.mkdirs(); File(docs, name).also { it.writeBytes(bytes) } to "Documentos/FlareBelt/Subtitulos" }
             .recoverCatching { File(docs, name).also { writeByMediaStore(name, bytes); check(it.isFile) } to "Documentos/FlareBelt/Subtitulos" }
-            .recoverCatching { File(app.getExternalFilesDir(null), "Subtitulos").apply { mkdirs() }.let { File(it, name) }.also { it.writeBytes(bytes) } to "la memoria de FlareBelt" }
-            .getOrElse { throw Failure("No se pudo guardar el subtítulo en ningún lado (${it.message}).") }
+            .recoverCatching { File(app.getExternalFilesDir(null), "Subtitulos").apply { mkdirs() }.let { File(it, name) }.also { it.writeBytes(bytes) } to t(R.string.fb_storage) }
+            .getOrElse { throw Failure(t(R.string.sub_save_failed, it.message)) }
         val list = (saved.getString(fp, "") ?: "").split('\n').filter { it.isNotBlank() && it.substringBefore('|').substringAfterLast('/') != name }
         saved.edit().putString(fp, (list + "${file.absolutePath}|$lang").joinToString("\n")).apply()
         ExtSubsRepo.putAll(mapOf(fp to ((ExtSubsRepo.langs(fp) ?: emptySet()) + lang)))
         Library.forgetSubs(fp); saves++
-        return "Listo, se guardó en $where\n(la carpeta del video no deja escribir)."
+        return t(R.string.sub_saved_in, where)
     }
 
     /** Android 10+ sin permiso de «todos los archivos»: se crea el archivo por MediaStore en Documentos/FlareBelt/Subtitulos. */
@@ -231,8 +234,8 @@ object OpenSubs {
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/FlareBelt/Subtitulos/")
         }
-        val uri = app.contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external"), v) ?: throw IOException("Android no creó el archivo")
-        app.contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) } ?: throw IOException("Android no dejó escribir")
+        val uri = app.contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external"), v) ?: throw IOException(t(R.string.android_no_create))
+        app.contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) } ?: throw IOException(t(R.string.android_no_write))
     }
 
     /** Los subtítulos guardados en Documentos para [fp] que siguen ahí: archivo e idioma. */

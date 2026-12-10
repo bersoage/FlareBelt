@@ -1,5 +1,8 @@
 package app.flarebelt.tmdb
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import app.flarebelt.BuildConfig
 import org.json.JSONObject
 import java.io.IOException
@@ -20,7 +23,7 @@ object Tmdb {
     val hasKey get() = BuildConfig.TMDB_API_KEY.isNotBlank()
 
     /** La clave no sirve (TMDb contestó 401). */
-    class BadKey : IOException("TMDb no acepta la clave")
+    class BadKey : IOException(t(R.string.tmdb_key_rejected))
 
     data class Hit(val id: Long, val title: String, val original: String, val date: String, val popularity: Double, val poster: String = "", val overview: String = "")
 
@@ -295,10 +298,10 @@ object Tmdb {
                     401 -> throw BadKey()
                     404 -> return JSONObject()
                     429, in 500..599 -> {
-                        last = IOException("TMDb contestó $code")
+                        last = IOException(t(R.string.tmdb_replied, code))
                         Thread.sleep((c.getHeaderField("Retry-After")?.toLongOrNull() ?: (attempt + 1L)) * 1000)
                     }
-                    else -> throw IOException("TMDb contestó $code")
+                    else -> throw IOException(t(R.string.tmdb_replied, code))
                 }
             } catch (e: BadKey) {
                 throw e
@@ -308,6 +311,6 @@ object Tmdb {
                 c.disconnect()
             }
         }
-        throw last ?: IOException("TMDb no responde")
+        throw last ?: IOException(t(R.string.tmdb_noresp))
     }
 }

@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,10 +105,10 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
         }
         lib.shows.forEach { s ->
             s.episodes.forEach { e ->
-                e.versions.forEach { m[it.fingerprint] = Known("${s.title} T${e.season}E${e.number}", s.poster, Level.EpisodeL(s.key, e.season, e.number)) }
+                e.versions.forEach { m[it.fingerprint] = Known(t(R.string.show_se, s.title, e.season, e.number), s.poster, Level.EpisodeL(s.key, e.season, e.number)) }
             }
         }
-        lib.others.forEach { o -> m[o.version.fingerprint] = Known("Otro video", "", Level.OtherL(o.version.fingerprint)) }
+        lib.others.forEach { o -> m[o.version.fingerprint] = Known(t(R.string.other_video), "", Level.OtherL(o.version.fingerprint)) }
         m
     }
 
@@ -126,7 +129,7 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                         },
                     )
                 }
-                .onFailure { error = "No se pudo leer «${e.name}»: ${Library.friendly(it)}" }
+                .onFailure { error = t(R.string.cant_read_named, e.name, Library.friendly(it)) }
             busy = null
         }
     }
@@ -140,22 +143,22 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Explorar", style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
+                Text(t(R.string.explore), style = MaterialTheme.typography.headlineLarge, color = Fb.Texto)
                 Text("📁  " + l.name + (if (l.dir.isEmpty()) "" else " / " + l.dir.replace("/", " / ")), color = Fb.Texto2)
                 val d = data
                 when {
-                    d == null -> Text("Leyendo la carpeta…", color = Fb.Texto2)
-                    d.offline -> Text("Fuente desconectada (${d.error}). Se ve lo que sabe el índice; no se borra nada.", color = Fb.Empezada)
-                    entries.isEmpty() -> Text("Carpeta vacía.", color = Fb.Texto2)
+                    d == null -> Text(t(R.string.reading_folder), color = Fb.Texto2)
+                    d.offline -> Text(t(R.string.explore_offline, d.error), color = Fb.Empezada)
+                    entries.isEmpty() -> Text(t(R.string.empty_folder), color = Fb.Texto2)
                     else -> {
                         val dirs = entries.count { it.dir }
                         val vids = entries.filter { it.video }
                         val sin = vids.count { it.fingerprint == null }
                         Text(
                             listOfNotNull(
-                                if (dirs > 0) "$dirs carpetas" else null,
-                                "${vids.size} videos",
-                                if (sin > 0) "$sin sin indexar" else null,
+                                if (dirs > 0) t(R.string.folders_n, dirs) else null,
+                                t(R.string.videos_n, vids.size),
+                                if (sin > 0) t(R.string.unindexed_n, sin) else null,
                             ).joinToString(" · "),
                             color = Fb.Texto2,
                         )
@@ -164,9 +167,9 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                 error?.let { Text(it, color = Fb.Empezada) }
                 // Beta 57: volver a escanear solo esta carpeta. Mismo botón mientras escanea (solo cambia el texto: el foco no se mueve).
                 val run = Library.runs[l.sourceId]
-                Pill(if (run?.running == true) "Escaneando…" else "Volver a escanear esta carpeta", me = Modifier.keep("x/escanear", "x/serie")) {
+                Pill(if (run?.running == true) t(R.string.scanning) else t(R.string.rescan_folder), me = Modifier.keep("x/escanear", "x/serie")) {
                     if (run?.running == true) return@Pill
-                    if (!Library.scanFolder(l.sourceId, l.name, l.dir)) Aviso.show("Esa fuente ya se está escaneando: esperá a que termine.")
+                    if (!Library.scanFolder(l.sourceId, l.name, l.dir)) Aviso.show(t(R.string.already_scanning))
                 }
                 if (run?.running == true) Text(run.detail, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
                 else Library.folderLines[l.sourceId]?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
@@ -174,10 +177,10 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                 if (l.dir.isNotEmpty()) {
                     val r = FolderRepo.ruleFor(l.sourceId, l.dir + "/x")
                     if (r != null) {
-                        Text("📺 Asignada a ${r.title}" + (if (r.dir != l.dir) " (desde «${r.dir.substringAfterLast('/')}»)" else ""), color = Fb.AcentoSuave)
-                        if (r.dir == l.dir) Pill("Revisar asignación", me = Nav.mark("x/serie")) { Nav.open(Level.FolderL(r), "x/serie") }
+                        Text(t(R.string.assigned_to, r.title) + (if (r.dir != l.dir) t(R.string.from_dir, r.dir.substringAfterLast('/')) else ""), color = Fb.AcentoSuave)
+                        if (r.dir == l.dir) Pill(t(R.string.review_assignment), me = Nav.mark("x/serie")) { Nav.open(Level.FolderL(r), "x/serie") }
                     } else {
-                        Pill("Es una serie", me = Nav.mark("x/serie")) {
+                        Pill(t(R.string.is_a_show), me = Nav.mark("x/serie")) {
                             val folder = l.dir.substringAfterLast('/')
                             val year = Regex("""(?<!\d)((?:19|20)\d{2})(?!\d)""").find(folder)?.groupValues?.get(1)?.toIntOrNull()
                             Nav.open(
@@ -191,7 +194,7 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
                     }
                 }
                 // Mientras lee, algo tiene que tener el foco.
-                if (d == null || entries.isEmpty()) Pill("Volver", me = Modifier.focusRequester(first)) { Nav.back() }
+                if (d == null || entries.isEmpty()) Pill(t(R.string.back), me = Modifier.focusRequester(first)) { Nav.back() }
             }
         }
         items(entries.size, key = { "x/" + entries[it].path }) { i ->
@@ -215,17 +218,17 @@ fun ExploreScreen(l: Level.ExploreL, lib: Lib, first: FocusRequester) {
 
     ask?.let { e ->
         Ask(
-            "Vuelve a la biblioteca como estaba (con lo visto y todo).", "Sí", "No",
+            t(R.string.back_to_library_text), t(R.string.yes), t(R.string.no),
             onYes = {
                 ask = null
                 scope.launch {
                     e.fingerprint?.let { Remover.include(it) }
-                    Aviso.show("«${cleanTitle(e.name)}» volvió a la biblioteca")
+                    Aviso.show(t(R.string.back_in_library, cleanTitle(e.name)))
                     refresh++
                 }
             },
             onNo = { ask = null },
-            title = "¿Querés sacarlo de Excluidos?",
+            title = t(R.string.unexclude_q),
         )
     }
 }
@@ -258,12 +261,12 @@ private fun ExploreRow(e: Entry, k: Known?, isOut: Boolean, loading: Boolean, me
             )
             val sub = when {
                 e.dir -> null
-                loading -> "Leyendo el archivo…"
-                isOut -> "Quitado de la biblioteca · tocá para volver a mostrarlo"
+                loading -> t(R.string.reading_file)
+                isOut -> t(R.string.removed_tap)
                 k != null -> k.label + " · " + humanSize(e.size)
-                e.video && e.fingerprint == null -> "No está en la biblioteca · tocá para buscarlo en TMDb · " + humanSize(e.size)
-                e.video -> "Indexado, identificando… · " + humanSize(e.size)
-                else -> "No es video · " + humanSize(e.size)
+                e.video && e.fingerprint == null -> t(R.string.not_in_lib_tap) + humanSize(e.size)
+                e.video -> t(R.string.indexed_matching) + humanSize(e.size)
+                else -> t(R.string.not_video) + humanSize(e.size)
             }
             if (sub != null) Text(
                 sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,

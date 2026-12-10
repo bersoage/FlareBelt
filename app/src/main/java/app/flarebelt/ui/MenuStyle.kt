@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,8 +122,8 @@ fun MenuLibrary(movies: Int, shows: Int) {
         Row(Modifier.padding(top = 18.dp, start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(androidx.compose.material.icons.Icons.Filled.Storage, null, tint = Fb.Texto2, modifier = Modifier.size(26.dp))
             Column(Modifier.padding(start = 14.dp)) {
-                Text("Biblioteca", color = Fb.Texto, style = MaterialTheme.typography.bodySmall)
-                Text("$movies pelis · $shows series", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                Text(t(R.string.library), color = Fb.Texto, style = MaterialTheme.typography.bodySmall)
+                Text(t(R.string.movies_shows_count, movies, shows), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

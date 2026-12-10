@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -8,7 +11,7 @@ import java.util.Locale
 
 /** Memoria de la tele o USB: carpeta [root] dentro de un volumen ya montado. */
 class LocalFs(private val root: File) : SourceFs {
-    private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+    private val collator get() = app.flarebelt.Lang.collator()
 
     /**
      * Beta 118 (Ber): Android/data y Android/obb no se pueden leer desde Android 11 y nunca tienen videos tuyos.
@@ -21,7 +24,7 @@ class LocalFs(private val root: File) : SourceFs {
 
     override fun list(dir: String): Pair<List<String>, List<Listed>> {
         val d = if (dir.isEmpty()) root else File(root, dir)
-        val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
+        val all = d.listFiles() ?: throw IOException(t(R.string.cant_read_x, d.path))
         val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") && !skip(dir, it) }.map { joinPath(dir, it.name) }.sortedWith(collator)
         val files = all.filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
@@ -29,7 +32,7 @@ class LocalFs(private val root: File) : SourceFs {
 
     override fun listAll(dir: String): Pair<List<String>, List<Listed>> {
         val d = if (dir.isEmpty()) root else File(root, dir)
-        val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
+        val all = d.listFiles() ?: throw IOException(t(R.string.cant_read_x, d.path))
         val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") && !skip(dir, it) }.map { joinPath(dir, it.name) }.sortedWith(collator)
         val files = all.filter { it.isFile && !it.name.startsWith(".") }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
@@ -54,7 +57,7 @@ class LocalFs(private val root: File) : SourceFs {
     }
 
     override fun listDirs(path: String): List<String> =
-        (File(root, path).listFiles() ?: throw IOException("No se puede leer ${File(root, path).path}"))
+        (File(root, path).listFiles() ?: throw IOException(t(R.string.cant_read_x, File(root, path).path)))
             .filter { it.isDirectory && !it.name.startsWith(".") && !skip(path, it) }
             .map { it.name }
             .sortedWith(collator)

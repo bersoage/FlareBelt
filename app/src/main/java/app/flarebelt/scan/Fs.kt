@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import java.io.Closeable
 import java.io.InputStream
 
@@ -54,10 +57,10 @@ interface SourceFs : Closeable {
     fun canDelete(path: String): Boolean = false
 
     /** Borra el archivo del disco (beta 23). */
-    fun delete(path: String): Unit = throw UnsupportedOperationException("No se puede borrar desde acá")
+    fun delete(path: String): Unit = throw UnsupportedOperationException(t(R.string.cant_delete_here))
 
     /** Beta 61: escribe un archivo (lo pisa si existe) creando las carpetas que falten. Para el backup en la PC. */
-    fun write(path: String, data: ByteArray): Unit = throw UnsupportedOperationException("No se puede escribir acá")
+    fun write(path: String, data: ByteArray): Unit = throw UnsupportedOperationException(t(R.string.cant_write_here))
 
     /** Lee exactamente [len] bytes desde [offset]. */
     fun read(path: String, offset: Long, len: Int): ByteArray

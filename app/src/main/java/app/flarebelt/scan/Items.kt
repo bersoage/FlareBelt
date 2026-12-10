@@ -119,7 +119,7 @@ data class Lib(
     val episodeCount get() = shows.sumOf { it.episodes.size }
 }
 
-private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
+private val collator get() = app.flarebelt.Lang.collator()
 
 private val Q4K = Regex("""(?i)(?<![a-z0-9])(2160p|4k|uhd)(?![a-z0-9])""")
 private val Q1080 = Regex("""(?i)(?<![0-9])1080[pi]?(?![0-9])""")
@@ -254,7 +254,7 @@ fun cleanTitle(fileName: String): String =
     fileName.substringBeforeLast('.').replace(Regex("[._]+"), " ").replace(Regex("\\s+"), " ").trim()
 
 fun humanSize(b: Long): String = when {
-    b >= 1L shl 30 -> "%.1f GB".format(Locale("es"), b / (1L shl 30).toDouble())
-    b >= 1L shl 20 -> "%.0f MB".format(Locale("es"), b / (1L shl 20).toDouble())
+    b >= 1L shl 30 -> "%.1f GB".format(app.flarebelt.Lang.locale(), b / (1L shl 30).toDouble())
+    b >= 1L shl 20 -> "%.0f MB".format(app.flarebelt.Lang.locale(), b / (1L shl 20).toDouble())
     else -> "${b / 1024} KB"
 }

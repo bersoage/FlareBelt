@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import app.flarebelt.tmdb.Tmdb
@@ -23,15 +26,17 @@ object GenreRepo {
     private var tried = 0L
 
     /** Nombres como se dicen acá (los ids son fijos en TMDb). */
-    val names = linkedMapOf(
-        28 to "Acción", 12 to "Aventura", 16 to "Animación", 35 to "Comedia", 80 to "Crimen", 99 to "Documental",
-        18 to "Drama", 10751 to "Familia", 14 to "Fantasía", 36 to "Historia", 27 to "Terror", 10402 to "Música",
-        9648 to "Misterio", 10749 to "Romance", 878 to "Ciencia ficción", 10770 to "Película de TV", 53 to "Suspenso",
-        10752 to "Bélica", 37 to "Western",
+    private val ids = linkedMapOf(
+        28 to R.string.g_action, 12 to R.string.g_adventure, 16 to R.string.g_animation, 35 to R.string.g_comedy, 80 to R.string.g_crime,
+        99 to R.string.g_documentary, 18 to R.string.g_drama, 10751 to R.string.g_family, 14 to R.string.g_fantasy, 36 to R.string.g_history,
+        27 to R.string.g_horror, 10402 to R.string.g_music, 9648 to R.string.g_mystery, 10749 to R.string.g_romance, 878 to R.string.g_scifi,
+        10770 to R.string.g_tv_movie, 53 to R.string.g_thriller, 10752 to R.string.g_war, 37 to R.string.g_western,
         // Los de series (TMDb usa otros ids).
-        10759 to "Acción y aventura", 10765 to "Ciencia ficción y fantasía", 10762 to "Infantil", 10763 to "Noticias",
-        10764 to "Reality", 10766 to "Telenovela", 10767 to "Charlas", 10768 to "Guerra y política",
+        10759 to R.string.g_action_adventure, 10765 to R.string.g_scifi_fantasy, 10762 to R.string.g_kids, 10763 to R.string.g_news,
+        10764 to R.string.g_reality, 10766 to R.string.g_soap, 10767 to R.string.g_talk, 10768 to R.string.g_war_politics,
     )
+    /** Beta 124: en el idioma de la app (los ids son los de TMDb). */
+    val names: Map<Int, String> get() = ids.mapValuesTo(LinkedHashMap()) { t(it.value) }
 
     fun init(ctx: Context) {
         app = ctx.applicationContext

@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -38,9 +41,9 @@ import app.flarebelt.util.Qr
  */
 private data class Cafe(val name: String, val where: String, val url: String)
 
-private val CAFES = listOf(
-    Cafe("PayPal", "Desde cualquier país, con tarjeta o cuenta PayPal", "https://paypal.me/bersoage"),
-    Cafe("Cafecito", "Desde Argentina, con Mercado Pago", "https://cafecito.app/bersoage"),
+private val CAFES get() = listOf(
+    Cafe("PayPal", app.flarebelt.t(app.flarebelt.R.string.support_paypal_where), "https://paypal.me/bersoage"),
+    Cafe("Cafecito", app.flarebelt.t(app.flarebelt.R.string.support_cafecito_where), "https://cafecito.app/bersoage"),
 )
 
 private fun hasBrowser(ctx: Context): Boolean =
@@ -61,8 +64,8 @@ fun CafecitoCard(tv: Boolean) {
     // Sin botones, la tarjeta toma el foco para que el control pueda bajar hasta ella.
     Card(Modifier.fillMaxWidth(), focusable = !browser) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Ayuda a que FlareBelt siga creciendo", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("FlareBelt es gratuito y libre de publicidad. Tu apoyo nos ayuda a mantener el proyecto, incorporar mejoras y desarrollar nuevas funcionalidades.", color = Fb.Texto2)
+            Text(t(R.string.support_title), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.support_text), color = Fb.Texto2)
             if (browser) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 CAFES.forEach { c ->
                     val fs = rememberFill()
@@ -83,7 +86,7 @@ fun CafecitoCard(tv: Boolean) {
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             if (showQr) {
-                if (browser) Text("O escanea con el celular:", color = Fb.Texto2, modifier = Modifier.padding(top = 6.dp))
+                if (browser) Text(t(R.string.or_scan_phone), color = Fb.Texto2, modifier = Modifier.padding(top = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     CAFES.forEach { c ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(if (tv) 170.dp else 150.dp)) {

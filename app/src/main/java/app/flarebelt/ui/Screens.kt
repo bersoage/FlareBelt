@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import app.flarebelt.scan.Saga
 import app.flarebelt.scan.sagas
 import androidx.compose.foundation.Image
@@ -101,18 +104,23 @@ import app.flarebelt.update.Updater
 import kotlinx.coroutines.launch
 
 /** Secciones del menú (docs/UI.md). */
-enum class Section(val label: String, val icon: ImageVector, val soon: String, val title: String = label) {
-    INICIO("Inicio", Icons.Outlined.Home, "«Seguir viendo» y «Recién agregadas» aparecen cuando FlareBelt tenga fuentes para leer."),
-    PELIS("Pelis", Icons.Outlined.Movie, "Tus pelis del disco, ordenadas por fecha de estreno exacta, con filtros e insignias técnicas."),
-    SERIES("Series", Icons.Outlined.Tv, "Temporadas y capítulos que tenés en el disco, con marcar en bloque («Al día», «Temporada vista», «Hasta acá»)."),
-    SAGAS("Sagas", Icons.Outlined.CollectionsBookmark, ""),
-    EMPEZADAS("Empezadas", Icons.Outlined.History, "Todo lo que dejaste a medias, para retomar donde quedaste."),
-    PROXIMAMENTE("Próximamente", Icons.Outlined.CalendarMonth, ""),
+enum class Section(@androidx.annotation.StringRes private val labelId: Int, val icon: ImageVector, @androidx.annotation.StringRes private val soonId: Int, @androidx.annotation.StringRes private val titleId: Int = labelId) {
+    INICIO(R.string.home, Icons.Outlined.Home, R.string.home_desc),
+    PELIS(R.string.movies, Icons.Outlined.Movie, R.string.movies_desc),
+    SERIES(R.string.shows, Icons.Outlined.Tv, R.string.shows_desc),
+    SAGAS(R.string.sagas, Icons.Outlined.CollectionsBookmark, 0),
+    EMPEZADAS(R.string.started, Icons.Outlined.History, R.string.started_desc),
+    PROXIMAMENTE(R.string.upcoming, Icons.Outlined.CalendarMonth, 0),
     // Beta 108 (Ber): tus puntajes de Simkl, solo de lo que está en el disco.
-    RANKINGS("Rankings", Icons.Outlined.Leaderboard, "", title = "Rankings personales"),
-    BUSCAR("Buscar", Icons.Outlined.Search, "Buscar en tu biblioteca."),
-    INDEX("Index", Icons.Outlined.Storage, ""),
-    AJUSTES("Ajustes", Icons.Outlined.Settings, ""),
+    RANKINGS(R.string.rankings, Icons.Outlined.Leaderboard, 0, titleId = R.string.rankings_desc),
+    BUSCAR(R.string.search, Icons.Outlined.Search, R.string.search_desc),
+    INDEX(R.string.index, Icons.Outlined.Storage, 0),
+    AJUSTES(R.string.settings, Icons.Outlined.Settings, 0);
+
+    // Beta 124: en el idioma de la app, cada vez que se muestran.
+    val label get() = t(labelId)
+    val soon get() = if (soonId == 0) "" else t(soonId)
+    val title get() = t(titleId)
 }
 
 @Composable
@@ -170,14 +178,14 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             if (list.isEmpty()) item {
                 Card(first.fillMaxWidth()) {
                     Column {
-                        Text("Todavía no hay sagas", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                        Text("Acá aparecen las sagas de TMDb (John Wick, Harry Potter, Avengers…) y los universos Marvel y DC, con dos pelis o más en el disco.",
+                        Text(t(R.string.no_sagas), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(t(R.string.sagas_empty),
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             } else {
                 if (compact) heroItem(Section.SAGAS, lib.lib, compact)
-                item(key = "cuenta") { Text("${list.size} sagas · ${list.sumOf { it.movies.size }} pelis", color = Fb.Texto2) }
+                item(key = "cuenta") { Text(t(R.string.sagas_count, list.size, list.sumOf { it.movies.size }), color = Fb.Texto2) }
                 posterGrid(list, if (compact) 3 else 6, { it.key }) { s, m -> SagaPoster(s, m) }
             }
         }
@@ -199,6 +207,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         }
         Section.AJUSTES -> {
             item { UpdateCard(update, first) }
+            item { LangCard() }
             item { SizeCard() }
             item { UiModeCard() }
             item { IntroCard() }
@@ -230,17 +239,17 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             if (lib.sources.isNotEmpty()) item { SourceChips(lib.sources) }
             val cols = if (compact) 3 else 6
             // Seguir viendo: pelis y series empezadas, la última que se vio primero.
-            posterRow("seguir", "Seguir viendo", continueList(l).take(cols), cols)
+            posterRow("seguir", t(R.string.continue_watching), continueList(l).take(cols), cols)
             // Recién agregadas: una peli con versión nueva no vuelve a aparecer (usa la fecha de la peli).
             val recent = (l.movies.map { it.addedAt to it as Any } + l.shows.map { it.addedAt to it as Any })
                 .sortedByDescending { it.first }.take(cols).map { it.second }
-            posterRow("recientes", "Recién agregadas", recent, cols)
+            posterRow("recientes", t(R.string.recently_added), recent, cols)
             // Más filas (las de "Seguir viendo" llegan con la reproducción).
-            posterRow("estrenos", "Estrenos más nuevos", l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols)
-            posterRow("capitulos", "Series con capítulos nuevos", l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
-            posterRow("puntaje", "Mejor puntuadas", l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
-            posterRow("4k", "En 4K", l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
-            posterRow("sagas", "Sagas", sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("estrenos", t(R.string.newest_releases), l.movies.filter { it.releaseDate.isNotBlank() }.take(cols), cols)
+            posterRow("capitulos", t(R.string.shows_new_eps), l.shows.sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("puntaje", t(R.string.top_rated), l.movies.filter { it.rating > 0 }.sortedByDescending { it.rating }.take(cols), cols)
+            posterRow("4k", t(R.string.in_4k), l.movies.filter { it.is4K }.sortedByDescending { it.addedAt }.take(cols), cols)
+            posterRow("sagas", t(R.string.sagas), sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.take(cols), cols)
         }
         Section.PELIS, Section.SERIES -> {
             val series = section == Section.SERIES
@@ -249,12 +258,12 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             if (count == 0) item {
                 Card(first.fillMaxWidth()) {
                     Column {
-                        Text(if (lib.sources.isEmpty()) "Sin fuentes todavía" else "No hay nada acá todavía", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(if (lib.sources.isEmpty()) t(R.string.no_sources_yet) else t(R.string.nothing_here_yet), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                         Text(
                             when {
-                                lib.sources.isEmpty() -> "Agregá tus carpetas en Index → Fuentes de video."
-                                l.pending > 0 -> "Hay ${l.pending} videos esperando que los busque en TMDb."
-                                else -> "Lo que TMDb no reconoce aparece en Index → Otros videos."
+                                lib.sources.isEmpty() -> t(R.string.add_folders_hint)
+                                l.pending > 0 -> tp(R.plurals.pending_tmdb, l.pending, l.pending)
+                                else -> t(R.string.unmatched_where)
                             },
                             color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                         )
@@ -269,9 +278,9 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 item(key = "orden") { SortBar(series, first) }
 
                 item(key = "cuenta") {
-                    FilterCount(series, if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis")
+                    FilterCount(series, if (series) t(R.string.shows_eps_count, shown.size, l.episodeCount) else tp(R.plurals.movies_n, shown.size, shown.size))
                 }
-                if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
+                if (shown.isEmpty()) item { Text(t(R.string.none_with_filter), color = Fb.Texto2) }
                 if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
                 else posterGrid(shown as List<Movie>, cols, { it.key }) { mv, m -> MoviePoster(mv, m) }
             }
@@ -281,13 +290,13 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
             if (list.isEmpty()) item {
                 Card(first.fillMaxWidth()) {
                     Column {
-                        Text("Nada empezado", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
-                        Text("Lo que dejes a medias aparece acá para retomarlo donde quedó.", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                        Text(t(R.string.nothing_started), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                        Text(t(R.string.started_empty), color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             } else {
                 if (compact) heroItem(Section.EMPEZADAS, lib.lib, compact)
-                item { Text("${list.size} empezadas · la última que viste primero", color = Fb.Texto2) }
+                item { Text(tp(R.plurals.started_n, list.size, list.size), color = Fb.Texto2) }
                 val cols = if (compact) 3 else 6
                 posterGrid(list, cols, { if (it is Movie) it.key else (it as Show).key }) { x, m ->
                     when (x) { is Movie -> MoviePoster(x, m); is Show -> ShowPoster(x, m) }
@@ -297,7 +306,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         else -> item {
             Card(first.fillMaxWidth()) {
                 Column {
-                    Text("Próximamente", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                    Text(t(R.string.upcoming), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                     Text(section.soon, color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                 }
             }
@@ -389,8 +398,8 @@ fun FilterCount(series: Boolean, lead: String) {
     Text(
         lead +
             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
-            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (when (fav) { 1 -> " · mis favoritos"; 2 -> " · sin puntaje"; else -> "" }) +
-            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(tvLang()).lowercase()}" else ""),
+            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) t(R.string.f_spanish_audio) else "") + (when (fav) { 1 -> t(R.string.f_favorites); 2 -> t(R.string.f_unrated); else -> "" }) +
+            (if (subs != SubFilter.TODAS) t(R.string.f_subs_in, subs.label, langBase(tvLang()).lowercase()) else ""),
         color = Fb.Texto2,
     )
 }
@@ -416,18 +425,18 @@ fun SortBar(series: Boolean, first: Modifier) = Column {
         // Un botón por filtro que pasa por sus opciones (siempre el mismo botón: el foco no se mueve).
         // Beta 91: sin «Género» (Ber: ya está la fila de Géneros).
         val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
-        Chip("Calidad: ${q.label}", Icons.Outlined.Hd, q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
+        Chip(t(R.string.quality_x, q.shown), Icons.Outlined.Hd, q != QualityFilter.TODAS, Modifier) { ViewPrefs.cycleQuality(series) }
         val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
-        Chip("HDR: ${h.label}", Icons.Outlined.WbSunny, h != HdrFilter.TODOS, Modifier) { ViewPrefs.cycleHdr(series) }
+        Chip(t(R.string.hdr_x, h.label), Icons.Outlined.WbSunny, h != HdrFilter.TODOS, Modifier) { ViewPrefs.cycleHdr(series) }
         val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
-        Chip("Formato: ${fm.label}", Icons.Outlined.Movie, fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
+        Chip(t(R.string.format_x, fm.label), Icons.Outlined.Movie, fm != FormatFilter.TODOS, Modifier) { ViewPrefs.cycleFormat(series) }
         val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
-        Chip("Audio en español", Icons.Outlined.VolumeUp, esp, Modifier) { ViewPrefs.toggleEsp(series) }
+        Chip(t(R.string.spanish_audio), Icons.Outlined.VolumeUp, esp, Modifier) { ViewPrefs.toggleEsp(series) }
         // Beta 108 (Ber): tu puntaje de Simkl desde lo elegido en Ajustes › Mis favoritos.
         val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
-        Chip(if (fav == 2) "Sin puntaje" else "Mis favoritos", if (fav == 1) Icons.Outlined.Star else Icons.Outlined.StarOutline, fav != 0, Modifier) { ViewPrefs.toggleFav(series) }
+        Chip(if (fav == 2) t(R.string.unrated) else t(R.string.favorites), if (fav == 1) Icons.Outlined.Star else Icons.Outlined.StarOutline, fav != 0, Modifier) { ViewPrefs.toggleFav(series) }
         val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
-        Chip("Subtítulos: ${subs.label}", Icons.Outlined.Subtitles, subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
+        Chip(t(R.string.subtitles_x, subs.label), Icons.Outlined.Subtitles, subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
     }
 }
 
@@ -486,9 +495,9 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Actualizaciones", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.updates), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (Updater.installed > 0) "Versión instalada: beta ${Updater.installed}" else "Versión de desarrollo",
+                if (Updater.installed > 0) t(R.string.installed_beta, Updater.installed) else t(R.string.dev_version),
                 color = Fb.Texto2,
             )
             // Beta 67: si ya se sabe que hay una beta nueva, el mismo botón se pone rojo y abre el aviso para actualizar.
@@ -502,7 +511,7 @@ private fun UpdateCard(update: UpdateState, first: Modifier) {
                 },
                 colors = fillColors(fs, bg = if (newer != null) Fb.Alerta else Fb.Acento),
                 modifier = first.fillFocus(fs).focusRing(RoundedCornerShape(50)),
-            ) { Text(when { update.checking -> "Buscando…"; newer != null -> "Actualizar a la beta $newer"; else -> "Buscar actualizaciones" }) }
+            ) { Text(when { update.checking -> t(R.string.searching); newer != null -> t(R.string.update_to_beta, newer); else -> t(R.string.check_updates) }) }
             update.message?.let { Text(it, color = Fb.Texto2) }
         }
     }
@@ -514,7 +523,7 @@ private fun SizeCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Tamaño de la interfaz", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.ui_size), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 UiSize.entries.forEach { sz ->
                     val on = SizePref.current == sz
@@ -530,6 +539,43 @@ private fun SizeCard() {
     }
 }
 
+/**
+ * Beta 124: Ajustes › Idioma. «Igual que el sistema» o uno de los 13, cada uno con su nombre en su idioma, y el ícono
+ * universal de idioma (globos 文/A) para encontrarlo aunque la app esté en un idioma que no se entiende.
+ * En Android 13+ el sistema rearma la pantalla solo; antes, recreate().
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LangCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val now = androidx.compose.runtime.remember { app.flarebelt.Lang.current() }
+    Card(Modifier.fillMaxWidth(), focusable = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_language), null, Modifier.size(34.dp))
+                Text(t(R.string.language), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                app.flarebelt.Lang.CODES.forEachIndexed { i, code ->
+                    val on = now == code
+                    val name = if (code.isEmpty()) t(R.string.language_system) else app.flarebelt.Lang.NATIVE[i]
+                    val fs = rememberFill()
+                    Button(
+                        onClick = {
+                            if (!on) {
+                                app.flarebelt.Lang.set(code)
+                                if (android.os.Build.VERSION.SDK_INT < 33) (ctx as? android.app.Activity)?.recreate()
+                            }
+                        },
+                        colors = fillColors(fs, on),
+                        modifier = Modifier.keep("idioma/" + code.ifEmpty { "sistema" }).fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
+                    ) { Text(if (on) "✓ $name" else name) }
+                }
+            }
+        }
+    }
+}
+
 /** Ajustes › Modo de pantalla (beta 94): Automático / TV / Teléfono. Al elegir, la app se rearma en ese modo. */
 @Composable
 private fun UiModeCard() {
@@ -537,7 +583,7 @@ private fun UiModeCard() {
     val now = androidx.compose.runtime.remember { UiModePref.get(ctx) }
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Modo de pantalla", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.screen_mode), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 UiMode.entries.forEach { m ->
                     val on = now == m
@@ -555,8 +601,8 @@ private fun UiModeCard() {
                 }
             }
             Text(
-                "Automático usa la interfaz que corresponde al aparato. TV o Teléfono la fuerzan (por ejemplo, para ver la de la tele en el celular). " +
-                    "Al cambiarlo, la pantalla se rearma.",
+                t(R.string.screen_mode_text1) +
+                    t(R.string.screen_mode_text2),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -571,28 +617,28 @@ private fun IntroCard() {
     val soundS = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntroPref.sound(ctx)) }
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Animación de inicio", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.intro_animation), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(true to "Sí", false to "No").forEach { (v, label) ->
+                listOf(true to t(R.string.yes), false to t(R.string.no)).forEach { (v, label) ->
                     val sel = onS.value == v
                     val fs = rememberFill()
                     Button(
                         onClick = { onS.value = v; IntroPref.setOn(ctx, v) },
                         colors = fillColors(fs, sel),
                         modifier = Modifier.keep("intro/$v").fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
-                    ) { Text(if (sel) "✓ $label" else label) }
+                    ) { Text(if (sel) t(R.string.check_label, label) else label) }
                 }
-                listOf(true to "Con sonido", false to "Sin sonido").forEach { (v, label) ->
+                listOf(true to t(R.string.with_sound), false to t(R.string.without_sound)).forEach { (v, label) ->
                     val sel = soundS.value == v
                     val fs = rememberFill()
                     Button(
                         onClick = { soundS.value = v; IntroPref.setSound(ctx, v) },
                         colors = fillColors(fs, sel),
                         modifier = Modifier.keep("intro/sonido/$v").fillFocus(fs).then(Modifier.focusRing(RoundedCornerShape(50))),
-                    ) { Text(if (sel) "✓ $label" else label) }
+                    ) { Text(if (sel) t(R.string.check_label, label) else label) }
                 }
             }
-            Text("Se ve solo al abrir FlareBelt desde cero. Cualquier botón del control (o un toque) la saltea.",
+            Text(t(R.string.intro_text),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -604,21 +650,24 @@ private fun AboutCard(logo: Dp) {
     Card(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Acerca de", style = MaterialTheme.typography.titleMedium, color = Fb.Acento)
+                Text(t(R.string.about), style = MaterialTheme.typography.titleMedium, color = Fb.Acento)
                 Logo(30)
                 Text("Your cinematic universe: movies · series · episodes", color = Fb.Texto2)
                 Text(
-                    "Versión " + (if (Updater.installed > 0) "beta ${Updater.installed}" else "de desarrollo"),
+                    t(R.string.version_space) + (if (Updater.installed > 0) "beta ${Updater.installed}" else t(R.string.dev_low)),
                     color = Fb.Texto2,
                 )
                 Text("@Sr.BernS - Bernardo Soage - Corrientes Argentina", color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
                 // Atribución que piden los términos de TMDb.
-                Text("Datos e imágenes de pelis y series: TMDB (themoviedb.org)", color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
+                Text(t(R.string.credit_tmdb), color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.", color = Fb.Texto2,
                     style = MaterialTheme.typography.bodySmall)
-                Text("Subtítulos online: OpenSubtitles.com", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
-                Text("Reconocimiento de nombres adaptado de NOVA Video Player (Archos SA, licencia Apache 2.0).", color = Fb.Texto2,
+                Text(t(R.string.credit_os), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                Text(t(R.string.credit_nova), color = Fb.Texto2,
                     style = MaterialTheme.typography.bodySmall)
+                // Beta 124: sin botón (la tele no tiene navegador): el link a la vista.
+                Text(t(R.string.translation_help) + " " + t(R.string.translation_help_sub) + ": github.com/bersoage/FlareBelt/issues",
+                    color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.width(16.dp))
             // Beta 99 (Ber): el diafragma con el destello entero, como el ícono.
@@ -640,10 +689,10 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
         item {
             Card(first.fillMaxWidth()) {
                 Column {
-                    Text("Todavía no hay puntajes", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                    Text(t(R.string.no_ratings), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                     Text(
-                        if (!app.flarebelt.simkl.Simkl.connected) "Conectá Simkl en Index: acá aparecen las pelis y series que puntuaste allá (1 a 10 estrellas) y que tenés en el disco."
-                        else "Acá aparecen las pelis y series que puntuaste (en Simkl o con las estrellas de la ficha) y que tenés en el disco.",
+                        if (!app.flarebelt.simkl.Simkl.connected) t(R.string.ratings_empty_simkl)
+                        else t(R.string.ratings_empty),
                         color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -654,13 +703,13 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
     item(key = "rank/filtros") {
         Column {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Todo", "Pelis", "Series").forEachIndexed { i, t ->
+                listOf(t(R.string.all), t(R.string.movies), t(R.string.shows)).forEachIndexed { i, t ->
                     val ic = when (i) { 0 -> Icons.Outlined.Leaderboard; 1 -> Icons.Outlined.Movie; else -> Icons.Outlined.Tv }
                     Chip(t, ic, RankPrefs.kind == i, if (i == 0) first else Modifier) { RankPrefs.pickKind(i) }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Chip("Todas", Icons.Outlined.StarOutline, RankPrefs.stars.isEmpty(), Modifier) { RankPrefs.clearStars() }
+                Chip(t(R.string.all_f), Icons.Outlined.StarOutline, RankPrefs.stars.isEmpty(), Modifier) { RankPrefs.clearStars() }
                 (10 downTo 1).forEach { n -> Chip("$n", Icons.Outlined.Star, n in RankPrefs.stars, Modifier) { RankPrefs.toggleStar(n) } }
             }
         }
@@ -676,11 +725,11 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
     }
     item(key = "rank/cuenta") {
         val movies = shown.count { it.second is Movie }
-        Text("$movies pelis · ${shown.size - movies} series" + (if (genre.isNotEmpty()) " · $genre" else "") + " · de 10 a 1 estrellas", color = Fb.Texto2)
+        Text(t(R.string.movies_shows_count, movies, shown.size - movies) + (if (genre.isNotEmpty()) " · $genre" else "") + t(R.string.ten_to_one), color = Fb.Texto2)
     }
-    if (shown.isEmpty()) item(key = "rank/nada") { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
+    if (shown.isEmpty()) item(key = "rank/nada") { Text(t(R.string.none_with_filter), color = Fb.Texto2) }
     val cols = if (compact) 3 else 6
-    val collator = java.text.Collator.getInstance(Locale("es"))
+    val collator = java.text.Collator.getInstance(app.flarebelt.Lang.locale())
     shown.groupBy { it.first }.toSortedMap(compareByDescending { it }).forEach { (n, group) ->
         item(key = "rank/h$n") { Header("★ $n") }
         val list = group.map { it.second }.sortedWith { a, b -> collator.compare(titleOf(a), titleOf(b)) }

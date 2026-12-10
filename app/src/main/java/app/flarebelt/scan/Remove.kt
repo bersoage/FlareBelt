@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.ContentUris
 import android.content.IntentSender
 import android.net.Uri
@@ -46,7 +49,7 @@ object Remover {
     fun excludeShow(fps: List<String>, title: String, done: () -> Unit) {
         bg.launch {
             kotlinx.coroutines.delay(400)
-            exclude(fps, "Serie «$title»")
+            exclude(fps, t(R.string.show_x, title))
             withContext(Dispatchers.Main) { done() }
         }
     }
@@ -67,17 +70,17 @@ object Remover {
             if (s.kind == "smb") {
                 val ok = runCatching { Library.open(s).use { it.canDelete(f.path) } }
                 when {
-                    ok.isFailure -> Copy(f.id, where, false, "La PC no responde")
+                    ok.isFailure -> Copy(f.id, where, false, t(R.string.pc_noresp_short))
                     ok.getOrNull() == true -> Copy(f.id, where, true)
-                    else -> Copy(f.id, where, false, "Carpeta de solo lectura")
+                    else -> Copy(f.id, where, false, t(R.string.read_only_folder))
                 }
             } else {
                 val file = localFile(s, f.path)
                 when {
-                    file == null || !file.exists() -> Copy(f.id, where, false, if (s.kind == "usb") "El USB no está enchufado" else "No se encuentra el archivo")
-                    Environment.isExternalStorageManager() -> if (file.parentFile?.canWrite() == true) Copy(f.id, where, true) else Copy(f.id, where, false, "Carpeta de solo lectura")
+                    file == null || !file.exists() -> Copy(f.id, where, false, if (s.kind == "usb") t(R.string.usb_unplugged) else t(R.string.file_not_found))
+                    Environment.isExternalStorageManager() -> if (file.parentFile?.canWrite() == true) Copy(f.id, where, true) else Copy(f.id, where, false, t(R.string.read_only_folder))
                     mediaUri(file) != null -> Copy(f.id, where, true)
-                    else -> Copy(f.id, where, false, "Android no deja borrarlo desde FlareBelt")
+                    else -> Copy(f.id, where, false, t(R.string.android_no_delete))
                 }
             }
         }
@@ -89,25 +92,25 @@ object Remover {
             val f = Library.dao.file(c.fileId) ?: return@withContext null to null
             f to Library.dao.source(f.sourceId)
         }
-        if (f == null || s == null) return "Ya no está en la biblioteca."
+        if (f == null || s == null) return t(R.string.not_in_library)
         val err: String? = if (s.kind == "smb") withContext(Dispatchers.IO) {
             runCatching {
                 Library.open(s).use { fs ->
                     // Otra vez justo antes de borrar (docs/REQUISITOS.md §13).
-                    if (!fs.canDelete(f.path)) return@runCatching "Carpeta de solo lectura: no se borró nada."
+                    if (!fs.canDelete(f.path)) return@runCatching t(R.string.read_only_nothing)
                     fs.delete(f.path)
                     null
                 }
-            }.getOrElse { "No se pudo borrar: ${it.message}" }
+            }.getOrElse { t(R.string.delete_failed, it.message) }
         } else {
-            val file = withContext(Dispatchers.IO) { localFile(s, f.path) } ?: return "No se encuentra el archivo."
-            if (Environment.isExternalStorageManager()) withContext(Dispatchers.IO) { if (file.delete()) null else "Android no dejó borrarlo." }
+            val file = withContext(Dispatchers.IO) { localFile(s, f.path) } ?: return t(R.string.file_not_found_dot)
+            if (Environment.isExternalStorageManager()) withContext(Dispatchers.IO) { if (file.delete()) null else t(R.string.android_denied_delete) }
             else {
-                val uri = withContext(Dispatchers.IO) { mediaUri(file) } ?: return "Android no deja borrarlo desde FlareBelt."
-                val ask = systemAsk ?: return "No se pudo pedir permiso para borrar."
+                val uri = withContext(Dispatchers.IO) { mediaUri(file) } ?: return t(R.string.android_no_delete_dot)
+                val ask = systemAsk ?: return t(R.string.delete_perm_failed)
                 val sender = MediaStore.createDeleteRequest(Library.app.contentResolver, listOf(uri)).intentSender
                 val ok = suspendCancellableCoroutine { k -> ask(sender) { k.resume(it) } }
-                if (!ok) "No se borró nada." else null
+                if (!ok) t(R.string.nothing_deleted) else null
             }
         }
         if (err == null) withContext(Dispatchers.IO) {

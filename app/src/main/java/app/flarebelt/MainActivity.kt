@@ -119,6 +119,8 @@ import app.flarebelt.update.UpdateState
 import app.flarebelt.update.Updater
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(app.flarebelt.Lang.wrap(base)) }
+
     private val update = UpdateState()
     private var simklLoop: kotlinx.coroutines.Job? = null
 
@@ -187,7 +189,7 @@ class MainActivity : ComponentActivity() {
                                     if (Player.offerJust) app.flarebelt.update.JustInstallButton()
                                 }
                             },
-                            confirmButton = { TextButton(onClick = { Player.notice = null; Player.offerJust = false }, modifier = Modifier.focusRing()) { Text("Entendido") } },
+                            confirmButton = { TextButton(onClick = { Player.notice = null; Player.offerJust = false }, modifier = Modifier.focusRing()) { Text(t(R.string.got_it)) } },
                         )
                     }
                     app.flarebelt.ui.BackupOfferDialog()
@@ -501,18 +503,18 @@ private fun PickPlayer(p: Player.Pick) {
     LaunchedEffect(p) { withFrameNanos { }; runCatching { first.requestFocus() } }
     AlertDialog(
         onDismissRequest = { Player.picking = null }, containerColor = Fb.Superficie,
-        title = { Text("¿Con cuál lo abro?") },
+        title = { Text(t(R.string.open_with_q)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 p.options.forEachIndexed { i, (pkg, label) ->
                     TextButton(
                         onClick = { Player.pick(pkg) },
                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).fillMaxWidth().focusRing(),
-                    ) { Text(if (pkg == Player.JUST) "$label (recomendado)" else label, modifier = Modifier.fillMaxWidth()) }
+                    ) { Text(if (pkg == Player.JUST) t(R.string.recommended_x, label) else label, modifier = Modifier.fillMaxWidth()) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { Player.picking = null }, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = { Player.picking = null }, modifier = Modifier.focusRing()) { Text(t(R.string.cancel)) } },
     )
 }
 
@@ -644,7 +646,7 @@ private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier
                     .border(1.dp, if (buscando) Fb.Acento else Color(0x26FFFFFF), androidx.compose.foundation.shape.CircleShape)
                     .clickable { onSection(Section.BUSCAR) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Section.BUSCAR.icon, "Buscar", tint = if (buscando) Color(0xFF00131F) else Color.White, modifier = Modifier.size(22.dp)) }
+            ) { Icon(Section.BUSCAR.icon, t(R.string.search), tint = if (buscando) Color(0xFF00131F) else Color.White, modifier = Modifier.size(22.dp)) }
         }
         Row(
             Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),

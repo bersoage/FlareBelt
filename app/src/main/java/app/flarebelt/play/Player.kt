@@ -1,5 +1,8 @@
 package app.flarebelt.play
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import app.flarebelt.simkl.Simkl
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -17,7 +20,7 @@ import app.flarebelt.scan.afterPlay
 import app.flarebelt.scan.answered
 import app.flarebelt.scan.externalSubs
 import app.flarebelt.scan.joinPath
-import app.flarebelt.scan.langBase
+import app.flarebelt.scan.langKey
 import app.flarebelt.scan.langName
 import app.flarebelt.data.FileRow
 import app.flarebelt.data.SourceRow
@@ -82,13 +85,13 @@ object Player {
     }
 
     private fun start(intent: Intent, key: String) {
-        val go = launch ?: run { notice = "No se pudo abrir el reproductor."; return }
+        val go = launch ?: run { notice = t(R.string.player_open_failed); return }
         pending = key
         try {
             go(intent)
         } catch (e: ActivityNotFoundException) {
             pending = null
-            notice = "Ese reproductor no se pudo abrir. Instalá JustAnotherPlayer (recomendado)."; offerJust = true
+            notice = t(R.string.player_failed_install); offerJust = true
         }
     }
 
@@ -131,9 +134,9 @@ object Player {
                 .filter { !it.missing }
                 .sortedBy { if (sources[it.sourceId]?.kind == "smb") 1 else 0 }
                 .firstOrNull { c -> sources[c.sourceId]?.let { Library.probe(it) } == true }
-        if (copy == null) { notice = "La fuente de este archivo está desconectada."; return }
+        if (copy == null) { notice = t(R.string.file_source_offline); return }
         val url = runCatching { server.url(copy.id, copy.path.substringAfterLast('/')) }.getOrElse {
-            notice = "No se pudo preparar el archivo: ${it.message}"; return
+            notice = t(R.string.file_prepare_failed, it.message); return
         }
         val at = if (fromStart) 0L else Library.dao.watch(key)?.takeIf { it.started }?.position ?: 0L
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -155,7 +158,7 @@ object Player {
         if (fixed != null) { start(intent.setPackage(fixed), key); return }
         val options = players()
         when (options.size) {
-            0 -> { notice = "No hay ningún reproductor instalado. Instalá JustAnotherPlayer (recomendado)."; offerJust = true }
+            0 -> { notice = t(R.string.no_player); offerJust = true }
             1 -> start(intent.setPackage(options[0].first), key)
             else -> picking = Pick(intent, key, options)
         }
@@ -180,11 +183,11 @@ object Player {
         if (found.isEmpty()) return
         val uris = found.map { (_, name, t) -> Uri.parse(server.extraUrl(t, name)) }
         intent.putExtra("subs", uris.toTypedArray<android.os.Parcelable>())
-        intent.putExtra("subs.name", found.map { (lang, _, _) -> langName(lang).ifEmpty { "Externo" } + " (externo)" }.toTypedArray())
+        intent.putExtra("subs.name", found.map { (lang, _, _) -> langName(lang).ifEmpty { t(R.string.external_player) } + t(R.string.external_suffix) }.toTypedArray())
         // Si el video no trae subtítulos en el idioma de la tele y hay uno externo, ese arranca prendido.
         val tv = java.util.Locale.getDefault().language
-        val inside = v.tech?.subs?.any { !it.forced && langBase(it.lang) == langBase(tv) } == true
-        if (!inside) found.indexOfFirst { langBase(it.first) == langBase(tv) }.takeIf { it >= 0 }?.let {
+        val inside = v.tech?.subs?.any { !it.forced && langKey(it.lang) == langKey(tv) } == true
+        if (!inside) found.indexOfFirst { langKey(it.first) == langKey(tv) }.takeIf { it >= 0 }?.let {
             intent.putExtra("subs.enable", arrayOf<android.os.Parcelable>(uris[it]))
         }
     }
@@ -205,7 +208,7 @@ object Player {
             // Simkl (beta 24): vista según el umbral propio → al historial; si no, queda en pausa allá.
             if (new.watched && old?.watched != true) Simkl.changed(key, true, now)
             else if (!new.watched && new.duration > 0 && position != null) Simkl.paused(key, position * 100.0 / new.duration)
-            if (!answered(endBy, position)) notice = "Este reproductor no avisa hasta dónde viste. Si la terminaste, marcala como vista a mano."
+            if (!answered(endBy, position)) notice = t(R.string.player_no_progress)
         }
     }
 

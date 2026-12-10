@@ -1,5 +1,8 @@
 package app.flarebelt.update
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,18 +112,18 @@ fun JustInstallButton(modifier: Modifier = Modifier) {
                     return@OutlinedButton
                 }
                 if (!Updater.canInstall(ctx)) {
-                    msg = "Android tiene que dejar que FlareBelt instale apps: activalo y volvé a tocar el botón."
+                    msg = t(R.string.allow_install_jap)
                     Updater.openInstallPermission(ctx)
                     return@OutlinedButton
                 }
                 busy = true
-                msg = "Bajando…"
+                msg = t(R.string.downloading)
                 scope.launch {
                     Updater.downloadTo(ctx, JustInstall.APK_URL, "JustAnotherPlayer.apk") { p ->
-                        msg = if (p >= 0) "Bajando… $p %" else "Bajando…"
+                        msg = if (p >= 0) t(R.string.downloading_pct, p) else t(R.string.downloading)
                     }.onSuccess { f ->
-                        msg = Updater.install(ctx, f).fold({ null }, { "No se pudo abrir el instalador: ${it.message}" })
-                    }.onFailure { msg = "No se pudo bajar: ${it.message}" }
+                        msg = Updater.install(ctx, f).fold({ null }, { t(R.string.installer_failed, it.message) })
+                    }.onFailure { msg = t(R.string.download_failed_x, it.message) }
                     busy = false
                 }
             },
@@ -131,21 +134,21 @@ fun JustInstallButton(modifier: Modifier = Modifier) {
         ) {
             Text(
                 when {
-                    busy -> "Bajando…"
-                    l == null -> "Instalar JustAnotherPlayer" + (r?.let { " (beta $it)" } ?: "")
-                    r != null && r > l -> "Actualizar JustAnotherPlayer a beta $r"
-                    checking -> "Buscando actualización…"
-                    r != null -> "✓ JustAnotherPlayer" + (if (l > 0) " beta $l" else "") + " · al día"
-                    else -> "JustAnotherPlayer" + (if (l > 0) " beta $l" else "") + " instalado · buscar actualización"
+                    busy -> t(R.string.downloading)
+                    l == null -> t(R.string.install_jap) + (r?.let { t(R.string.beta_paren, it) } ?: "")
+                    r != null && r > l -> t(R.string.update_jap, r)
+                    checking -> t(R.string.checking_update)
+                    r != null -> "✓ JustAnotherPlayer" + (if (l > 0) t(R.string.beta_space, l) else "") + t(R.string.up_to_date_suffix)
+                    else -> "JustAnotherPlayer" + (if (l > 0) t(R.string.beta_space, l) else "") + t(R.string.installed_check)
                 },
             )
         }
         msg?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
         Text(
             when {
-                l == null -> "Es el reproductor recomendado (del mismo autor). Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro del archivo. También se baja de ${JustInstall.PAGE}"
-                r != null && r > l -> "Tenés la beta $l. También se baja de ${JustInstall.PAGE}"
-                else -> "Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro del archivo. Just también se actualiza solo desde su propio menú."
+                l == null -> t(R.string.jap_pitch, JustInstall.PAGE)
+                r != null && r > l -> t(R.string.jap_have, l, JustInstall.PAGE)
+                else -> t(R.string.jap_have_text)
             },
             color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
         )

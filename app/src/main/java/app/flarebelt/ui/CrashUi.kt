@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,10 +30,10 @@ fun CrashDialog() {
     val t = text ?: return
     AlertDialog(
         onDismissRequest = {}, containerColor = Fb.Superficie,
-        title = { Text("FlareBelt se cerró por un error") },
+        title = { Text(t(R.string.crash_title)) },
         text = {
             androidx.compose.foundation.layout.Column {
-                Text("Sacale una foto a esto y pasásela a Claude:", color = Fb.Texto2)
+                Text(t(R.string.crash_photo), color = Fb.Texto2)
                 Text(
                     t, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Fb.Texto,
                     style = MaterialTheme.typography.bodySmall,

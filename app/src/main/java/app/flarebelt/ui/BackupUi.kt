@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -33,7 +36,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val dia = SimpleDateFormat("d/M/yyyy HH:mm", Locale("es"))
+private val dia get() = SimpleDateFormat("d/M/yyyy HH:mm", app.flarebelt.Lang.locale())
 
 /** Ajustes › Backup (beta 61). Siempre los mismos botones (solo cambia el texto): el foco no se va al menú. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -52,34 +55,34 @@ fun BackupCard(sources: List<SourceRow>) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Backup", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                "Guarda todo: fuentes, PCs con su IP, usuario y contraseña, la sesión de Simkl, lo visto, correcciones, carpetas asignadas, " +
-                    "excluidos, imágenes elegidas y ajustes. Tiene las contraseñas: guardalo en un lugar tuyo.",
+                t(R.string.backup_text1) +
+                    t(R.string.backup_text2),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = { if (!busy) scope.launch { busy = true; Backup.exportNow(ctx); busy = false } },
                     modifier = Modifier.keep("bk/exportar").focusRing(RoundedCornerShape(50)),
-                ) { Text(if (busy) "Guardando…" else "Hacer backup ahora") }
+                ) { Text(if (busy) t(R.string.saving) else t(R.string.backup_now)) }
                 OutlinedButton(
                     onClick = { if (!looking) scope.launch { looking = true; found = Backup.findAll(); looking = false } },
                     modifier = Modifier.keep("bk/restaurar", "bk/exportar").focusRing(RoundedCornerShape(50)),
-                ) { Text(if (looking) "Buscando backups…" else "Restaurar un backup") }
+                ) { Text(if (looking) t(R.string.searching_backups) else t(R.string.restore_backup)) }
                 OutlinedButton(
                     onClick = { importing = true },
                     modifier = Modifier.keep("bk/importar", "bk/restaurar").focusRing(RoundedCornerShape(50)),
-                ) { Text("Importar desde otra carpeta") }
+                ) { Text(t(R.string.import_other_folder)) }
             }
-            Text("Copia automática, una vez por día (quedan las últimas 7), en la carpeta «${Backup.DIR}» de:", color = Fb.Texto2)
+            Text(t(R.string.auto_copy_text, Backup.DIR), color = Fb.Texto2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceButton("Ninguna", target == null) { Backup.choose(ctx, 0) }
+                ChoiceButton(t(R.string.none_f), target == null) { Backup.choose(ctx, 0) }
                 smb.forEach { s -> ChoiceButton(s.name, target?.id == s.id) { Backup.choose(ctx, s.id) } }
             }
-            if (smb.isEmpty()) Text("Agregá una carpeta de la PC en Index para tener la copia automática fuera de la tele.", color = Fb.Texto2,
+            if (smb.isEmpty()) Text(t(R.string.auto_copy_pc_hint), color = Fb.Texto2,
                 style = MaterialTheme.typography.bodySmall)
             Text(
-                (if (Backup.lastCopy > 0) "Último backup: ${dia.format(Date(Backup.lastCopy))}." else "Todavía no se hizo ningún backup.") +
-                    " En la tele queda en Documentos/FlareBelt.",
+                (if (Backup.lastCopy > 0) t(R.string.last_backup, dia.format(Date(Backup.lastCopy))) else t(R.string.no_backup_yet)) +
+                    t(R.string.backup_on_tv),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             Backup.status?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
@@ -91,7 +94,7 @@ fun BackupCard(sources: List<SourceRow>) {
 
 /** Lista de backups para elegir y, después, Sí / No con el foco en No (pisa todo lo de la tele). */
 @Composable
-fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String = "Restaurar un backup", picked: Backup.Found? = null) {
+fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String = t(R.string.restore_backup), picked: Backup.Found? = null) {
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var sure by remember { mutableStateOf<Backup.Found?>(picked) }
@@ -105,7 +108,7 @@ fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String =
             title = { Text(title, color = Fb.Texto) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (list.isEmpty()) Text("No encontré backups en la tele (Documentos/FlareBelt) ni en la carpeta «${Backup.DIR}» de las fuentes de la PC.", color = Fb.Texto2)
+                    if (list.isEmpty()) Text(t(R.string.no_backups_found, Backup.DIR), color = Fb.Texto2)
                     list.forEachIndexed { i, f ->
                         TextButton(
                             onClick = { sure = f },
@@ -116,16 +119,16 @@ fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String =
                 }
             },
             confirmButton = {
-                TextButton(onClick = onClose, modifier = (if (list.isEmpty()) Modifier.focusRequester(first) else Modifier).focusRing()) { Text("Cancelar") }
+                TextButton(onClick = onClose, modifier = (if (list.isEmpty()) Modifier.focusRequester(first) else Modifier).focusRing()) { Text(t(R.string.cancel)) }
             },
         )
     }
     sure?.let { f ->
         Ask(
-            "Se reemplaza todo lo de esta tele (fuentes, lo visto, Simkl, ajustes) por lo del backup del " +
-                "${if (f.date > 0) dia.format(Date(f.date)) else f.name}. La app se reinicia sola.",
-            if (working) "Restaurando…" else "Sí, restaurar", "No",
-            title = "¿Restaurar este backup?",
+            t(R.string.restore_text1) +
+                t(R.string.restore_text2, if (f.date > 0) dia.format(Date(f.date)) else f.name),
+            if (working) t(R.string.restoring) else t(R.string.yes_restore), t(R.string.no),
+            title = t(R.string.restore_q),
             danger = true,
             onYes = {
                 if (!working) scope.launch {
@@ -142,9 +145,9 @@ fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String =
     if (picked != null && sure == null) error?.let { e ->
         AlertDialog(
             onDismissRequest = onClose, containerColor = Fb.Superficie,
-            title = { Text("No se pudo restaurar", color = Fb.Texto) },
+            title = { Text(t(R.string.restore_failed), color = Fb.Texto) },
             text = { Text(e, color = Fb.Texto2) },
-            confirmButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text("Entendido") } },
+            confirmButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text(t(R.string.got_it)) } },
         )
     }
 }
@@ -153,7 +156,7 @@ fun RestoreDialog(list: List<Backup.Found>, onClose: () -> Unit, title: String =
 @Composable
 fun BackupOfferDialog() {
     val list = Backup.offer ?: return
-    RestoreDialog(list, onClose = { Backup.offer = null }, title = "Encontré backups de FlareBelt en esta carpeta")
+    RestoreDialog(list, onClose = { Backup.offer = null }, title = t(R.string.backups_found_here))
 }
 
 /** Un lugar donde buscar un backup: la memoria de la tele, un USB o una carpeta de la PC. */
@@ -184,8 +187,8 @@ fun ImportBackupDialog(sources: List<SourceRow>, onClose: () -> Unit) {
             val name = runCatching {
                 ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             }.getOrNull() ?: "backup.zip"
-            picked = Backup.Found("el archivo elegido", name, 0) {
-                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.IOException("No se pudo abrir el archivo")
+            picked = Backup.Found(t(R.string.chosen_file), name, 0) {
+                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.IOException(t(R.string.file_open_failed))
             }
         }
     }
@@ -220,7 +223,7 @@ fun ImportBackupDialog(sources: List<SourceRow>, onClose: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onClose, containerColor = Fb.Superficie,
-        title = { Text("Importar un backup", color = Fb.Texto) },
+        title = { Text(t(R.string.import_backup), color = Fb.Texto) },
         text = {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val p = place
@@ -229,19 +232,19 @@ fun ImportBackupDialog(sources: List<SourceRow>, onClose: () -> Unit) {
                     fun mod(): Modifier = if (!firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
                     if (canSystem) {
                         TextButton(onClick = { system.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-                            modifier = mod().fillMaxWidth().focusRing()) { Text("📂  Elegir el archivo con Android…", modifier = Modifier.fillMaxWidth()) }
+                            modifier = mod().fillMaxWidth().focusRing()) { Text(t(R.string.pick_file_android), modifier = Modifier.fillMaxWidth()) }
                     }
-                    Text("O buscalo en:", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                    Text(t(R.string.or_look_in), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
                     places.forEach { pl ->
                         TextButton(onClick = { place = pl; path = "" }, modifier = mod().fillMaxWidth().focusRing()) { Text(pl.label, modifier = Modifier.fillMaxWidth()) }
                     }
-                    if (places.isEmpty() && !canSystem) Text("No encontré dónde buscar: enchufá un USB o agregá una carpeta de la PC en Index.", color = Fb.Texto2)
+                    if (places.isEmpty() && !canSystem) Text(t(R.string.nowhere_to_look), color = Fb.Texto2)
                 } else {
                     Text(p.label + if (path.isEmpty()) "" else " / " + path.replace("/", " / "), color = Fb.AcentoSuave)
                     TextButton(
                         onClick = { if (path.isEmpty()) place = null else path = path.substringBeforeLast('/', "") },
                         modifier = Modifier.focusRequester(first).fillMaxWidth().focusRing(),
-                    ) { Text("⬆  " + if (path.isEmpty()) "Volver a los lugares" else "Subir", modifier = Modifier.fillMaxWidth()) }
+                    ) { Text("⬆  " + if (path.isEmpty()) t(R.string.back_to_places) else t(R.string.up), modifier = Modifier.fillMaxWidth()) }
                     val l = listing
                     when {
                         error != null -> Text(error!!, color = Fb.Empezada)
@@ -261,12 +264,12 @@ fun ImportBackupDialog(sources: List<SourceRow>, onClose: () -> Unit) {
                                     Text("📁  " + d.substringAfterLast('/'), modifier = Modifier.fillMaxWidth())
                                 }
                             }
-                            if (l.first.isEmpty() && l.second.isEmpty()) Text("No hay subcarpetas ni archivos .zip acá.", color = Fb.Texto2)
+                            if (l.first.isEmpty() && l.second.isEmpty()) Text(t(R.string.no_zip_here), color = Fb.Texto2)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.focusRing()) { Text(t(R.string.cancel)) } },
     )
 }

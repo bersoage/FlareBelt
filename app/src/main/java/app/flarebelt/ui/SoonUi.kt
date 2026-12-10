@@ -1,5 +1,8 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,9 +66,9 @@ fun LazyListScope.soonItems(lib: Lib, first: Modifier) {
         item(key = "soon/vacio") {
             Card(Modifier.fillMaxWidth(), focusable = false) {
                 Column {
-                    Text(if (SoonRepo.loading) "Buscando…" else "Nada por ahora", style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
+                    Text(if (SoonRepo.loading) t(R.string.searching) else t(R.string.nothing_for_now), style = MaterialTheme.typography.headlineMedium, color = Fb.Texto)
                     Text(
-                        "Acá aparecen los próximos capítulos de las series que estás viendo en Simkl y de las que tengan «Próximamente» prendido en su ficha.",
+                        t(R.string.soon_empty),
                         color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -73,7 +76,7 @@ fun LazyListScope.soonItems(lib: Lib, first: Modifier) {
         }
         return
     }
-    val names = listOf("Hoy", "Esta semana", "Más adelante")
+    val names = listOf(t(R.string.today_cap), t(R.string.this_week), t(R.string.later_on))
     list.groupBy { soonGroup(it, now, zone) }.toSortedMap().forEach { (g, items) ->
         item(key = "soon/g$g") {
             Text(names[g], style = MaterialTheme.typography.titleLarge, color = Fb.Texto, modifier = Modifier.padding(top = 8.dp))
@@ -100,10 +103,10 @@ private fun SoonTop(first: Modifier) {
             OutlinedButton(
                 onClick = { if (!SoonRepo.loading) scope.launch { SoonRepo.refresh(force = true) } },
                 modifier = first.then(Modifier.keep("soon/actualizar")).focusRing(RoundedCornerShape(50)),
-            ) { Text(if (SoonRepo.loading) "Actualizando…" else "Actualizar") }
+            ) { Text(if (SoonRepo.loading) t(R.string.updating) else t(R.string.refresh)) }
             Text(
-                if (Simkl.connected) "Las series que estás viendo en Simkl y las que tienen «Próximamente» prendido."
-                else "Las series con «Próximamente» prendido. Conectá Simkl para sumar las que estás viendo ahí.",
+                if (Simkl.connected) t(R.string.soon_sub_simkl)
+                else t(R.string.soon_sub),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -116,7 +119,8 @@ private fun SoonRow(u: Upcoming, lib: Lib, zone: ZoneId) {
     val now = nowEveryMinute()
     val show = lib.shows.firstOrNull { it.tmdbId == u.tmdbId }
     val (big, unit) = countdown(u, now, zone)
-    val soon = unit == "horas" || unit == "hora" || unit.startsWith("minuto") || big == "Hoy"
+    // Beta 124: se decide por la hora, no por el texto (que ahora depende del idioma).
+    val soon = (u.at > 0 && u.at - now in 0 until 24 * 3_600_000L) || big == app.flarebelt.t(app.flarebelt.R.string.today_cap)
     Row(
         Nav.mark("soon/${u.tmdbId}").fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
             // Beta 121 (Ber): translúcida con borde de vidrio, como las tarjetas del resto de la app.
@@ -132,7 +136,7 @@ private fun SoonRow(u: Upcoming, lib: Lib, zone: ZoneId) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(u.title, color = Fb.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(soonLine(u, now, zone), color = Fb.Texto2)
-            val extra = listOfNotNull(u.name.ifBlank { null }, if (show == null) "No está en el disco" else null).joinToString(" · ")
+            val extra = listOfNotNull(u.name.ifBlank { null }, if (show == null) t(R.string.not_on_disk) else null).joinToString(" · ")
             if (extra.isNotEmpty()) Text(extra, color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(86.dp)) {

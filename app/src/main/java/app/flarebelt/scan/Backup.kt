@@ -1,5 +1,8 @@
 package app.flarebelt.scan
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
@@ -92,7 +95,7 @@ object Backup {
 
     /** Exporta a la tele (Documentos/FlareBelt) y a la PC elegida. Devuelve qué pasó, para mostrarlo. */
     suspend fun exportNow(ctx: Context): String = withContext(Dispatchers.IO) {
-        val data = runCatching { build(ctx) }.getOrElse { return@withContext "No se pudo armar el backup: ${it.message}" }
+        val data = runCatching { build(ctx) }.getOrElse { return@withContext t(R.string.backup_build_failed, it.message) }
         val name = PREFIX + stamp(System.currentTimeMillis()) + ".zip"
         val done = ArrayList<String>()
         val failed = ArrayList<String>()
@@ -100,12 +103,12 @@ object Backup {
             val d = localDir().apply { mkdirs() }
             File(d, name).writeBytes(data)
             d.listFiles()?.filter { it.name.startsWith(PREFIX) }?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
-        }.onSuccess { done += "la tele (Documentos/FlareBelt)" }.onFailure { failed += "la tele: ${it.message}" }
+        }.onSuccess { done += t(R.string.tv_documents) }.onFailure { failed += t(R.string.tv_err, it.message) }
         val t = target(ctx, Library.dao.sourcesNow())
         if (t != null) toPc(t, name, data).onSuccess { done += "«${t.name}» / $DIR" }.onFailure { failed += "«${t.name}»: ${Library.friendly(it)}" }
         if (done.isNotEmpty()) markCopied(ctx)
-        val msg = (if (done.isNotEmpty()) "Backup guardado en " + done.joinToString(" y ") + "." else "No se guardó el backup.") +
-            (if (failed.isNotEmpty()) " No se pudo en " + failed.joinToString("; ") + "." else "")
+        val msg = (if (done.isNotEmpty()) t(R.string.backup_saved_in) + done.joinToString(" y ") + "." else t(R.string.backup_not_saved)) +
+            (if (failed.isNotEmpty()) t(R.string.failed_in) + failed.joinToString("; ") + "." else "")
         status = msg
         msg
     }
@@ -138,7 +141,7 @@ object Backup {
         val out = ArrayList<Found>()
         runCatching {
             localDir().listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".zip") }?.forEach { f ->
-                out += Found("la tele (Documentos/FlareBelt)", f.name, dateOf(f.name)) { f.readBytes() }
+                out += Found(t(R.string.tv_documents), f.name, dateOf(f.name)) { f.readBytes() }
             }
         }
         for (s in Library.dao.sourcesNow().filter { it.kind == "smb" }) out += inSource(s)
@@ -168,7 +171,7 @@ object Backup {
 
     /** Deja el backup listo para ponerse en su lugar y reinicia la app. */
     suspend fun restore(ctx: Context, f: Found): String? = withContext(Dispatchers.IO) {
-        val data = runCatching { f.read() }.getOrElse { return@withContext "No se pudo leer el backup: ${Library.friendly(it)}" }
+        val data = runCatching { f.read() }.getOrElse { return@withContext t(R.string.backup_read_failed, Library.friendly(it)) }
         val dir = File(ctx.filesDir, "restaurar")
         dir.deleteRecursively(); dir.mkdirs()
         var hasDb = false
@@ -184,8 +187,8 @@ object Backup {
                     }
                 }
             }
-        }.onFailure { dir.deleteRecursively(); return@withContext "El archivo no es un backup de FlareBelt." }
-        if (!hasDb) { dir.deleteRecursively(); return@withContext "El archivo no es un backup de FlareBelt." }
+        }.onFailure { dir.deleteRecursively(); return@withContext t(R.string.not_fb_backup) }
+        if (!hasDb) { dir.deleteRecursively(); return@withContext t(R.string.not_fb_backup) }
         File(dir, "listo").writeText("1")
         withContext(Dispatchers.Main) {
             ctx.startActivity(Intent(ctx, app.flarebelt.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))

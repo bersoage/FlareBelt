@@ -1,5 +1,8 @@
 package app.flarebelt.bg
 
+import app.flarebelt.R
+import app.flarebelt.t
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -76,15 +79,15 @@ class IndexService : Service() {
 
         fun channel(ctx: Context) {
             ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Indexación", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Cómo va la búsqueda de videos nuevos"
+                NotificationChannel(CHANNEL, t(R.string.indexing), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = t(R.string.ch_index_desc)
                 },
             )
         }
 
         fun notification(ctx: Context): Notification {
             channel(ctx)
-            val text = listOfNotNull(Library.status, Library.tmdb, Library.analyzing).joinToString("\n").ifBlank { "Buscando videos nuevos…" }
+            val text = listOfNotNull(Library.status, Library.tmdb, Library.analyzing).joinToString("\n").ifBlank { t(R.string.searching_new_videos) }
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -95,14 +98,14 @@ class IndexService : Service() {
             )
             return NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("FlareBelt está indexando")
+                .setContentTitle(t(R.string.fb_indexing))
                 .setContentText(text.lineSequence().first())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
-                .apply { if (Library.scanning || Library.analyzing != null) addAction(0, "Pausar", pause) }
+                .apply { if (Library.scanning || Library.analyzing != null) addAction(0, t(R.string.pause), pause) }
                 .build()
         }
     }

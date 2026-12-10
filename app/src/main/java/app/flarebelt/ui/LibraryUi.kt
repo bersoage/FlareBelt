@@ -1,5 +1,9 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val dia = SimpleDateFormat("dd/MM/yyyy", Locale("es"))
+private val dia get() = SimpleDateFormat("dd/MM/yyyy", app.flarebelt.Lang.locale())
 private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
 /** "2026-01-16" → "16/01/2026". */
@@ -105,7 +109,7 @@ fun Poster(
             }
             // Beta 90: «Vista» chiquito pegado arriba a la izquierda (la tilde parecía selección); barra en las empezadas.
             if (seen) Text(
-                "Vista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
+                t(R.string.watched_f1), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp,
                 modifier = Modifier.align(Alignment.TopStart).background(Fb.Acento, RoundedCornerShape(bottomEnd = 8.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             progress?.let { p ->
@@ -127,12 +131,12 @@ fun MoviePoster(m: Movie, modifier: Modifier, focus: Modifier = Modifier, bare: 
     val best = m.versions.first()
     val main = (best.tech?.badges()?.filter { it != "Atmos" }?.joinToString(" ")?.ifEmpty { null }) ?: best.quality.ifEmpty { null }
     val badge = when {
-        m.versions.size > 1 -> main?.let { "$it +${m.versions.size - 1}" } ?: "${m.versions.size} versiones"
+        m.versions.size > 1 -> main?.let { "$it +${m.versions.size - 1}" } ?: t(R.string.versions_n, m.versions.size)
         else -> main
     }
     // [bare] (beta 90, Recientes): nada encima del póster, solo título y año abajo.
     Poster(
-        m.title, if (m.available) m.year else "Fuente desconectada", m.poster, if (bare) null else badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
+        m.title, if (m.available) m.year else t(R.string.source_offline), m.poster, if (bare) null else badge, !m.available, modifier, focus.then(Nav.mark(m.key)),
         seen = m.watched && !bare, progress = if (bare) null else m.watch?.takeIf { it.started }?.let { it.percent / 100f },
     ) {
         Nav.open(Level.MovieL(m.key), m.key)
@@ -144,9 +148,9 @@ fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier) {
     val ok = s.episodes.any { e -> e.versions.any { it.available } }
     // Con fechas de TMDb: el capítulo más nuevo del disco (beta 21); si no, cuántos hay.
     val sub = when {
-        !ok -> "Fuente desconectada"
-        s.latest != null -> s.latest!!.let { "Último: T${it.season} E${it.number} · ${dayLabel(it.airDate)}" }
-        else -> "${s.episodes.size} cap. · " + s.seasons.joinToString(" ") { "T$it" }
+        !ok -> t(R.string.source_offline)
+        s.latest != null -> s.latest!!.let { t(R.string.last_ep, it.season, it.number, dayLabel(it.airDate)) }
+        else -> tp(R.plurals.eps_short, s.episodes.size, s.episodes.size) + s.seasons.joinToString(" ") { t(R.string.s_short, it) }
     }
     val prog = if (s.started) s.watchedCount.toFloat() / s.episodes.size else null
     Poster(s.title, sub, s.poster, null, !ok, modifier, focus.then(Nav.mark(s.key)), seen = s.watched, progress = prog) { Nav.open(Level.ShowL(s.key), s.key) }
@@ -157,7 +161,7 @@ fun ShowPoster(s: Show, modifier: Modifier, focus: Modifier = Modifier) {
 fun SagaPoster(s: app.flarebelt.scan.Saga, modifier: Modifier) {
     val info = app.flarebelt.scan.SagaRepo.info[s.id]
     val n = s.movies.size
-    val sub = if (info != null && info.released >= n) "$n de ${info.released} en el disco" else "$n pelis"
+    val sub = if (info != null && info.released >= n) t(R.string.saga_on_disk_of, n, info.released) else tp(R.plurals.movies_n, n, n)
     Poster(
         s.name, sub, info?.poster?.ifBlank { null } ?: s.movies.first().poster, null, false, modifier, Nav.mark(s.key),
         seen = s.watched == n, progress = if (s.watched in 1 until n) s.watched.toFloat() / n else null,
@@ -199,7 +203,7 @@ fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
         Column {
             Text(cleanTitle(v.fileName), color = Fb.Texto, fontWeight = FontWeight.SemiBold)
             Text(
-                listOf(humanSize(v.size), v.sources.joinToString(" y "), "agregado " + dia.format(Date(v.addedAt))).joinToString(" · "),
+                listOf(humanSize(v.size), v.sources.joinToString(" y "), t(R.string.added_prefix) + dia.format(Date(v.addedAt))).joinToString(" · "),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
             // Beta 56: el nombre exacto del archivo y por qué no se reconoció (para verlos todos en una captura).
@@ -207,9 +211,9 @@ fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
             if (!o.manual && !o.pending) app.flarebelt.scan.WhyRepo.items[v.fingerprint]?.let {
                 Text(it, color = Fb.Empezada, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            if (o.pending) Text("Todavía sin buscar en TMDb", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
-            suggestionOf(o)?.let { Text("¿Es ${it.title}?", color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
-            if (!v.available) Text("Fuente desconectada", color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
+            if (o.pending) Text(t(R.string.not_searched_tmdb_short), color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall)
+            suggestionOf(o)?.let { Text(t(R.string.is_it_q, it.title), color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
+            if (!v.available) Text(t(R.string.source_offline), color = Fb.Empezada, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -220,16 +224,16 @@ fun ConfirmCard(lib: app.flarebelt.scan.Lib) {
     val n = toConfirm(lib).size
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Por confirmar", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.to_confirm), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (n == 0) "Nada por ahora. Si TMDb no reconoce un video pero encuentra algo parecido («Piter Acending» → Jupiter Ascending), te lo pregunta acá."
-                else "$n videos con un «¿Es esta?» de TMDb. Respondé Sí y pasan a Pelis o Series; No y no se pregunta más.",
+                if (n == 0) t(R.string.confirm_empty_long)
+                else tp(R.plurals.confirm_n, n, n),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(
                 onClick = { Nav.open(Level.ConfirmL, "idx/confirmar") },
                 modifier = Nav.mark("idx/confirmar").focusRing(RoundedCornerShape(50)),
-            ) { Text(if (n == 0) "Ver" else "Ver ($n)") }
+            ) { Text(if (n == 0) t(R.string.view) else t(R.string.view_n, n)) }
         }
     }
 }
@@ -240,16 +244,16 @@ fun OthersCard(lib: app.flarebelt.scan.Lib) {
     val n = lib.others.size
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Otros videos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.other_videos), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (n == 0) "Nada por acá. Lo que TMDb no reconoce, o lo que marques como «No es peli ni serie», aparece acá."
-                else "$n videos que no son pelis ni series. Desde cada uno lo podés buscar en TMDb y pasarlo a Peli o Serie.",
+                if (n == 0) t(R.string.others_empty2)
+                else tp(R.plurals.others_n, n, n),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(
                 onClick = { Nav.open(Level.OthersL, "idx/otros") },
                 modifier = Nav.mark("idx/otros").focusRing(RoundedCornerShape(50)),
-            ) { Text(if (n == 0) "Ver" else "Ver ($n)") }
+            ) { Text(if (n == 0) t(R.string.view) else t(R.string.view_n, n)) }
         }
     }
 }
@@ -261,23 +265,23 @@ fun OthersCard(lib: app.flarebelt.scan.Lib) {
 fun SimklCard() {
     val sk = app.flarebelt.simkl.Simkl
     val login = sk.login
-    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("es")) }
+    val day = remember { java.text.SimpleDateFormat("d/M HH:mm", app.flarebelt.Lang.locale()) }
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Simkl", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
                 when {
-                    !sk.hasId -> "Esta compilación todavía no tiene el client_id de Simkl."
-                    login != null -> "Desde un navegador, entrá a ${login.url.removePrefix("https://")} y poné este código:"
-                    sk.connected -> "Conectado. Lo visto se sincroniza en las dos direcciones" +
-                        (if (sk.lastSync > 0) " · última vez ${day.format(java.util.Date(sk.lastSync))}." else ".")
-                    else -> "Conectá tu cuenta para sincronizar lo visto en las dos direcciones y retomar desde otro lado."
+                    !sk.hasId -> t(R.string.no_simkl_id)
+                    login != null -> t(R.string.simkl_browser_code, login.url.removePrefix("https://"))
+                    sk.connected -> t(R.string.simkl_connected) +
+                        (if (sk.lastSync > 0) t(R.string.last_time, day.format(java.util.Date(sk.lastSync))) else ".")
+                    else -> t(R.string.simkl_connect_text)
                 },
                 color = Fb.Texto2,
             )
             if (login != null) {
                 Text(login.code, style = MaterialTheme.typography.displaySmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
-                if (login.urlComplete.isNotBlank()) Text("O abrí directo: ${login.urlComplete.removePrefix("https://")}", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                if (login.urlComplete.isNotBlank()) Text(t(R.string.or_open_direct, login.urlComplete.removePrefix("https://")), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             }
             sk.status?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
             if (sk.hasId) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -294,24 +298,24 @@ fun SimklCard() {
                 ) {
                     Text(
                         when {
-                            login != null -> "Cancelar"
-                            sk.connected -> if (sk.syncing) "Sincronizando…" else "Sincronizar ahora"
-                            else -> "Conectar con Simkl"
+                            login != null -> t(R.string.cancel)
+                            sk.connected -> if (sk.syncing) t(R.string.syncing) else t(R.string.sync_now)
+                            else -> t(R.string.connect_simkl)
                         },
                     )
                 }
-                if (sk.connected) OutlinedButton(onClick = { sk.disconnect() }, modifier = Modifier.keep("simkl/2", "simkl/1").focusRing(RoundedCornerShape(50))) { Text("Desconectar") }
+                if (sk.connected) OutlinedButton(onClick = { sk.disconnect() }, modifier = Modifier.keep("simkl/2", "simkl/1").focusRing(RoundedCornerShape(50))) { Text(t(R.string.disconnect)) }
             }
             if (sk.connected) {
-                Text("Traer cambios de Simkl:", color = Fb.Texto2, modifier = Modifier.padding(top = 4.dp))
+                Text(t(R.string.pull_simkl), color = Fb.Texto2, modifier = Modifier.padding(top = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(10 to "Al entrar y cada 10 min", 30 to "Cada 30 min", 60 to "Cada hora", 0 to "Solo a mano").forEach { (v, label) ->
+                    listOf(10 to t(R.string.on_open_10), 30 to t(R.string.every_30), 60 to t(R.string.every_hour), 0 to t(R.string.manual_only)).forEach { (v, label) ->
                         ChoiceButton(label, sk.every == v) { sk.chooseEvery(v) }
                     }
                 }
-                Text("Lo que marcás en FlareBelt se sube a Simkl al toque, elijas lo que elijas.", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                Text(t(R.string.simkl_push_note), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
             }
-            Text("Lo visto, con Simkl · simkl.com", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+            Text(t(R.string.simkl_footer), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -321,10 +325,10 @@ fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Excluidos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.excluded), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (list.isEmpty()) "Nada quitado. Lo que quites de la biblioteca (sin borrar el archivo) aparece acá para volver a mostrarlo."
-                else "Quitados de la biblioteca: el archivo sigue en el disco. «Volver a mostrar» lo devuelve.",
+                if (list.isEmpty()) t(R.string.excluded_empty)
+                else t(R.string.excluded_text),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             // Beta 60: agrupado por nombre (una serie quitada entera es un solo renglón). Si se vuelve a mostrar el que
@@ -333,12 +337,12 @@ fun ExcludedCard(list: List<app.flarebelt.data.ExcludedRow>) {
             groups.forEachIndexed { i, (name, rows) ->
                 androidx.compose.runtime.key(name) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(name + if (rows.size > 1) " · ${rows.size} archivos" else "", color = Fb.Texto, modifier = Modifier.weight(1f))
+                        Text(name + if (rows.size > 1) t(R.string.files_suffix, rows.size) else "", color = Fb.Texto, modifier = Modifier.weight(1f))
                         OutlinedButton(
                             onClick = { scope.launch { app.flarebelt.scan.Remover.includeAll(rows.map { it.fingerprint }) } },
                             modifier = Modifier.keep("ex/" + name, groups.getOrNull(i + 1)?.let { "ex/" + it.key }, groups.getOrNull(i - 1)?.let { "ex/" + it.key })
                                 .focusRing(RoundedCornerShape(50)),
-                        ) { Text("Volver a mostrar") }
+                        ) { Text(t(R.string.show_again)) }
                     }
                 }
             }
@@ -352,21 +356,21 @@ fun TmdbCard(lib: app.flarebelt.scan.Lib) {
     val busy = Library.tmdbBusy
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Identificación con TMDb", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.tmdb_matching), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                if (!Tmdb.hasKey) "Esta compilación no tiene clave de TMDb: no se puede identificar nada."
-                else "${lib.movies.size} pelis, ${lib.shows.size} series (${lib.episodeCount} capítulos) y ${lib.others.size} otros videos" +
-                    if (lib.pending > 0) ", ${lib.pending} todavía sin buscar." else ".",
+                if (!Tmdb.hasKey) t(R.string.no_tmdb_key_long)
+                else t(R.string.lib_summary, lib.movies.size, lib.shows.size, lib.episodeCount, lib.others.size) +
+                    if (lib.pending > 0) t(R.string.pending_suffix, lib.pending) else ".",
                 color = Fb.Texto2,
             )
-            Text("Lo que TMDb no reconoce queda en «Otros videos». Para corregir: abrí la peli o el video y «Buscar en TMDb».", color = Fb.Texto2,
+            Text(t(R.string.tmdb_fix_hint), color = Fb.Texto2,
                 style = MaterialTheme.typography.bodySmall)
             Button(
                 // Nunca se desactiva (docs/UI.md): si está ocupado, lo dice.
                 onClick = { if (!busy && Tmdb.hasKey) scope.launch { Library.reidentify() } },
                 colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
                 modifier = Modifier.focusRing(RoundedCornerShape(50)),
-            ) { Text(if (busy) "Identificando…" else "Volver a buscar los no reconocidos") }
+            ) { Text(if (busy) t(R.string.matching) else t(R.string.retry_unmatched)) }
             Library.tmdb?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }
@@ -379,10 +383,10 @@ fun TechCard() {
     val busy = Library.analyzing != null
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Análisis técnico", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.tech_analysis), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                "FlareBelt lee el encabezado de cada archivo (no el video entero): resolución, HDR10, HLG, Dolby Vision con su perfil, " +
-                    "códec y bits, audio por pista (idioma, canales, Atmos) y subtítulos internos. Se hace una sola vez por archivo.",
+                t(R.string.tech_text1) +
+                    t(R.string.tech_text2),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -397,9 +401,9 @@ fun TechCard() {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Fb.AcentoSuaveFondo, contentColor = Fb.AcentoSuave),
                     modifier = Modifier.focusRing(RoundedCornerShape(50)),
-                ) { Text(when { Library.analysisPaused -> "Seguir analizando"; busy -> "Pausar análisis"; else -> "Volver a analizar todo" }) }
+                ) { Text(when { Library.analysisPaused -> t(R.string.resume_analysis); busy -> t(R.string.pause_analysis); else -> t(R.string.reanalyze_all) }) }
             }
-            if (Library.analysisPaused) Text("Análisis en pausa.", color = Fb.Empezada)
+            if (Library.analysisPaused) Text(t(R.string.analysis_paused), color = Fb.Empezada)
             Library.analyzing?.let { Text(it, color = Fb.AcentoSuave) }
         }
     }
@@ -412,12 +416,12 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Indexación", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Revisar el disco (videos nuevos y borrados):", color = Fb.Texto2)
+            Text(t(R.string.indexing), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.check_disk), color = Fb.Texto2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(
-                    Library.EVERY_OPEN to "Al abrir la app", 60 to "Cada 1 hora", 360 to "Cada 6 horas",
-                    1440 to "Una vez por día", Library.EVERY_MANUAL to "Solo a mano",
+                    Library.EVERY_OPEN to t(R.string.on_app_open), 60 to t(R.string.every_1h), 360 to t(R.string.every_6h),
+                    1440 to t(R.string.once_day), Library.EVERY_MANUAL to t(R.string.manual_only),
                 ).forEachIndexed { i, (v, label) ->
                     val on = Library.every == v
                     val fs = rememberFill()
@@ -425,14 +429,14 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                         onClick = { Library.chooseEvery(v) },
                         colors = fillColors(fs, on),
                         modifier = Modifier.fillFocus(fs).then(Modifier.keep(if (i == 0) "idx/modo/true" else "idx/modo/$v").focusRing(RoundedCornerShape(50))),
-                    ) { Text(if (on) "✓ $label" else label) }
+                    ) { Text(if (on) t(R.string.check_label, label) else label) }
                 }
             }
             Text(
                 when (Library.every) {
-                    Library.EVERY_MANUAL -> "Solo cuando tocás «Escanear ahora». Lo que quedó a medias sigue solo igual."
-                    Library.EVERY_OPEN -> "Cada vez que abrís FlareBelt (como mucho cada 10 minutos). Con la app cerrada, no."
-                    else -> "También con la app cerrada. Al abrirla, solo si ya pasó ese tiempo desde la última vez."
+                    Library.EVERY_MANUAL -> t(R.string.idx_manual_text)
+                    Library.EVERY_OPEN -> t(R.string.idx_open_text)
+                    else -> t(R.string.idx_bg_text)
                 },
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
@@ -441,7 +445,7 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                 onClick = { Library.chooseUsb(!Library.usbScan) },
                 colors = fillColors(fs, Library.usbScan),
                 modifier = Modifier.fillFocus(fs).then(Modifier.keep("idx/usb").focusRing(RoundedCornerShape(50))),
-            ) { Text(if (Library.usbScan) "✓ Al enchufar un USB" else "Al enchufar un USB") }
+            ) { Text(if (Library.usbScan) t(R.string.usb_check) else t(R.string.usb)) }
             val runs = Library.runs
             if (runs.isNotEmpty()) {
                 // Un solo botón que cambia de texto (docs/UI.md: un botón con foco no se desactiva).
@@ -450,14 +454,14 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                     onClick = { if (anyRunning) Library.pauseAll() else Library.resumeAll() },
                     // Si se va (terminó el escaneo) con el foco encima, el foco pasa a "Automática" (beta 21).
                     modifier = Modifier.keep("idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
-                ) { Text(if (anyRunning) "Pausar todo" else "Seguir todo") }
+                ) { Text(if (anyRunning) t(R.string.pause_all) else t(R.string.resume_all)) }
             }
             sources.forEach { s ->
                 val r = runs[s.id]
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Text(s.name, color = Fb.Texto, fontWeight = FontWeight.SemiBold)
                     Text(
-                        r?.detail ?: (if (s.lastScan > 0) "Al día · último escaneo " + dia.format(Date(s.lastScan)) else "Sin escanear todavía"),
+                        r?.detail ?: (if (s.lastScan > 0) t(R.string.up_to_date_scan) + dia.format(Date(s.lastScan)) else t(R.string.not_scanned)),
                         color = if (r?.paused == true) Fb.Empezada else Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                     )
                     if (r != null) {
@@ -466,16 +470,16 @@ fun IndexCard(sources: List<app.flarebelt.data.SourceRow>) {
                             OutlinedButton(
                                 onClick = { if (r.running) Library.pause(s.id) else Library.resume(s.id) },
                                 modifier = Modifier.keep("idx/${s.id}", "idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
-                            ) { Text(if (r.running) "Pausar" else "Seguir") }
+                            ) { Text(if (r.running) t(R.string.pause) else t(R.string.resume_go)) }
                             OutlinedButton(
                                 onClick = { Library.cancel(s.id) },
                                 modifier = Modifier.keep("idx/${s.id}/cancelar", "idx/${s.id}", "idx/todo", "idx/modo/true").focusRing(RoundedCornerShape(50)),
-                            ) { Text("Cancelar") }
+                            ) { Text(t(R.string.cancel)) }
                         }
                     }
                 }
             }
-            if (sources.isEmpty()) Text("Agregá fuentes en «Fuentes de video».", color = Fb.Texto2)
+            if (sources.isEmpty()) Text(t(R.string.add_sources_hint), color = Fb.Texto2)
         }
     }
 }
@@ -490,17 +494,17 @@ fun PausedDialog() {
     AlertDialog(
         onDismissRequest = later,
         containerColor = Fb.Superficie,
-        title = { Text(if (list.size == 1) "Hay una indexación pausada" else "Hay ${list.size} indexaciones pausadas", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(if (list.size == 1) t(R.string.one_paused) else t(R.string.n_paused, list.size), style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                list.forEach { st -> Text((names[st.sourceId]?.let { it.name + ": " + it.detail.removePrefix("Pausada: ") }) ?: "Fuente ${st.sourceId}", color = Fb.Texto2) }
-                Text("¿Seguir ahora desde donde quedó?", color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
+                list.forEach { st -> Text((names[st.sourceId]?.let { it.name + ": " + it.detail.removePrefix(t(R.string.paused_colon)) }) ?: t(R.string.source_n, st.sourceId), color = Fb.Texto2) }
+                Text(t(R.string.resume_now_q), color = Fb.Texto, modifier = Modifier.padding(top = 6.dp))
             }
         },
         confirmButton = {
-            TextButton(onClick = { list.forEach { Library.resume(it.sourceId) }; later() }, modifier = Modifier.focusRing()) { Text("Seguir") }
+            TextButton(onClick = { list.forEach { Library.resume(it.sourceId) }; later() }, modifier = Modifier.focusRing()) { Text(t(R.string.resume_go)) }
         },
-        dismissButton = { TextButton(onClick = later, modifier = Modifier.focusRing()) { Text("Más tarde") } },
+        dismissButton = { TextButton(onClick = later, modifier = Modifier.focusRing()) { Text(t(R.string.later)) } },
     )
 }
 
@@ -510,25 +514,25 @@ fun PausedDialog() {
 fun PlayerCard() {
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reproducción", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Reproductor:", color = Fb.Texto2)
+            Text(t(R.string.playback), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.player_colon), color = Fb.Texto2)
             val others = remember { Player.players().filter { it.first != Player.JUST } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                (listOf("just" to "JustAnotherPlayer", "otro" to "Preguntar cada vez") + others).forEach { (v, label) ->
+                (listOf("just" to "JustAnotherPlayer", "otro" to t(R.string.ask_every_time)) + others).forEach { (v, label) ->
                     ChoiceButton(label, Player.choice == v) { Player.choose(v) }
                 }
             }
             if (Player.choice == "just" && !Player.justInstalled) Text(
-                "JustAnotherPlayer no está instalado: mientras tanto FlareBelt pregunta con cuál abrir.",
+                t(R.string.jap_missing),
                 color = Fb.Empezada, style = MaterialTheme.typography.bodySmall,
             )
             app.flarebelt.update.JustInstallButton()
-            Text("Se marca como vista al llegar a:", color = Fb.Texto2)
+            Text(t(R.string.mark_watched_at), color = Fb.Texto2)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(80, 85, 90, 95).forEach { v -> ChoiceButton("$v%", Player.threshold == v) { Player.chooseThreshold(v) } }
             }
             Text(
-                "Si la dejás antes, queda «Empezada» y la próxima vez retoma donde quedó.",
+                t(R.string.left_before_text),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -541,8 +545,8 @@ fun PlayerCard() {
 fun SubsPrefCard() {
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Subtítulos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Idiomas que van primero en la ficha (el resto queda plegado en «+N idiomas más»):", color = Fb.Texto2)
+            Text(t(R.string.subtitles), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.subs_langs_text), color = Fb.Texto2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SubsPref.options.forEach { (code, label) -> ChoiceButton(label, code in SubsPref.langs) { SubsPref.toggle(code) } }
             }
@@ -563,19 +567,19 @@ fun OpenSubsCard() {
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Subtítulos online", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.online_subs), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
             Text(
-                "De OpenSubtitles.com. Sin cuenta se pueden bajar 5 por día; con tu cuenta (gratis en opensubtitles.com), 20. " +
-                    "Se guardan al lado del video y, si esa carpeta no deja escribir, en Documentos/FlareBelt/Subtitulos.",
+                t(R.string.os_text1) +
+                    t(R.string.os_text2),
                 color = Fb.Texto2,
             )
-            ValueRow("Usuario", app.flarebelt.scan.OpenSubs.user, userRow) {
+            ValueRow(t(R.string.user), app.flarebelt.scan.OpenSubs.user, userRow) {
                 back = userRow
-                edit = Input("Usuario de OpenSubtitles", app.flarebelt.scan.OpenSubs.user, androidx.compose.ui.text.input.KeyboardType.Text, false) { app.flarebelt.scan.OpenSubs.changeUser(it) }
+                edit = Input(t(R.string.os_user), app.flarebelt.scan.OpenSubs.user, androidx.compose.ui.text.input.KeyboardType.Text, false) { app.flarebelt.scan.OpenSubs.changeUser(it) }
             }
-            ValueRow("Contraseña", if (app.flarebelt.scan.OpenSubs.hasPassword) "••••••••" else "", passRow) {
+            ValueRow(t(R.string.password), if (app.flarebelt.scan.OpenSubs.hasPassword) "••••••••" else "", passRow) {
                 back = passRow
-                edit = Input("Contraseña de OpenSubtitles", "", androidx.compose.ui.text.input.KeyboardType.Password, true) { app.flarebelt.scan.OpenSubs.changePassword(it) }
+                edit = Input(t(R.string.os_password), "", androidx.compose.ui.text.input.KeyboardType.Password, true) { app.flarebelt.scan.OpenSubs.changePassword(it) }
             }
             app.flarebelt.scan.OpenSubs.status.takeIf { it.isNotBlank() }?.let { Text(it, color = Fb.AcentoSuave) }
         }
@@ -591,7 +595,7 @@ fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         colors = fillColors(fs, on),
         modifier = Modifier.fillFocus(fs).focusRing(RoundedCornerShape(50)),
-    ) { Text(if (on) "✓ $label" else label) }
+    ) { Text(if (on) t(R.string.check_label, label) else label) }
 }
 
 /** Beta 108 (Ber): desde cuántas estrellas tuyas de Simkl una peli o serie es «Mis favoritos». */
@@ -600,12 +604,12 @@ fun ChoiceButton(label: String, on: Boolean, onClick: () -> Unit) {
 fun FavPrefCard() {
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Mis favoritos", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Desde cuántas estrellas (tu puntaje en Simkl) una peli o serie va a «Mis favoritos».", color = Fb.Texto2)
+            Text(t(R.string.favorites), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.fav_text), color = Fb.Texto2)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 (6..10).forEach { n ->
                     val r = app.flarebelt.simkl.Ratings
-                    ChoiceButton(if (n == 10) "★ 10" else "★ $n o más", r.favFrom == n) { r.pickFavFrom(n) }
+                    ChoiceButton(if (n == 10) "★ 10" else t(R.string.stars_or_more, n), r.favFrom == n) { r.pickFavFrom(n) }
                 }
             }
         }
@@ -618,8 +622,8 @@ fun FavPrefCard() {
 fun HeroPrefCard() {
     Card(Modifier.fillMaxWidth(), focusable = false) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Destacado", style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
-            Text("Cada cuánto pasa a otro el cartel grande de arriba de cada sección.", color = Fb.Texto2)
+            Text(t(R.string.featured), style = MaterialTheme.typography.titleLarge, color = Fb.Texto)
+            Text(t(R.string.featured_text), color = Fb.Texto2)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HeroPref.options.forEach { (s, label) -> ChoiceButton(label, HeroPref.seconds == s) { HeroPref.pick(s) } }
             }

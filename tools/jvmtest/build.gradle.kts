@@ -12,7 +12,7 @@ dependencies {
     testImplementation("com.google.zxing:javase:3.5.3")
 }
 sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/scan")
-sourceSets["main"].kotlin.include("**/Fingerprint.kt", "**/Fs.kt", "**/LocalFs.kt", "**/SmbFs.kt", "**/NameParser.kt", "**/Items.kt", "**/Match.kt", "**/Engine.kt", "**/Sort.kt", "**/Watched.kt", "**/StreamServer.kt", "**/Tech.kt", "**/Marks.kt", "**/Soon.kt", "**/Sagas.kt", "**/Explore.kt", "**/Nest.kt", "**/Subs.kt", "**/Folders.kt", "**/Search.kt", "**/SubsOrder.kt", "**/Hevc.kt", "**/OsHash.kt")
+sourceSets["main"].kotlin.include("**/Fingerprint.kt", "**/Fs.kt", "**/LocalFs.kt", "**/SmbFs.kt", "**/NameParser.kt", "**/Items.kt", "**/Match.kt", "**/Engine.kt", "**/Sort.kt", "**/Watched.kt", "**/StreamServer.kt", "**/Tech.kt", "**/Marks.kt", "**/Soon.kt", "**/Sagas.kt", "**/Explore.kt", "**/Nest.kt", "**/Subs.kt", "**/Folders.kt", "**/Search.kt", "**/SubsOrder.kt", "**/Hevc.kt", "**/OsHash.kt", "**/I18nStub.kt")
 sourceSets["main"].kotlin.srcDir("../../app/src/main/java/app/flarebelt/data")
 sourceSets["main"].kotlin.include("**/Rows.kt")
 

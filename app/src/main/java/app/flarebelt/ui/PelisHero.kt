@@ -1,5 +1,9 @@
 package app.flarebelt.ui
 
+import app.flarebelt.R
+import app.flarebelt.t
+import app.flarebelt.tp
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -151,7 +155,7 @@ fun heroFor(section: Section, l: app.flarebelt.scan.Lib, movies: List<Movie> = l
         Section.SAGAS -> mix(app.flarebelt.scan.sagas(l.movies, app.flarebelt.scan.SagaRepo.universes).sortedByDescending { it.addedAt }.mapNotNull { s ->
             val info = app.flarebelt.scan.SagaRepo.info[s.id]
             val art = info?.backdrop?.ifBlank { null } ?: s.movies.firstOrNull { it.backdrop.isNotBlank() }?.backdrop ?: return@mapNotNull null
-            HeroItem(s.key, s.name, art, "${s.movies.size} pelis", "", saga = s)
+            HeroItem(s.key, s.name, art, tp(R.plurals.movies_n, s.movies.size, s.movies.size), "", saga = s)
         })
         else -> emptyList()
     }
@@ -177,7 +181,7 @@ fun LazyListScope.pelisTop(l: app.flarebelt.scan.Lib, compact: Boolean, shown: L
     heroItem(Section.PELIS, l, compact, movies = shown)
     val recent = all.sortedByDescending { it.addedAt }
     if (recent.size >= 2) {
-        item(key = "h/recientes") { Header("Recientes") }
+        item(key = "h/recientes") { Header(t(R.string.recent)) }
         item(key = "r/recientes") { RecentRow(recent.take(10), recent.size, compact) }
     }
     genreItems(genresOf(all), false, compact)
@@ -191,7 +195,7 @@ fun LazyListScope.seriesTop(l: app.flarebelt.scan.Lib, compact: Boolean, shown: 
 
 private fun LazyListScope.genreItems(genres: List<GenreGroup>, series: Boolean, compact: Boolean) {
     if (genres.isEmpty()) return
-    item(key = "h/generos") { Header("Géneros") }
+    item(key = "h/generos") { Header(t(R.string.genres)) }
     item(key = "r/generos") { GenreRow(genres, series, compact) }
 }
 
@@ -391,7 +395,7 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
             x.show != null -> InfoLine(x.year, firstGenre(app.flarebelt.scan.GenreRepo.byShow[x.show.tmdbId]), 0, x.show.rating)
             else -> InfoLine(x.year, null, 0)
         }
-        x.show?.let { s -> Text("${s.seasons.size} temporadas · ${s.episodes.size} capítulos".replace("1 temporadas", "1 temporada"),
+        x.show?.let { s -> Text(tp(R.plurals.seasons_n, s.seasons.size, s.seasons.size) + " · " + tp(R.plurals.episodes_n, s.episodes.size, s.episodes.size),
             color = Color(0xFFC6D2EA), style = TextStyle(fontSize = 13.sp, shadow = darkText), modifier = Modifier.padding(top = 6.dp)) }
         if (v != null) InfoBadges(v, Modifier.padding(top = 10.dp))
         if (x.overview.isNotBlank() && !compact && looksSpanish(x.overview)) Text(
@@ -405,8 +409,8 @@ private fun HeroText(x: HeroItem, compact: Boolean) {
 @Composable
 fun InfoLine(year: String, genre: String?, durationMs: Long, rating: Double = 0.0) {
     // Beta 97 (maqueta que eligió Ber): año · duración · ★ puntaje · géneros, en un solo renglón.
-    val dur = durationMs.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min" }
-    val stars = rating.takeIf { it > 0 }?.let { "★ %.1f".format(java.util.Locale("es"), it) }
+    val dur = durationMs.takeIf { it > 0 }?.let { ms -> val min = ms / 60000; if (min >= 60) t(R.string.h_min, min / 60, min % 60) else t(R.string.min_n, min) }
+    val stars = rating.takeIf { it > 0 }?.let { "★ %.1f".format(app.flarebelt.Lang.locale(), it) }
     val parts = listOfNotNull(year.ifBlank { null }, dur, stars, genre)
     if (parts.isEmpty()) return
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -434,11 +438,11 @@ fun InfoBadges(v: app.flarebelt.scan.Version, modifier: Modifier = Modifier) {
         audio.any { it.atmos } -> "Atmos"
         else -> audio.maxOfOrNull { it.channels }?.takeIf { it >= 6 }?.let { app.flarebelt.scan.channelsLabel(it) }
     }
-    val inside = t?.subs.orEmpty().any { app.flarebelt.scan.langBase(it.lang) == "Español" }
+    val inside = t?.subs.orEmpty().any { app.flarebelt.scan.langKey(it.lang) == "es" }
     val outside by androidx.compose.runtime.produceState(false, v.fingerprint, inside) {
-        if (!inside) value = runCatching { app.flarebelt.scan.Library.externalSubsOf(v.fingerprint).any { app.flarebelt.scan.langBase(it.lang) == "Español" } }.getOrDefault(false)
+        if (!inside) value = runCatching { app.flarebelt.scan.Library.externalSubsOf(v.fingerprint).any { app.flarebelt.scan.langKey(it.lang) == "es" } }.getOrDefault(false)
     }
-    val list = listOfNotNull(res, hdr, dv, au, if (inside || outside) "Subs: Español" else null)
+    val list = listOfNotNull(res, hdr, dv, au, if (inside || outside) t(R.string.badge_spanish_subs) else null)
     if (list.isEmpty()) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         list.forEach { InfoPill(it) }
@@ -463,9 +467,9 @@ private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
         val m = x.movie
         // Siempre el mismo primer botón (solo cambia el texto): si cambiara de tipo al rotar, el foco se iría al menú.
         val label = when {
-            m != null -> m.watch?.takeIf { it.started }?.let { "Retomar ${clock(it.position)}" } ?: "Reproducir"
-            x.show != null -> if (x.show.started) "Seguir viendo" else "Ver capítulos"
-            else -> "Ver saga"
+            m != null -> m.watch?.takeIf { it.started }?.let { t(R.string.resume_at, clock(it.position)) } ?: t(R.string.play)
+            x.show != null -> if (x.show.started) t(R.string.continue_watching) else t(R.string.see_episodes)
+            else -> t(R.string.see_saga)
         }
         HeroButton(label, Icons.Filled.PlayArrow, strong = true, me = Modifier.focusRequester(play).then(Nav.mark("destacado/" + x.key))) {
             when {
@@ -480,7 +484,7 @@ private fun HeroButtons(x: HeroItem, play: FocusRequester, modifier: Modifier) {
             }
         }
         if (m != null) {
-            HeroButton("Más info", Icons.Outlined.Info, strong = false, me = Nav.mark("destacado/i/" + m.key)) {
+            HeroButton(t(R.string.more_info), Icons.Outlined.Info, strong = false, me = Nav.mark("destacado/i/" + m.key)) {
                 Nav.open(Level.MovieL(m.key), "destacado/i/" + m.key)
             }
             // Beta 81: «+» pasa a la versión siguiente (4K DV → 1080p…); el número dice cuántas hay.
@@ -565,11 +569,11 @@ private fun SeeAll(total: Int, modifier: Modifier, h: Dp) {
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Ver todas", color = Color.White, fontWeight = FontWeight.Bold, style = TextStyle(fontSize = 16.sp, shadow = glowText))
+                Text(t(R.string.see_all), color = Color.White, fontWeight = FontWeight.Bold, style = TextStyle(fontSize = 16.sp, shadow = glowText))
                 Text("→", color = Fb.AcentoSuave, fontSize = 22.sp)
             }
         }
-        Text("Del último año", color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp, start = 3.dp))
+        Text(t(R.string.last_year), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp, start = 3.dp))
     }
 }
 
