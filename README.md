@@ -43,6 +43,17 @@ FlareBelt hace lo mismo que NOVA, sin esas fallas y con mejoras:
 |---|---|
 | ![Ficha de película](design/mockups/tv-ficha-pelicula.png) | ![Serie y episodios](design/mockups/tv-serie-episodios.png) |
 
+## Ayuda a que FlareBelt siga creciendo
+
+FlareBelt es gratuito y libre de publicidad. Tu apoyo nos ayuda a mantener el proyecto, incorporar mejoras y desarrollar nuevas funcionalidades.
+
+<p>
+  <a href="https://paypal.me/bersoage"><img src="docs/apoyo/paypal.svg" height="44" alt="PayPal"></a>&nbsp;
+  <a href="https://cafecito.app/bersoage"><img src="docs/apoyo/cafecito.svg" height="44" alt="Cafecito"></a>
+</p>
+
+**PayPal:** desde cualquier país, con tarjeta o cuenta PayPal · **Cafecito:** desde Argentina, con Mercado Pago
+
 ---
 
 Hecho por **@Sr.BernS - Bernardo Soage - Corrientes Argentina**
