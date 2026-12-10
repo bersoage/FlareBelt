@@ -203,7 +203,7 @@ fun OtherRow(o: OtherVideo, me: Modifier = Modifier) {
         Column {
             Text(cleanTitle(v.fileName), color = Fb.Texto, fontWeight = FontWeight.SemiBold)
             Text(
-                listOf(humanSize(v.size), v.sources.joinToString(" y "), t(R.string.added_prefix) + dia.format(Date(v.addedAt))).joinToString(" · "),
+                listOf(humanSize(v.size), v.sources.joinToString(t(R.string.and_join)), t(R.string.added_prefix) + dia.format(Date(v.addedAt))).joinToString(" · "),
                 color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
             // Beta 56: el nombre exacto del archivo y por qué no se reconoció (para verlos todos en una captura).

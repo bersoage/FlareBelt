@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_login_text">Iniciá sesión en Simkl para ver tus listas acá.</string>
-    <string name="widget_login_button">Conectar con Simkl</string>
-    <string name="widget_mark">Marcar como vista</string>
-    <string name="widget_desc_next">Ver a continuación: capítulos que ya salieron y no viste</string>
-    <string name="widget_desc_soon">Próximos episodios de tus series</string>
-    <string name="widget_desc_movies">Pelis sin ver que tenés en el disco</string>
-    <string name="widget_desc_coming">Pelis por venir de tu lista de Simkl</string>
-    <string name="widget_name_next">Ver a continuación</string>
-    <string name="widget_name_soon">Próximos episodios</string>
-    <string name="widget_name_movies">Pelis sin ver</string>
-    <string name="widget_name_coming">Pelis por venir</string>
+    <string name="widget_login_text">Sign in to Simkl to see your lists here.</string>
+    <string name="widget_login_button">Connect to Simkl</string>
+    <string name="widget_mark">Mark as watched</string>
+    <string name="widget_desc_next">Up next: aired episodes you haven\'t watched</string>
+    <string name="widget_desc_soon">Upcoming episodes of your shows</string>
+    <string name="widget_desc_movies">Unwatched movies on your disk</string>
+    <string name="widget_desc_coming">Upcoming movies from your Simkl list</string>
+    <string name="widget_name_next">Up next</string>
+    <string name="widget_name_soon">Upcoming episodes</string>
+    <string name="widget_name_movies">Unwatched movies</string>
+    <string name="widget_name_coming">Coming soon</string>
 </resources>

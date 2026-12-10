@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Listelerini burada görmek için Simkl\'e giriş yap.</string>
+    <string name="widget_login_button">Simkl\'e bağlan</string>
+    <string name="widget_mark">İzlendi olarak işaretle</string>
+    <string name="widget_desc_next">Sıradaki: yayınlanmış ama izlemediğin bölümler</string>
+    <string name="widget_desc_soon">Dizilerinin yaklaşan bölümleri</string>
+    <string name="widget_desc_movies">Diskindeki izlenmemiş filmler</string>
+    <string name="widget_desc_coming">Simkl listendeki yakında çıkacak filmler</string>
+    <string name="widget_name_next">Sıradaki</string>
+    <string name="widget_name_soon">Yaklaşan bölümler</string>
+    <string name="widget_name_movies">İzlenmemiş filmler</string>
+    <string name="widget_name_coming">Yakında</string>
+</resources>

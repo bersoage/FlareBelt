@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Simkl에 로그인하면 여기에 목록이 표시됩니다.</string>
+    <string name="widget_login_button">Simkl 연결</string>
+    <string name="widget_mark">시청함으로 표시</string>
+    <string name="widget_desc_next">다음 볼 것: 방영됐지만 아직 안 본 에피소드</string>
+    <string name="widget_desc_soon">시리즈의 다가오는 에피소드</string>
+    <string name="widget_desc_movies">디스크에 있는 안 본 영화</string>
+    <string name="widget_desc_coming">Simkl 목록의 개봉 예정 영화</string>
+    <string name="widget_name_next">다음 볼 것</string>
+    <string name="widget_name_soon">다가오는 에피소드</string>
+    <string name="widget_name_movies">안 본 영화</string>
+    <string name="widget_name_coming">개봉 예정</string>
+</resources>

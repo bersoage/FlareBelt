@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">अपनी सूचियाँ यहाँ देखने के लिए Simkl में साइन इन करें।</string>
+    <string name="widget_login_button">Simkl से जोड़ें</string>
+    <string name="widget_mark">देखा हुआ चिह्नित करें</string>
+    <string name="widget_desc_next">आगे देखें: प्रसारित एपिसोड जो आपने नहीं देखे</string>
+    <string name="widget_desc_soon">आपकी सीरीज़ के आने वाले एपिसोड</string>
+    <string name="widget_desc_movies">डिस्क पर बिना देखी फ़िल्में</string>
+    <string name="widget_desc_coming">आपकी Simkl सूची की आने वाली फ़िल्में</string>
+    <string name="widget_name_next">आगे देखें</string>
+    <string name="widget_name_soon">आने वाले एपिसोड</string>
+    <string name="widget_name_movies">बिना देखी फ़िल्में</string>
+    <string name="widget_name_coming">जल्द आ रही हैं</string>
+</resources>

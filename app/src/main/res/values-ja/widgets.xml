@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Simkl にログインすると、ここにリストが表示されます。</string>
+    <string name="widget_login_button">Simkl に接続</string>
+    <string name="widget_mark">視聴済みにする</string>
+    <string name="widget_desc_next">次に見る：放送済みで未視聴のエピソード</string>
+    <string name="widget_desc_soon">シリーズの今後のエピソード</string>
+    <string name="widget_desc_movies">ディスクにある未視聴の映画</string>
+    <string name="widget_desc_coming">Simkl リストの公開予定の映画</string>
+    <string name="widget_name_next">次に見る</string>
+    <string name="widget_name_soon">今後のエピソード</string>
+    <string name="widget_name_movies">未視聴の映画</string>
+    <string name="widget_name_coming">公開予定</string>
+</resources>

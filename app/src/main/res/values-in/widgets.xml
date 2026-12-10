@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Masuk ke Simkl untuk melihat daftar kamu di sini.</string>
+    <string name="widget_login_button">Hubungkan ke Simkl</string>
+    <string name="widget_mark">Tandai sudah ditonton</string>
+    <string name="widget_desc_next">Berikutnya: episode yang sudah tayang dan belum kamu tonton</string>
+    <string name="widget_desc_soon">Episode mendatang dari serial kamu</string>
+    <string name="widget_desc_movies">Film belum ditonton di disk kamu</string>
+    <string name="widget_desc_coming">Film mendatang dari daftar Simkl kamu</string>
+    <string name="widget_name_next">Berikutnya</string>
+    <string name="widget_name_soon">Episode mendatang</string>
+    <string name="widget_name_movies">Film belum ditonton</string>
+    <string name="widget_name_coming">Segera hadir</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">登录 Simkl 即可在此查看你的列表。</string>
+    <string name="widget_login_button">连接 Simkl</string>
+    <string name="widget_mark">标为已看</string>
+    <string name="widget_desc_next">接下来：已播出但未看的剧集</string>
+    <string name="widget_desc_soon">你的剧集即将播出的集数</string>
+    <string name="widget_desc_movies">硬盘上未看的电影</string>
+    <string name="widget_desc_coming">Simkl 列表中即将上映的电影</string>
+    <string name="widget_name_next">接下来</string>
+    <string name="widget_name_soon">即将播出</string>
+    <string name="widget_name_movies">未看的电影</string>
+    <string name="widget_name_coming">即将上映</string>
+</resources>

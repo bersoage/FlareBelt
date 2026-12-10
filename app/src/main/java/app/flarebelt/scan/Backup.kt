@@ -107,7 +107,7 @@ object Backup {
         val t = target(ctx, Library.dao.sourcesNow())
         if (t != null) toPc(t, name, data).onSuccess { done += "«${t.name}» / $DIR" }.onFailure { failed += "«${t.name}»: ${Library.friendly(it)}" }
         if (done.isNotEmpty()) markCopied(ctx)
-        val msg = (if (done.isNotEmpty()) t(R.string.backup_saved_in) + done.joinToString(" y ") + "." else t(R.string.backup_not_saved)) +
+        val msg = (if (done.isNotEmpty()) t(R.string.backup_saved_in) + done.joinToString(t(R.string.and_join)) + "." else t(R.string.backup_not_saved)) +
             (if (failed.isNotEmpty()) t(R.string.failed_in) + failed.joinToString("; ") + "." else "")
         status = msg
         msg

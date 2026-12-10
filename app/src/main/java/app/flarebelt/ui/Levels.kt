@@ -662,7 +662,7 @@ private fun TechPanel(v: Version) {
     InfoBox(t(R.string.file)) {
         InfoLine(t(R.string.name), v.fileName)
         InfoLine(t(R.string.size), humanSize(v.size))
-        InfoLine(t(R.string.source), v.sources.joinToString(" y ") + if (v.available) "" else t(R.string.disconnected_suffix))
+        InfoLine(t(R.string.source), v.sources.joinToString(t(R.string.and_join)) + if (v.available) "" else t(R.string.disconnected_suffix))
         v.locations.forEachIndexed { i, l -> InfoLine(if (i == 0) t(R.string.location) else "", l) }
     }
 }
@@ -1790,7 +1790,7 @@ private fun ImagesBox(key: String, tmdbId: Long, movie: Boolean, title: String) 
     InfoBox(t(R.string.images)) {
         Text(
             if (art == null) t(R.string.images_text)
-            else t(R.string.you_chose) + listOfNotNull(if (art.poster.isNotBlank()) t(R.string.the_poster) else null, if (art.backdrop.isNotBlank()) t(R.string.the_backdrop) else null).joinToString(" y ") + t(R.string.by_hand),
+            else t(R.string.you_chose) + listOfNotNull(if (art.poster.isNotBlank()) t(R.string.the_poster) else null, if (art.backdrop.isNotBlank()) t(R.string.the_backdrop) else null).joinToString(t(R.string.and_join)) + t(R.string.by_hand),
             color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {

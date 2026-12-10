@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Войдите в Simkl, чтобы видеть здесь свои списки.</string>
+    <string name="widget_login_button">Подключить Simkl</string>
+    <string name="widget_mark">Отметить как просмотренное</string>
+    <string name="widget_desc_next">Далее: вышедшие серии, которые вы не смотрели</string>
+    <string name="widget_desc_soon">Скоро выйдут серии ваших сериалов</string>
+    <string name="widget_desc_movies">Непросмотренные фильмы на диске</string>
+    <string name="widget_desc_coming">Ожидаемые фильмы из вашего списка Simkl</string>
+    <string name="widget_name_next">Далее</string>
+    <string name="widget_name_soon">Скоро выйдут</string>
+    <string name="widget_name_movies">Непросмотренные фильмы</string>
+    <string name="widget_name_coming">Скоро в кино</string>
+</resources>

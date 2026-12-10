@@ -13,7 +13,7 @@
     <string name="add_network_pc">Agregar PC en red</string>
     <string name="add_pc">Agregar PC</string>
     <string name="add_sources_hint">Agrega fuentes en «Fuentes de video».</string>
-    <string name="added_prefix">agregado</string>
+    <string name="added_prefix">"agregado "</string>
     <string name="all">Todo</string>
     <string name="all_caught_up">Ya está al día: todo lo emitido está visto.</string>
     <string name="all_f">Todas</string>
@@ -61,8 +61,8 @@
     <string name="backup_now">Hacer backup ahora</string>
     <string name="backup_on_tv">" En la TV queda en Documentos/FlareBelt."</string>
     <string name="backup_read_failed">No se pudo leer el backup: %1$s</string>
-    <string name="backup_saved_in">Backup guardado en</string>
-    <string name="backup_text1">Guarda todo: fuentes, PC con su IP, usuario y contraseña, la sesión de Simkl, lo visto, correcciones, carpetas asignadas,</string>
+    <string name="backup_saved_in">"Backup guardado en "</string>
+    <string name="backup_text1">"Guarda todo: fuentes, PC con su IP, usuario y contraseña, la sesión de Simkl, lo visto, correcciones, carpetas asignadas, "</string>
     <string name="backup_text2">excluidos, imágenes elegidas y ajustes. Tiene las contraseñas: guárdalo en un lugar privado.</string>
     <string name="backups_found_here">Se encontraron backups de FlareBelt en esta carpeta</string>
     <string name="bad_login">Usuario o contraseña incorrectos.</string>
@@ -169,7 +169,7 @@
     <string name="episode">Episodio</string>
     <string name="episode_n">Episodio %1$s</string>
     <string name="episodes">Episodios</string>
-    <string name="eps_in_seasons">%1$s episodios en %2$s temporadas ·</string>
+    <string name="eps_in_seasons">"%1$s episodios en %2$s temporadas · "</string>
     <string name="eps_in_seasons_plain">%1$s episodios en %2$s temporadas</string>
     <string name="eps_moved_to">Listo: %1$s episodios pasaron a %2$s</string>
     <string name="eps_range">: %1$s eps. (%2$s–%3$s)</string>
@@ -189,7 +189,7 @@
     <string name="f_spanish_audio">" · audio en español"</string>
     <string name="f_subs_in">" · %1$s subtítulos en %2$s"</string>
     <string name="f_unrated">" · sin puntuar"</string>
-    <string name="failed_in">" No se pudo en"</string>
+    <string name="failed_in">" No se pudo en "</string>
     <string name="fav_text">A partir de cuántas estrellas (tu puntuación en Simkl) una película o serie va a «Mis favoritos».</string>
     <string name="favorites">Mis favoritos</string>
     <string name="fb_indexing">FlareBelt está indexando</string>
@@ -211,7 +211,7 @@
     <string name="fix_season_episode">Corregir temporada y episodio</string>
     <string name="fix_versions">Se corrigen sus %1$s versiones.</string>
     <string name="fixed_manually">Corregida a mano</string>
-    <string name="folder_colon">Carpeta:</string>
+    <string name="folder_colon">"Carpeta: "</string>
     <string name="folder_files">📁 %1$s · %2$s archivos</string>
     <string name="folder_missing">No está la carpeta</string>
     <string name="folder_missing_text">La fuente responde pero la carpeta no aparece. ¿Puede ser un disco desconectado? ¿Quito sus %1$s videos del índice?</string>
@@ -294,7 +294,7 @@
     <string name="index">Index</string>
     <string name="index_this_folder">Indexar esta carpeta</string>
     <string name="index_verb">Indexar</string>
-    <string name="indexed_matching">Indexado, identificando… ·</string>
+    <string name="indexed_matching">"Indexado, identificando… · "</string>
     <string name="indexing">Indexación</string>
     <string name="install_jap">Instalar JustAnotherPlayer</string>
     <string name="installed_beta">Versión instalada: beta %1$s</string>
@@ -378,7 +378,7 @@
     <string name="new_upper">NUEVO</string>
     <string name="newest_releases">Estrenos más nuevos</string>
     <string name="no">No</string>
-    <string name="no_account_dot">Sin cuenta ·</string>
+    <string name="no_account_dot">"Sin cuenta · "</string>
     <string name="no_backup_yet">Todavía no se hizo ningún backup.</string>
     <string name="no_backups_found">No se encontraron backups en la TV (Documentos/FlareBelt) ni en la carpeta «%1$s» de las fuentes de la PC.</string>
     <string name="no_browser_simkl">No hay navegador en este equipo. La página es: simkl.com</string>
@@ -428,7 +428,7 @@
     <string name="not_close_enough">, pero no se parece lo suficiente (título o año distintos).</string>
     <string name="not_fb_backup">El archivo no es un backup de FlareBelt.</string>
     <string name="not_in_connected">No está en ninguna fuente conectada.</string>
-    <string name="not_in_lib_tap">No está en la biblioteca · toca para buscarlo en TMDb ·</string>
+    <string name="not_in_lib_tap">"No está en la biblioteca · toca para buscarlo en TMDb · "</string>
     <string name="not_in_library">Ya no está en la biblioteca.</string>
     <string name="not_in_upcoming">Ya no aparece en Próximamente (salvo que la estés viendo en Simkl)</string>
     <string name="not_movie_show">No es película ni serie</string>
@@ -439,7 +439,7 @@
     <string name="not_scanned">Sin escanear todavía</string>
     <string name="not_searched_tmdb">Todavía no se buscó en TMDb.</string>
     <string name="not_searched_tmdb_short">Todavía sin buscar en TMDb</string>
-    <string name="not_video">No es video ·</string>
+    <string name="not_video">"No es video · "</string>
     <string name="nothing_deleted">No se eliminó nada.</string>
     <string name="nothing_for_now">Nada por ahora</string>
     <string name="nothing_found">No se encontró nada. Prueba con otro título, sin año o en inglés.</string>
@@ -460,7 +460,7 @@
     <string name="one_paused">Hay una indexación pausada</string>
     <string name="online">Conectada</string>
     <string name="online_subs">Subtítulos en línea</string>
-    <string name="only_colon">Solo:</string>
+    <string name="only_colon">"Solo: "</string>
     <string name="only_this">Solo este</string>
     <string name="open_permissions">Abrir permisos</string>
     <string name="open_with_q">¿Con cuál lo abro?</string>
@@ -481,7 +481,7 @@
     <string name="os_quota2">Se terminaron las descargas de hoy (se renuevan en %1$s).</string>
     <string name="os_quota_account">" Con tu cuenta de OpenSubtitles (Ajustes › Subtítulos en línea) son 20 por día."</string>
     <string name="os_replied">OpenSubtitles respondió %1$s: %2$s</string>
-    <string name="os_text1">De OpenSubtitles.com. Sin cuenta se pueden descargar 5 por día; con tu cuenta (gratis en opensubtitles.com), 20.</string>
+    <string name="os_text1">"De OpenSubtitles.com. Sin cuenta se pueden descargar 5 por día; con tu cuenta (gratis en opensubtitles.com), 20. "</string>
     <string name="os_text2">Se guardan junto al video y, si esa carpeta no permite escribir, en Documentos/FlareBelt/Subtitulos.</string>
     <string name="os_user">Usuario de OpenSubtitles</string>
     <string name="other_video">Otro video</string>
@@ -492,7 +492,7 @@
     <string name="pause">Pausar</string>
     <string name="pause_all">Pausar todo</string>
     <string name="pause_analysis">Pausar análisis</string>
-    <string name="paused_colon">Pausada:</string>
+    <string name="paused_colon">"Pausada: "</string>
     <string name="pc_changed_hint">Si cambió la IP o la contraseña, usa \"Editar PC\".</string>
     <string name="pc_connect_error">Error al conectar con la PC (no se cerró)</string>
     <string name="pc_ip_name">IP o nombre de la PC</string>
@@ -549,9 +549,9 @@
     <string name="recommended_x">%1$s (recomendado)</string>
     <string name="refresh">Actualizar</string>
     <string name="reindex_clean">Reindexar y limpiar</string>
-    <string name="reindex_text1">Primero se hace un backup del índice. Después se quita, sin preguntar, lo que ya no está, pero solo en las fuentes conectadas ahora.</string>
+    <string name="reindex_text1">"Primero se hace un backup del índice. Después se quita, sin preguntar, lo que ya no está, pero solo en las fuentes conectadas ahora. "</string>
     <string name="reindex_text2">Si alguna no responde, en esa no se limpia nada y se te avisa.</string>
-    <string name="release_colon">Estreno:</string>
+    <string name="release_colon">"Estreno: "</string>
     <string name="release_date">Estreno: %1$s</string>
     <string name="release_order">en orden de estreno</string>
     <string name="remove">Quitar</string>
@@ -569,7 +569,7 @@
     <string name="remove_show_confirm">Se quitan los %1$s archivos de «%2$s». Quedan en el disco y Simkl no se toca.</string>
     <string name="remove_show_library">Quitar la serie de la biblioteca</string>
     <string name="remove_show_q">¿Quitar la serie de la biblioteca?</string>
-    <string name="remove_show_text">Saca de la biblioteca los %1$s archivos de esta serie. Los archivos quedan en el disco y Simkl no se toca.</string>
+    <string name="remove_show_text">"Saca de la biblioteca los %1$s archivos de esta serie. Los archivos quedan en el disco y Simkl no se toca. "</string>
     <string name="remove_them">Quitarlos</string>
     <string name="remove_x_q">¿Quitar «%1$s»?</string>
     <string name="removed_hint">Quitada · Vuelve a mostrarla en Index → Excluidos</string>
@@ -583,7 +583,7 @@
     <string name="restore_backup">Restaurar un backup</string>
     <string name="restore_failed">No se pudo restaurar</string>
     <string name="restore_q">¿Restaurar este backup?</string>
-    <string name="restore_text1">Se reemplaza todo lo de esta TV (fuentes, lo visto, Simkl, ajustes) por lo del backup del</string>
+    <string name="restore_text1">"Se reemplaza todo lo de esta TV (fuentes, lo visto, Simkl, ajustes) por lo del backup del "</string>
     <string name="restore_text2">%1$s. La app se reinicia sola.</string>
     <string name="restoring">Restaurando…</string>
     <string name="result_preview">Cómo va a quedar</string>
@@ -612,7 +612,7 @@
     <string name="scanned_at">escaneada %1$s</string>
     <string name="scanning">Escaneando…</string>
     <string name="screen_mode">Modo de pantalla</string>
-    <string name="screen_mode_text1">Automático usa la interfaz que corresponde al equipo. TV o Teléfono la fuerzan (por ejemplo, para ver la de la TV en el teléfono).</string>
+    <string name="screen_mode_text1">"Automático usa la interfaz que corresponde al equipo. TV o Teléfono la fuerzan (por ejemplo, para ver la de la TV en el teléfono). "</string>
     <string name="screen_mode_text2">Al cambiarlo, la pantalla se vuelve a armar.</string>
     <string name="sd_card">Tarjeta SD «%1$s»</string>
     <string name="se_short">T%1$s E%2$s</string>
@@ -623,7 +623,7 @@
     <string name="search_library">Buscar en la biblioteca</string>
     <string name="search_placeholder">Buscar películas, series, episodios…</string>
     <string name="search_subs_online">Buscar subtítulos en línea</string>
-    <string name="search_text1">Busca en lo que tienes en el disco: películas y series (con su título local u original), nombres de episodios y otros videos.</string>
+    <string name="search_text1">"Busca en lo que tienes en el disco: películas y series (con su título local u original), nombres de episodios y otros videos. "</string>
     <string name="search_text2">Sin tildes ni mayúsculas: «spiderman» encuentra «Spider-Man».</string>
     <string name="search_tmdb">Buscar en TMDb</string>
     <string name="searched_as">Se buscó como %1$s «%2$s»</string>
@@ -654,7 +654,7 @@
     <string name="show">Serie</string>
     <string name="show_again">Volver a mostrar</string>
     <string name="show_again_hint">Para volver a mostrarla: Index → Excluidos.</string>
-    <string name="show_ended">Serie finalizada:</string>
+    <string name="show_ended">"Serie finalizada: "</string>
     <string name="show_q_suffix">\? (serie)</string>
     <string name="show_removed">Serie quitada · Vuelve a mostrarla en Index → Excluidos</string>
     <string name="show_se">%1$s · T%2$s E%3$s</string>
@@ -689,7 +689,7 @@
     <string name="size_normal">Normal</string>
     <string name="size_small">Chico</string>
     <string name="skipped_suffix">, %1$s omitidos</string>
-    <string name="slow_retry_n">%1$s omitidos por lentos (se reintentan):</string>
+    <string name="slow_retry_n">"%1$s omitidos por lentos (se reintentan): "</string>
     <string name="slow_skipped_n">%1$s omitidos por lentos</string>
     <string name="soon_empty">Aquí aparecen los próximos episodios de las series que estás viendo en Simkl y de las que tengan «Próximamente» activado en su ficha.</string>
     <string name="soon_sub">Las series con «Próximamente» activado. Conecta Simkl para sumar las que estás viendo allí.</string>
@@ -741,7 +741,7 @@
     <string name="tech_no_moov">El MP4 no tiene encabezado (moov)</string>
     <string name="tech_no_tracks">El MKV no tiene pistas</string>
     <string name="tech_not_mkv">No es un MKV</string>
-    <string name="tech_text1">FlareBelt lee el encabezado de cada archivo (no el video entero): resolución, HDR10, HLG, Dolby Vision con su perfil,</string>
+    <string name="tech_text1">"FlareBelt lee el encabezado de cada archivo (no el video entero): resolución, HDR10, HLG, Dolby Vision con su perfil, "</string>
     <string name="tech_text2">códec y bits, audio por pista (idioma, canales, Atmos) y subtítulos internos. Se hace una sola vez por archivo.</string>
     <string name="ten_to_one">" · de 10 a 1 estrellas"</string>
     <string name="test_save">Probar y guardar</string>
@@ -799,7 +799,7 @@
     <string name="unwatched">No vistas</string>
     <string name="up">Subir</string>
     <string name="up_to_date_beta">Estás al día (beta %1$s).</string>
-    <string name="up_to_date_scan">Al día · último escaneo</string>
+    <string name="up_to_date_scan">"Al día · último escaneo "</string>
     <string name="up_to_date_suffix">" · al día"</string>
     <string name="upcoming">Próximamente</string>
     <string name="upcoming_check">✓ Próximamente</string>
@@ -817,7 +817,7 @@
     <string name="user_x">usuario %1$s</string>
     <string name="version">Versión</string>
     <string name="version_n">versión %1$s</string>
-    <string name="version_space">Versión</string>
+    <string name="version_space">"Versión "</string>
     <string name="versions_move_q">Esta película tiene %1$s versiones. ¿Paso todas a «%2$s» o solo una?</string>
     <string name="versions_n">%1$s versiones</string>
     <string name="versions_suffix">" (%1$s versiones)"</string>
@@ -864,7 +864,7 @@
     <string name="yes_caught_up">Sí, al día</string>
     <string name="yes_remove">Sí, quitar</string>
     <string name="yes_restore">Sí, restaurar</string>
-    <string name="you_chose">Elegiste</string>
+    <string name="you_chose">"Elegiste "</string>
     <string name="you_have_beta_changes">Tienes la beta %1$s. Cambios de la nueva:</string>
     <string name="your_pc">Tu PC en la red</string>
     <string name="your_pc_text">Carpetas compartidas de una computadora de tu casa, por Wi-Fi o cable.</string>

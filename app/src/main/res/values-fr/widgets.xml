@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_login_text">Connectez-vous à Simkl pour voir vos listes ici.</string>
+    <string name="widget_login_button">Se connecter à Simkl</string>
+    <string name="widget_mark">Marquer comme vu</string>
+    <string name="widget_desc_next">À suivre : épisodes diffusés que vous n\'avez pas vus</string>
+    <string name="widget_desc_soon">Prochains épisodes de vos séries</string>
+    <string name="widget_desc_movies">Films non vus sur votre disque</string>
+    <string name="widget_desc_coming">Films à venir de votre liste Simkl</string>
+    <string name="widget_name_next">À suivre</string>
+    <string name="widget_name_soon">Prochains épisodes</string>
+    <string name="widget_name_movies">Films non vus</string>
+    <string name="widget_name_coming">Bientôt</string>
+</resources>
