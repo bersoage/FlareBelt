@@ -140,6 +140,11 @@ data class WatchRow(
 ) {
     /** Empezada: tiene posición guardada y no está vista. */
     val started get() = !watched && position > 0
+    /**
+     * Beta 126: vista y posición van por carriles separados. Se retoma desde [position] aunque esté vista
+     * (un recap a medias), pero solo lo no visto cuenta como empezada.
+     */
+    val resumable get() = position > 0
     val percent get() = if (duration > 0) (position * 100 / duration).toInt().coerceIn(0, 100) else 0
 }
 

@@ -138,7 +138,7 @@ object Player {
         val url = runCatching { server.url(copy.id, copy.path.substringAfterLast('/')) }.getOrElse {
             notice = t(R.string.file_prepare_failed, it.message); return
         }
-        val at = if (fromStart) 0L else Library.dao.watch(key)?.takeIf { it.started }?.position ?: 0L
+        val at = if (fromStart) 0L else Library.dao.watch(key)?.takeIf { it.resumable }?.position ?: 0L
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(Uri.parse(url), StreamServer.mime(copy.path))
             putExtra("return_result", true)
@@ -212,13 +212,13 @@ object Player {
         }
     }
 
-    /** "Marcar vista" / "Marcar no vista". */
+    /** "Marcar vista" / "Marcar no vista". Beta 126: la posición no se toca (carriles separados). */
     suspend fun mark(key: String, watched: Boolean) {
         val now = System.currentTimeMillis()
         val old = Library.dao.watch(key) ?: WatchRow(key)
         Library.dao.putWatch(
-            if (watched) old.copy(watched = true, position = 0, watchedAt = now)
-            else old.copy(watched = false, position = 0, watchedAt = 0),
+            if (watched) old.copy(watched = true, watchedAt = now)
+            else old.copy(watched = false, watchedAt = 0),
         )
         Simkl.changed(key, watched, now)
     }
@@ -229,7 +229,7 @@ object Player {
         val now = System.currentTimeMillis()
         val old = keys.distinct().map { Library.dao.watch(it) ?: WatchRow(it) }
         Library.dao.putWatches(old.map {
-            if (watched) it.copy(watched = true, position = 0, watchedAt = now) else it.copy(watched = false, position = 0, watchedAt = 0)
+            if (watched) it.copy(watched = true, watchedAt = now) else it.copy(watched = false, watchedAt = 0)
         })
         Simkl.changedMany(old.map { Pending(it.key, watched, now) })
         return old

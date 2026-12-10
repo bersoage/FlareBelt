@@ -1229,7 +1229,8 @@ private fun qualityLabel(v: Version) = (v.tech?.badges()?.take(2)?.joinToString(
 @Composable
 private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String, first: FocusRequester, scope: kotlinx.coroutines.CoroutineScope) {
     val q = qualityLabel(best)
-    val started = w?.started == true
+    // Beta 126: se retoma si hay posición guardada, aunque esté vista (un recap a medias).
+    val started = w?.resumable == true
     val playTitle = listOfNotNull(title, q).joinToString(" · ")
     Pill(
         listOfNotNull(if (started) t(R.string.resume) else t(R.string.play), q).joinToString(" ") + if (started) t(R.string.from_time, clock(w!!.position)) else "",
