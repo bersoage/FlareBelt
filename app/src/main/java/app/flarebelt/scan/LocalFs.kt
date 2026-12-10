@@ -10,12 +10,19 @@ import java.util.Locale
 class LocalFs(private val root: File) : SourceFs {
     private val collator = Collator.getInstance(Locale("es")).apply { strength = Collator.PRIMARY }
 
+    /**
+     * Beta 118 (Ber): Android/data y Android/obb no se pueden leer desde Android 11 y nunca tienen videos tuyos.
+     * Al indexar la raíz del teléfono o de un USB, chocar con ellas hacía fallar todo el escaneo. Se saltean.
+     */
+    private fun skip(dir: String, f: File) = f.isDirectory && (f.name.equals("data", true) || f.name.equals("obb", true)) &&
+        dir.trimEnd('/').substringAfterLast('/').equals("Android", true)
+
     override fun rootExists() = root.isDirectory
 
     override fun list(dir: String): Pair<List<String>, List<Listed>> {
         val d = if (dir.isEmpty()) root else File(root, dir)
         val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
-        val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") }.map { joinPath(dir, it.name) }.sortedWith(collator)
+        val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") && !skip(dir, it) }.map { joinPath(dir, it.name) }.sortedWith(collator)
         val files = all.filter { it.isFile && !it.name.startsWith(".") && isVideo(it.name) }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
     }
@@ -23,7 +30,7 @@ class LocalFs(private val root: File) : SourceFs {
     override fun listAll(dir: String): Pair<List<String>, List<Listed>> {
         val d = if (dir.isEmpty()) root else File(root, dir)
         val all = d.listFiles() ?: throw IOException("No se puede leer ${d.path}")
-        val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") }.map { joinPath(dir, it.name) }.sortedWith(collator)
+        val dirs = all.filter { it.isDirectory && !it.name.startsWith(".") && !skip(dir, it) }.map { joinPath(dir, it.name) }.sortedWith(collator)
         val files = all.filter { it.isFile && !it.name.startsWith(".") }.map { Listed(joinPath(dir, it.name), it.length(), it.lastModified()) }
         return dirs to files
     }
@@ -48,7 +55,7 @@ class LocalFs(private val root: File) : SourceFs {
 
     override fun listDirs(path: String): List<String> =
         (File(root, path).listFiles() ?: throw IOException("No se puede leer ${File(root, path).path}"))
-            .filter { it.isDirectory && !it.name.startsWith(".") }
+            .filter { it.isDirectory && !it.name.startsWith(".") && !skip(path, it) }
             .map { it.name }
             .sortedWith(collator)
 
