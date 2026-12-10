@@ -342,6 +342,8 @@ fun artFor(section: Section, l: Lib): List<String> = when (section) {
         val r = app.flarebelt.simkl.Ratings.items
         l.movies.filter { it.key in r }.map { it.backdrop } + l.shows.filter { it.key in r }.map { it.backdrop }
     }
+    // Beta 122 (Ber): Buscar también, con cualquier cosa de la biblioteca.
+    Section.BUSCAR -> l.movies.map { it.backdrop } + l.shows.map { it.backdrop }
     else -> emptyList()
 }.filter { it.isNotBlank() }.distinct()
 

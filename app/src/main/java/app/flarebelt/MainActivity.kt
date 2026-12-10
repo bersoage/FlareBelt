@@ -672,4 +672,4 @@ private fun PhoneHeader(section: Section, onSection: (Section) -> Unit, modifier
 
 
 /** Beta 120: pantallas de la tele con fondo grande al azar en vez de destacado. */
-private val artSections = setOf(app.flarebelt.ui.Section.SAGAS, app.flarebelt.ui.Section.EMPEZADAS, app.flarebelt.ui.Section.PROXIMAMENTE, app.flarebelt.ui.Section.RANKINGS)
+private val artSections = setOf(app.flarebelt.ui.Section.SAGAS, app.flarebelt.ui.Section.EMPEZADAS, app.flarebelt.ui.Section.PROXIMAMENTE, app.flarebelt.ui.Section.RANKINGS, app.flarebelt.ui.Section.BUSCAR)
