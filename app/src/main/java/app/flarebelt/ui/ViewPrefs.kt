@@ -32,9 +32,9 @@ object ViewPrefs {
     var showFmt by mutableStateOf(FormatFilter.TODOS); private set
     var movieEsp by mutableStateOf(false); private set
     var showEsp by mutableStateOf(false); private set
-    /** Beta 108: «Mis favoritos» (tu puntaje de Simkl desde lo elegido en Ajustes). */
-    var movieFav by mutableStateOf(false); private set
-    var showFav by mutableStateOf(false); private set
+    /** Beta 108: «Mis favoritos» (tu puntaje desde lo elegido en Ajustes). Beta 116: 0 = todo, 1 = favoritos, 2 = sin puntaje. */
+    var movieFav by mutableStateOf(0); private set
+    var showFav by mutableStateOf(0); private set
     /** Beta 55: subtítulos en el idioma de la tele: todas, con o sin. */
     var movieSubs by mutableStateOf(SubFilter.TODAS); private set
     var showSubs by mutableStateOf(SubFilter.TODAS); private set
@@ -58,7 +58,8 @@ object ViewPrefs {
         movieFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.pelis", null) } ?: FormatFilter.TODOS
         showFmt = FormatFilter.entries.firstOrNull { it.name == p.getString("formato.series", null) } ?: FormatFilter.TODOS
         movieEsp = p.getBoolean("esp.pelis", false); showEsp = p.getBoolean("esp.series", false)
-        movieFav = p.getBoolean("fav.pelis", false); showFav = p.getBoolean("fav.series", false)
+        movieFav = p.getInt("fav3.pelis", if (p.getBoolean("fav.pelis", false)) 1 else 0).coerceIn(0, 2)
+        showFav = p.getInt("fav3.series", if (p.getBoolean("fav.series", false)) 1 else 0).coerceIn(0, 2)
         episodesNewest = p.getBoolean("capitulos.nuevos", false)
         movieSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.pelis", null) } ?: SubFilter.TODAS
         showSubs = SubFilter.entries.firstOrNull { it.name == p.getString("subs.series", null) } ?: SubFilter.TODAS
@@ -94,8 +95,9 @@ object ViewPrefs {
     }
 
     fun toggleFav(series: Boolean) {
-        if (series) { showFav = !showFav; prefs.edit().putBoolean("fav.series", showFav).apply() }
-        else { movieFav = !movieFav; prefs.edit().putBoolean("fav.pelis", movieFav).apply() }
+        // Beta 116 (Ber): un click favoritos, dos sin puntaje, tres todo.
+        if (series) { showFav = (showFav + 1) % 3; prefs.edit().putInt("fav3.series", showFav).apply() }
+        else { movieFav = (movieFav + 1) % 3; prefs.edit().putInt("fav3.pelis", movieFav).apply() }
     }
 
     /** Un solo botón que pasa por todas → con → sin (siempre el mismo botón: el foco no se mueve). */

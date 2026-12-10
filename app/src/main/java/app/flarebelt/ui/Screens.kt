@@ -267,11 +267,11 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 val ext = app.flarebelt.scan.ExtSubsRepo.items
                 val extOf: (String) -> Set<String>? = { ext[it] }
                 val shown = if (series) sortShows(
-                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && (!ViewPrefs.showFav || app.flarebelt.simkl.Ratings.isFav(it.key)) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && favKeeps(ViewPrefs.showFav, it.key) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
                 )
                 else sortMovies(
-                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && (!ViewPrefs.movieFav || app.flarebelt.simkl.Ratings.isFav(it.key)) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && favKeeps(ViewPrefs.movieFav, it.key) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
                     ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
                 )
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
@@ -290,7 +290,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                     Text(
                         (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
                             (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
-                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (if (fav) " · mis favoritos" else "") +
+                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (when (fav) { 1 -> " · mis favoritos"; 2 -> " · sin puntaje"; else -> "" }) +
                             (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
                         color = Fb.Texto2,
                     )
@@ -394,7 +394,7 @@ private fun SortBar(series: Boolean, first: Modifier) = Column {
         Chip("Audio en español", Icons.Outlined.VolumeUp, esp, Modifier) { ViewPrefs.toggleEsp(series) }
         // Beta 108 (Ber): tu puntaje de Simkl desde lo elegido en Ajustes › Mis favoritos.
         val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
-        Chip("Mis favoritos", Icons.Outlined.StarOutline, fav, Modifier) { ViewPrefs.toggleFav(series) }
+        Chip(if (fav == 2) "Sin puntaje" else "Mis favoritos", if (fav == 1) Icons.Outlined.Star else Icons.Outlined.StarOutline, fav != 0, Modifier) { ViewPrefs.toggleFav(series) }
         val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
         Chip("Subtítulos: ${subs.label}", Icons.Outlined.Subtitles, subs != SubFilter.TODAS, Modifier) { ViewPrefs.cycleSubs(series) }
     }
@@ -657,6 +657,13 @@ private fun LazyListScope.rankingItems(l: Lib, compact: Boolean, first: Modifier
             when (x) { is Movie -> MoviePoster(x, m); is Show -> ShowPoster(x, m) }
         }
     }
+}
+
+/** Beta 116: filtro de puntaje. 1 = favoritos, 2 = sin puntaje. */
+private fun favKeeps(mode: Int, key: String) = when (mode) {
+    1 -> app.flarebelt.simkl.Ratings.isFav(key)
+    2 -> key !in app.flarebelt.simkl.Ratings.items
+    else -> true
 }
 
 private fun titleOf(x: Any) = when (x) { is Movie -> x.title; is Show -> x.title; else -> "" }
