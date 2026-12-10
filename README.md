@@ -8,6 +8,16 @@ Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustA
 
 > Estado: **beta**, en desarrollo y en uso todos los días. Las betas se publican en [Releases](https://github.com/bersoage/FlareBelt/releases) y la app avisa sola cuando hay una nueva.
 
+## 🌐 Subtítulos en tu idioma, siempre
+
+Ningún video se queda sin subtítulos en tu idioma:
+
+1. **Si el video los trae**, se eligen solos.
+2. **Si no los trae**, FlareBelt los busca en OpenSubtitles y los guarda al lado del video.
+3. **Y si tampoco hay**, JustAnotherPlayer **traduce automáticamente** los subtítulos que vienen adentro del archivo mientras mirás. Lo hace en el aparato, con Google ML Kit, **sin internet** una vez bajado el idioma, y puede mostrar el original en chiquito abajo.
+
+El filtro «Subtítulos» de Pelis y Series te muestra qué videos no los tienen en tu idioma.
+
 ## ✨ Qué hace
 
 ### 📚 Biblioteca que no se rompe
@@ -53,7 +63,7 @@ Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustA
 | ![Filtros](design/capturas/fb-02c-grilla.png) | ![Rankings](design/capturas/fb-06-rankings.png) |
 | **Filtros:** calidad, HDR, audio, subtítulos y favoritos | **Rankings personales** por estrellas y géneros |
 | ![JustAnotherPlayer](design/capturas/jap-01-reproduciendo.png) | ![Subtítulos](design/capturas/jap-02-subtitulos.png) |
-| **JustAnotherPlayer**, abierto desde FlareBelt | Subtítulos en tu idioma |
+| **JustAnotherPlayer**, abierto desde FlareBelt | **Subtítulos en tu idioma**, traducidos al vuelo si el video no los trae |
 
 ## 📥 Instalación
 
