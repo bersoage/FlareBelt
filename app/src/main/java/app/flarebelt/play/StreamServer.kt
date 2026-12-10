@@ -13,6 +13,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Le pasa los videos al reproductor por `http://127.0.0.1` (como hace NOVA), así JustAnotherPlayer o cualquier otro
@@ -22,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Beta 130 (adelantar por SMB se colgaba):
  * - Una conexión por fuente ([Target.key]) que se reusa entre pedidos: adelantar ya no vuelve a entrar a la PC.
  * - Lee por adelantado en otro hilo y, si la red falla a mitad de camino, reconecta y sigue desde el mismo byte.
+ * - Beta 132: el adelanto empieza chico y crece con lo que se lleva el reproductor.
  */
 class StreamServer(private val resolve: (Long) -> Target?) {
     /**
@@ -147,9 +149,10 @@ class StreamServer(private val resolve: (Long) -> Target?) {
         out.write(head.toString().toByteArray(Charsets.ISO_8859_1))
         if (method == "HEAD" || len <= 0) { out.flush(); return }
 
-        val q = ArrayBlockingQueue<Any>(AHEAD)
+        val q = ArrayBlockingQueue<Any>(QUEUE)
         val stop = AtomicBoolean(false)
-        pool.execute { produce(target, start, end + 1, q, stop) }
+        val sent = AtomicLong(0)
+        pool.execute { produce(target, start, end + 1, q, stop, sent) }
         try {
             var left = len
             while (left > 0) {
@@ -157,6 +160,7 @@ class StreamServer(private val resolve: (Long) -> Target?) {
                 if (x !is ByteArray) break
                 out.write(x)
                 left -= x.size
+                sent.addAndGet(x.size.toLong())
                 if (q.isEmpty()) out.flush()
             }
             out.flush()
@@ -170,10 +174,18 @@ class StreamServer(private val resolve: (Long) -> Target?) {
      * Lee [from, until) en pedazos y los deja en [q]. Si la fuente falla, descarta la conexión, espera un poco,
      * reconecta y sigue desde el mismo byte. Termina con [END] o con el error si no hubo caso.
      */
-    private fun produce(t: Target, from: Long, until: Long, q: ArrayBlockingQueue<Any>, stop: AtomicBoolean) {
+    private fun produce(t: Target, from: Long, until: Long, q: ArrayBlockingQueue<Any>, stop: AtomicBoolean, sent: AtomicLong) {
         fun put(x: Any): Boolean {
-            while (!stop.get()) if (q.offer(x, 500, TimeUnit.MILLISECONDS)) return true
+            while (!stop.get()) if (q.offer(x, 200, TimeUnit.MILLISECONDS)) return true
             return false
+        }
+        // Beta 132: el adelanto crece con lo que el reproductor ya se llevó. Al abrir, Just hace varios pedidos chicos
+        // (principio, índice del final, vuelta al principio): con 8 MB fijos por pedido se tiraban megas por el wifi.
+        fun ahead() = (sent.get()).coerceIn(MIN_AHEAD, MAX_AHEAD)
+        fun chunk() = (sent.get() / 4).coerceIn(MIN_CHUNK.toLong(), MAX_CHUNK.toLong())
+        fun waitRoom(pos: Long): Boolean {
+            while (!stop.get() && pos - from - sent.get() >= ahead()) Thread.sleep(20)
+            return !stop.get()
         }
         var pos = from
         var fails = 0
@@ -183,8 +195,8 @@ class StreamServer(private val resolve: (Long) -> Target?) {
             try {
                 c = acquire(t)
                 c.fs.open(t.path, pos, until).use { src ->
-                    while (pos < until && !stop.get()) {
-                        val buf = ByteArray(minOf(CHUNK.toLong(), until - pos).toInt())
+                    while (pos < until && waitRoom(pos)) {
+                        val buf = ByteArray(minOf(chunk(), until - pos).toInt())
                         val n = src.read(buf, 0, buf.size)
                         if (n <= 0) throw EOFException("${t.path} @ $pos")
                         if (!put(if (n == buf.size) buf else buf.copyOf(n))) return
@@ -206,9 +218,13 @@ class StreamServer(private val resolve: (Long) -> Target?) {
 
     companion object {
         private val END = Any()
-        private const val CHUNK = 512 * 1024
-        /** Pedazos leídos por adelantado (16 × 512 KB = 8 MB). */
-        private const val AHEAD = 16
+        /** Pedazos de 64 KB al empezar, hasta 512 KB cuando el reproductor ya viene llevándose video. */
+        private const val MIN_CHUNK = 64 * 1024
+        private const val MAX_CHUNK = 512 * 1024
+        /** Cuánto leer por adelantado: 256 KB al empezar, crece con lo enviado hasta 8 MB. */
+        private const val MIN_AHEAD = 256 * 1024L
+        private const val MAX_AHEAD = 8 * 1024 * 1024L
+        private const val QUEUE = 64
         private const val RETRIES = 6
         private const val IDLE_MS = 60_000L
 

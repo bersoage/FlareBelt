@@ -79,4 +79,31 @@ class ServerTest {
         assertEquals(1, srv.openConnections())
         srv.stop()
     }
+
+    /** Beta 132: un pedido chico que el reproductor corta enseguida no trae megas de la fuente. */
+    @Test fun pedidoChicoLeePoco() {
+        val dir = createTempDir(); val data = ByteArray(20_000_000) { (it % 233).toByte() }; File(dir, "c.mkv").writeBytes(data)
+        val read = java.util.concurrent.atomic.AtomicLong()
+        class Counting(val inner: app.flarebelt.scan.SourceFs) : app.flarebelt.scan.SourceFs by inner {
+            override fun open(path: String, offset: Long, size: Long): java.io.InputStream {
+                val s = inner.open(path, offset, size)
+                return object : java.io.InputStream() {
+                    override fun read(): Int = throw UnsupportedOperationException()
+                    override fun read(b: ByteArray, off: Int, len: Int): Int = s.read(b, off, len).also { if (it > 0) read.addAndGet(it.toLong()) }
+                    override fun close() = s.close()
+                }
+            }
+        }
+        val srv = StreamServer { StreamServer.Target({ Counting(LocalFs(dir)) }, "c.mkv", data.size.toLong(), "pc") }
+        val url = srv.url(1, "c.mkv")
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("Range", "bytes=15000000-")
+        val got = ByteArray(32 * 1024); var n = 0
+        c.inputStream.let { while (n < got.size) { val r = it.read(got, n, got.size - n); if (r <= 0) break; n += r } }
+        c.disconnect()
+        Thread.sleep(1500)
+        assertContentEquals(data.copyOfRange(15_000_000, 15_000_000 + got.size), got)
+        assertTrue(read.get() < 2_000_000, "leyó ${read.get()}")
+        srv.stop()
+    }
 }
