@@ -185,7 +185,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                     m, 3, sk.connected, "Simkl",
                     when {
                         !sk.hasId -> "Esta compilación todavía no tiene Simkl."
-                        login != null -> "Entrá a ${login.url.removePrefix("https://")} desde otro aparato y poné este código:"
+                        login != null -> "Desde un navegador, entrá a ${login.url.removePrefix("https://")} y poné este código:"
                         sk.connected -> "Conectado: lo visto y tus puntajes se sincronizan."
                         else -> "Trae lo que ya viste y tus puntajes, y anota lo que veas acá."
                     },

@@ -268,7 +268,7 @@ fun SimklCard() {
             Text(
                 when {
                     !sk.hasId -> "Esta compilación todavía no tiene el client_id de Simkl."
-                    login != null -> "En el teléfono, entrá a ${login.url.removePrefix("https://")} y poné este código:"
+                    login != null -> "Desde un navegador, entrá a ${login.url.removePrefix("https://")} y poné este código:"
                     sk.connected -> "Conectado. Lo visto se sincroniza en las dos direcciones" +
                         (if (sk.lastSync > 0) " · última vez ${day.format(java.util.Date(sk.lastSync))}." else ".")
                     else -> "Conectá tu cuenta para sincronizar lo visto en las dos direcciones y retomar desde otro lado."
