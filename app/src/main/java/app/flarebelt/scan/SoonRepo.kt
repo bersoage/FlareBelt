@@ -58,6 +58,9 @@ object SoonRepo {
         fetchedAt = 0
     }
 
+    /** Cambió el idioma (2026-12-10): la próxima vez que se abra, se vuelve a pedir. */
+    fun stale() { fetchedAt = 0 }
+
     /** Pone al día la lista. Sin [force], como mucho cada 3 horas. */
     suspend fun refresh(force: Boolean = false) = withContext(Dispatchers.IO) {
         if (!Tmdb.hasKey) { error = t(R.string.tmdb_key_missing); return@withContext }

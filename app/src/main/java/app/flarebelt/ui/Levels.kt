@@ -820,8 +820,13 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
 private object SeasonInfos {
     val map = androidx.compose.runtime.mutableStateMapOf<Long, List<Tmdb.SeasonInfo>>()
     private val asked = HashSet<Long>()
+    private var lang = ""
     suspend fun load(id: Long) {
-        if (id <= 0 || !Tmdb.hasKey || !synchronized(asked) { asked.add(id) }) return
+        if (id <= 0 || !Tmdb.hasKey) return
+        // Si cambió el idioma (2026-12-10), lo guardado en memoria queda viejo.
+        val l = Tmdb.lang()
+        if (l != lang) { lang = l; synchronized(asked) { asked.clear() }; map.clear() }
+        if (!synchronized(asked) { asked.add(id) }) return
         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tmdb.seasonsInfo(id) } }
             .onSuccess { map[id] = it }
             .onFailure { synchronized(asked) { asked.remove(id) } }
@@ -1647,7 +1652,14 @@ private object Extras {
     val images = androidx.compose.runtime.mutableStateMapOf<String, Tmdb.Images>()
     val credits = androidx.compose.runtime.mutableStateMapOf<Long, Pair<Set<Long>, Set<Long>>>()
     private val asked = HashSet<String>()
-    private fun once(k: String) = Tmdb.hasKey && synchronized(asked) { asked.add(k) }
+    private var lang = ""
+    private fun once(k: String): Boolean {
+        if (!Tmdb.hasKey) return false
+        // Si cambió el idioma (2026-12-10), el reparto guardado en memoria queda viejo.
+        val l = Tmdb.lang()
+        if (l != lang) { lang = l; synchronized(asked) { asked.clear() }; cast.clear(); images.clear() }
+        return synchronized(asked) { asked.add(k) }
+    }
     private suspend fun <T> io(f: () -> T): T? = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { f() } }
         .getOrNull()
 

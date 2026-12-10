@@ -219,6 +219,8 @@ class MainActivity : ComponentActivity() {
         // Beta 111: USB, disco o tarjeta SD nuevos (aviso en Inicio).
         app.flarebelt.ui.NewVolumes.watch(this)
         lifecycleScope.launch { Library.fillCollections() }
+        // 2026-12-10: si cambió el idioma, los textos de TMDb se vuelven a pedir en el nuevo.
+        Library.relang()
         // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada tanto (beta 31: lo elige el usuario).
         simklLoop?.cancel()
         simklLoop = lifecycleScope.launch {

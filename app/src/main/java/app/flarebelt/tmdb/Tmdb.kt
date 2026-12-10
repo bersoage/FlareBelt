@@ -12,13 +12,18 @@ import java.net.URLEncoder
 
 /**
  * TMDb, API v3 (docs/ARQUITECTURA.md, "TMDb"). La clave entra al compilar (secreto TMDB_API_KEY del repo).
- * Idioma: es-AR, si no hay traducción es-MX (latino), después es-ES y por último el original.
+ * Idioma (2026-12-10): el de la app ([TmdbLang]). En español: es-AR, si no hay traducción es-MX (latino),
+ * después es-ES; en todos, por último inglés y el original.
  * Estreno: siempre la fecha mundial (`release_date`).
  */
 object Tmdb {
     private const val API = "https://api.themoviedb.org/3"
     private const val IMG = "https://image.tmdb.org/t/p/"
-    private val LANGS = listOf("AR" to "es", "MX" to "es", "ES" to "es", "US" to "en")
+
+    /** Etiquetas de idioma a probar, en orden, según el idioma de la app. */
+    fun langs(): List<String> = app.flarebelt.Lang.locale().let { TmdbLang.chain(it.language, it.country) }
+    /** La que se pide a TMDb (la primera). También sirve para saber si cambió el idioma. */
+    fun lang(): String = langs().first()
 
     val hasKey get() = BuildConfig.TMDB_API_KEY.isNotBlank()
 
@@ -61,7 +66,7 @@ object Tmdb {
     }
 
     fun collection(id: Long): Collection {
-        val j = get("/collection/$id", mapOf("language" to "es-AR"))
+        val j = get("/collection/$id", mapOf("language" to lang()))
         fun s(k: String) = j.optString(k).takeIf { it != "null" }.orEmpty()
         val today = java.time.LocalDate.now().toString()
         val parts = j.optJSONArray("parts")
@@ -120,7 +125,7 @@ object Tmdb {
     data class Next(val id: Long, val title: String, val poster: String, val ended: Boolean, val season: Int, val episode: Int, val name: String, val date: String)
 
     fun next(id: Long): Next {
-        val j = get("/tv/$id", mapOf("language" to "es-AR"))
+        val j = get("/tv/$id", mapOf("language" to lang()))
         val n = j.optJSONObject("next_episode_to_air")
         val status = j.optString("status")
         fun s(o: org.json.JSONObject, k: String) = o.optString(k).takeIf { it != "null" }.orEmpty()
@@ -145,7 +150,7 @@ object Tmdb {
     /** Una temporada según TMDb (beta 49): nombre, resumen, póster y estreno. */
     data class SeasonInfo(val number: Int, val name: String, val overview: String, val poster: String, val airDate: String)
 
-    /** Todas las temporadas de una serie en una consulta. Resumen en es-AR; si falta, es-ES. */
+    /** Todas las temporadas de una serie en una consulta. Resumen en el idioma de la app; si falta, otra variante del mismo idioma. */
     fun seasonsInfo(id: Long): List<SeasonInfo> {
         fun fetch(lang: String) = get("/tv/$id", mapOf("language" to lang)).optJSONArray("seasons")
         fun parse(a: org.json.JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { i ->
@@ -155,22 +160,25 @@ object Tmdb {
                 o.optString("poster_path").takeIf { it != "null" }.orEmpty(), o.optString("air_date").takeIf { it != "null" }.orEmpty(),
             )
         }
-        val base = parse(fetch("es-AR"))
+        val tags = langs()
+        val base = parse(fetch(tags[0]))
         if (base.none { it.overview.isBlank() }) return base
-        val es = parse(fetch("es-ES")).associateBy { it.number }
+        val other = tags.drop(1).firstOrNull { TmdbLang.sameLanguage(it, tags[0]) } ?: return base
+        val es = parse(fetch(other)).associateBy { it.number }
         return base.map { b -> if (b.overview.isBlank()) b.copy(overview = es[b.number]?.overview.orEmpty()) else b }
     }
 
     data class Ep(val number: Int, val name: String, val airDate: String, val still: String, val overview: String)
 
     /**
-     * Capítulos de una temporada (beta 21). Nombre y argumento en es-AR; si no hay traducción ("Episodio 5", sin
-     * argumento), es-MX, es-ES y por último el original en inglés. La fecha es la de estreno mundial.
+     * Capítulos de una temporada (beta 21). Nombre y argumento en el idioma de la app; si no hay traducción ("Episodio 5", sin
+     * argumento), las otras variantes ([TmdbLang]) y por último el nombre en inglés. La fecha es la de estreno mundial.
      */
     fun season(id: Long, season: Int): List<Ep> {
         fun fetch(lang: String) = get("/tv/$id/season/$season", mapOf("language" to lang)).optJSONArray("episodes")
-        val generic = Regex("^(Episodio|Episode|Capítulo) \\d+$")
-        val base = fetch("es-AR") ?: return emptyList()
+        val generic = Regex("^(Episodio|Episode|Capítulo|Épisode|Episódio|Folge|Bölüm|Эпизод|Episod)\\d+$")
+        val tags = langs()
+        val base = fetch(tags[0]) ?: return emptyList()
         val eps = (0 until base.length()).map { i ->
             val e = base.getJSONObject(i)
             Ep(
@@ -178,7 +186,7 @@ object Tmdb {
                 e.optString("still_path").takeIf { it != "null" }.orEmpty(), e.optString("overview"),
             )
         }.toMutableList()
-        for (lang in listOf("es-MX", "es-ES", "en-US")) {
+        for (lang in tags.drop(1)) {
             if (eps.none { generic.matches(it.name) || it.name.isBlank() || it.overview.isBlank() }) break
             val more = fetch(lang) ?: continue
             val byNum = (0 until more.length()).associate { i -> more.getJSONObject(i).let { it.optInt("episode_number") to it } }
@@ -186,8 +194,8 @@ object Tmdb {
                 val o = byNum[eps[i].number] ?: continue
                 val name = o.optString("name")
                 if ((generic.matches(eps[i].name) || eps[i].name.isBlank()) && name.isNotBlank() && !generic.matches(name)) eps[i] = eps[i].copy(name = name)
-                // El argumento solo en castellano: en inglés no.
-                if (eps[i].overview.isBlank() && lang != "en-US") eps[i] = eps[i].copy(overview = o.optString("overview"))
+                // El argumento solo en el mismo idioma (en castellano, no el de inglés).
+                if (eps[i].overview.isBlank() && TmdbLang.sameLanguage(lang, tags[0])) eps[i] = eps[i].copy(overview = o.optString("overview"))
             }
         }
         return eps.map { if (generic.matches(it.name)) it.copy(name = "") else it }
@@ -199,7 +207,8 @@ object Tmdb {
     data class Images(val posters: List<String>, val backdrops: List<String>)
 
     fun images(id: Long, movie: Boolean): Images {
-        val j = get(if (movie) "/movie/$id/images" else "/tv/$id/images", mapOf("include_image_language" to "es,en,null"))
+        val l = lang().substringBefore('-')
+        val j = get(if (movie) "/movie/$id/images" else "/tv/$id/images", mapOf("include_image_language" to listOf(l, "en", "null").distinct().joinToString(",")))
         fun list(k: String, order: List<String?>): List<String> {
             val a = j.optJSONArray(k) ?: return emptyList()
             val all = (0 until a.length()).map { a.getJSONObject(it) }
@@ -208,14 +217,14 @@ object Tmdb {
                 .thenByDescending { it.optDouble("vote_average", 0.0) })
                 .map { it.optString("file_path") }.filter { it.isNotBlank() && it != "null" }.distinct().take(40)
         }
-        return Images(list("posters", listOf("es", "en", null)), list("backdrops", listOf(null, "es", "en")))
+        return Images(list("posters", listOf(l, "en", null).distinct()), list("backdrops", listOf(null, l, "en").distinct()))
     }
 
     /** Una persona del reparto: foto (ruta), nombre y personaje. */
     data class Person(val id: Long, val name: String, val character: String, val photo: String)
 
     fun cast(id: Long, movie: Boolean): List<Person> {
-        val j = get(if (movie) "/movie/$id/credits" else "/tv/$id/aggregate_credits", mapOf("language" to "es-AR"))
+        val j = get(if (movie) "/movie/$id/credits" else "/tv/$id/aggregate_credits", mapOf("language" to lang()))
         val a = j.optJSONArray("cast") ?: return emptyList()
         return (0 until minOf(a.length(), 30)).map { i ->
             val o = a.getJSONObject(i)
@@ -242,10 +251,11 @@ object Tmdb {
 
     /** Un solo pedido con todas las traducciones: elige título y argumento según el orden de idiomas. */
     private fun details(path: String, titleKey: String, originalKey: String, dateKey: String): Details {
-        val j = get(path, mapOf("language" to "es-AR", "append_to_response" to "translations,external_ids"))
+        val tags = langs()
+        val j = get(path, mapOf("language" to tags[0], "append_to_response" to "translations,external_ids"))
         val tr = j.optJSONObject("translations")?.optJSONArray("translations")
         fun pick(field: String): String {
-            if (tr != null) for ((country, lang) in LANGS) {
+            if (tr != null) for ((country, lang) in tags.map(TmdbLang::split)) {
                 for (i in 0 until tr.length()) {
                     val t = tr.getJSONObject(i)
                     if (t.optString("iso_3166_1") == country && t.optString("iso_639_1") == lang) {

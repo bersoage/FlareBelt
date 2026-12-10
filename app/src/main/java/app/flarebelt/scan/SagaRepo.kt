@@ -36,6 +36,16 @@ object SagaRepo {
         }
     }
 
+    /**
+     * Cambió el idioma (2026-12-10): los nombres guardados quedan viejos y se vuelven a pedir en el próximo [fill].
+     * Mientras tanto se siguen mostrando los de antes.
+     */
+    fun forgetNames() {
+        val e = prefs.edit()
+        prefs.all.keys.filter { it.toLongOrNull() != null }.forEach { e.remove(it) }
+        e.apply()
+    }
+
     /** Beta 45: qué pelis forman cada universo (Marvel, DC). Una vez cada 7 días; si TMDb no responde, queda lo guardado. */
     private var universesTried = 0L
 

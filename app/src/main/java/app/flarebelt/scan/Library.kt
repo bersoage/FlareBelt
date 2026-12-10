@@ -1201,6 +1201,51 @@ object Library {
         }
     }
 
+    private val relangRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * 2026-12-10: si cambió el idioma de la app, vuelve a pedir a TMDb, en segundo plano, los títulos, resúmenes,
+     * nombres de sagas y capítulos en el idioma nuevo. Lo visto, el progreso, las imágenes y las correcciones
+     * no se tocan: solo se reemplazan los textos. Si algo falla, se reintenta la próxima vez que se abra la app.
+     */
+    fun relang() {
+        if (!Tmdb.hasKey || !relangRunning.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                val prefs = app.getSharedPreferences("tmdb", Context.MODE_PRIVATE)
+                val want = Tmdb.lang()
+                // Antes de esto todo se pedía en es-AR.
+                if ((prefs.getString("lang", null) ?: "es-AR") == want) return@launch
+                val failed = java.util.concurrent.atomic.AtomicBoolean(false)
+                val gate = kotlinx.coroutines.sync.Semaphore(3)
+                kotlinx.coroutines.coroutineScope {
+                    dao.titlesNow().forEach { t ->
+                        launch {
+                            gate.withPermit {
+                                val d = runCatching { if (t.type == "movie") Tmdb.movie(t.tmdbId) else Tmdb.tv(t.tmdbId) }.getOrNull()
+                                if (d == null) failed.set(true)
+                                else titleLock.withLock {
+                                    val now = dao.title(t.key) ?: return@withLock
+                                    dao.putTitle(now.copy(
+                                        title = d.title.ifBlank { now.title }, overview = d.overview.ifBlank { now.overview },
+                                        collection = if (now.collectionId > 0 && d.collectionId == now.collectionId) d.collection.ifBlank { now.collection } else now.collection,
+                                    ))
+                                }
+                            }
+                        }
+                    }
+                }
+                dao.clearSeasonFetches()
+                runCatching { fetchSeasons() }.onFailure { failed.set(true) }
+                SagaRepo.forgetNames()
+                SoonRepo.stale()
+                if (Tmdb.lang() == want && !failed.get()) prefs.edit().putString("lang", want).apply()
+            } finally {
+                relangRunning.set(false)
+            }
+        }
+    }
+
     private suspend fun touchTitle(key: String, added: Long) = titleLock.withLock {
         val old = dao.title(key) ?: return@withLock
         if (added < old.addedAt) dao.putTitle(old.copy(addedAt = added))

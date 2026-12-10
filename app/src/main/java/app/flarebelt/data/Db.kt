@@ -178,6 +178,10 @@ interface LibDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSeasonFetch(s: SeasonFetchRow)
 
+    /** Cambió el idioma (2026-12-10): todas las temporadas se vuelven a pedir. */
+    @Query("DELETE FROM season_fetch")
+    suspend fun clearSeasonFetches()
+
     // Quitados de la biblioteca (beta 23)
     @Query("SELECT * FROM excluded ORDER BY excludedAt DESC")
     fun excluded(): Flow<List<ExcludedRow>>
