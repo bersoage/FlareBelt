@@ -870,6 +870,10 @@
     <string name="your_pc_text">Pastas compartilhadas de um computador da casa, por Wi-Fi ou cabo.</string>
     <string name="your_rating">Sua nota</string>
     <string name="your_rating_n">Sua nota: %1$s · %2$s</string>
+    <string name="ch_stream">Reprodução</string>
+    <string name="ch_stream_desc">Mantém o FlareBelt ativo enquanto envia o vídeo ao player.</string>
+    <string name="stream_playing">Reproduzindo pelo FlareBelt</string>
+    <string name="stream_playing_text">Enviando o vídeo ao player.</string>
     <plurals name="cd_days">
         <item quantity="one">dia</item>
         <item quantity="other">dias</item>

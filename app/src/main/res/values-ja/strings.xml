@@ -870,6 +870,10 @@
     <string name="your_pc_text">自宅のパソコンの共有フォルダ（Wi-Fiまたは有線）。</string>
     <string name="your_rating">あなたの評価</string>
     <string name="your_rating_n">あなたの評価：%1$s · %2$s</string>
+    <string name="ch_stream">再生</string>
+    <string name="ch_stream_desc">プレーヤーに動画を送る間、FlareBelt を起動したままにします。</string>
+    <string name="stream_playing">FlareBelt から再生中</string>
+    <string name="stream_playing_text">プレーヤーに動画を送っています。</string>
     <plurals name="cd_days">
         <item quantity="other">日</item>
     </plurals>

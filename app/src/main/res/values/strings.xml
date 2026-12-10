@@ -871,6 +871,10 @@
     <string name="your_pc_text">Shared folders from a computer at home, over Wi-Fi or cable.</string>
     <string name="your_rating">Your rating</string>
     <string name="your_rating_n">Your rating: %1$s · %2$s</string>
+    <string name="ch_stream">Playback</string>
+    <string name="ch_stream_desc">Keeps FlareBelt awake while it sends the video to the player.</string>
+    <string name="stream_playing">Playing from FlareBelt</string>
+    <string name="stream_playing_text">Keeping the video flowing to the player.</string>
     <plurals name="cd_days">
         <item quantity="one">day</item>
         <item quantity="other">days</item>

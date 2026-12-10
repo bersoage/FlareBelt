@@ -870,6 +870,10 @@
     <string name="your_pc_text">Freigegebene Ordner eines Computers zu Hause, über WLAN oder Kabel.</string>
     <string name="your_rating">Deine Bewertung</string>
     <string name="your_rating_n">Deine Bewertung: %1$s · %2$s</string>
+    <string name="ch_stream">Wiedergabe</string>
+    <string name="ch_stream_desc">Hält FlareBelt wach, während es das Video an den Player sendet.</string>
+    <string name="stream_playing">Wiedergabe über FlareBelt</string>
+    <string name="stream_playing_text">Video wird an den Player gesendet.</string>
     <plurals name="cd_days">
         <item quantity="one">Tag</item>
         <item quantity="other">Tage</item>

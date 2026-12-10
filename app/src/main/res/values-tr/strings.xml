@@ -870,6 +870,10 @@
     <string name="your_pc_text">Evdeki bir bilgisayarın paylaşılan klasörleri; Wi-Fi veya kabloyla.</string>
     <string name="your_rating">Puanınız</string>
     <string name="your_rating_n">Puanınız: %1$s · %2$s</string>
+    <string name="ch_stream">Oynatma</string>
+    <string name="ch_stream_desc">Videoyu oynatıcıya gönderirken FlareBelt\'i uyanık tutar.</string>
+    <string name="stream_playing">FlareBelt\'ten oynatılıyor</string>
+    <string name="stream_playing_text">Video oynatıcıya gönderiliyor.</string>
     <plurals name="cd_days">
         <item quantity="one">gün</item>
         <item quantity="other">gün</item>

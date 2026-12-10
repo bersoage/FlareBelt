@@ -870,6 +870,10 @@
     <string name="your_pc_text">घर के कंप्यूटर के शेयर्ड फ़ोल्डर, Wi-Fi या केबल से।</string>
     <string name="your_rating">आपकी रेटिंग</string>
     <string name="your_rating_n">आपकी रेटिंग: %1$s · %2$s</string>
+    <string name="ch_stream">प्लेबैक</string>
+    <string name="ch_stream_desc">प्लेयर को वीडियो भेजते समय FlareBelt को सक्रिय रखता है।</string>
+    <string name="stream_playing">FlareBelt से चल रहा है</string>
+    <string name="stream_playing_text">प्लेयर को वीडियो भेजा जा रहा है।</string>
     <plurals name="cd_days">
         <item quantity="one">दिन</item>
         <item quantity="other">दिन</item>

@@ -870,6 +870,10 @@
     <string name="your_pc_text">家中电脑的共享文件夹，通过 Wi-Fi 或网线连接。</string>
     <string name="your_rating">你的评分</string>
     <string name="your_rating_n">你的评分：%1$s · %2$s</string>
+    <string name="ch_stream">播放</string>
+    <string name="ch_stream_desc">在向播放器传送视频时保持 FlareBelt 运行。</string>
+    <string name="stream_playing">正在通过 FlareBelt 播放</string>
+    <string name="stream_playing_text">正在向播放器传送视频。</string>
     <plurals name="cd_days">
         <item quantity="other">天</item>
     </plurals>

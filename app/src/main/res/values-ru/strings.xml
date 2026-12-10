@@ -870,6 +870,10 @@
     <string name="your_pc_text">Общие папки домашнего компьютера, по Wi-Fi или кабелю.</string>
     <string name="your_rating">Ваша оценка</string>
     <string name="your_rating_n">Ваша оценка: %1$s · %2$s</string>
+    <string name="ch_stream">Воспроизведение</string>
+    <string name="ch_stream_desc">Не даёт FlareBelt уснуть, пока он передаёт видео плееру.</string>
+    <string name="stream_playing">Воспроизведение из FlareBelt</string>
+    <string name="stream_playing_text">Передача видео плееру.</string>
     <plurals name="cd_days">
         <item quantity="one">день</item>
         <item quantity="few">дня</item>

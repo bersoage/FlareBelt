@@ -870,6 +870,10 @@
     <string name="your_pc_text">Carpetas compartidas de una computadora de tu casa, por Wi-Fi o cable.</string>
     <string name="your_rating">Tu puntuación</string>
     <string name="your_rating_n">Tu puntuación: %1$s · %2$s</string>
+    <string name="ch_stream">Reproducción</string>
+    <string name="ch_stream_desc">Mantiene despierto a FlareBelt mientras le pasa el video al reproductor.</string>
+    <string name="stream_playing">Reproduciendo desde FlareBelt</string>
+    <string name="stream_playing_text">Pasándole el video al reproductor.</string>
     <plurals name="cd_days">
         <item quantity="one">día</item>
         <item quantity="other">días</item>

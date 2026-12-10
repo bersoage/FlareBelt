@@ -870,6 +870,10 @@
     <string name="your_pc_text">Folder bersama dari komputer di rumah, lewat Wi-Fi atau kabel.</string>
     <string name="your_rating">Rating Anda</string>
     <string name="your_rating_n">Rating Anda: %1$s · %2$s</string>
+    <string name="ch_stream">Pemutaran</string>
+    <string name="ch_stream_desc">Menjaga FlareBelt tetap aktif saat mengirim video ke pemutar.</string>
+    <string name="stream_playing">Memutar dari FlareBelt</string>
+    <string name="stream_playing_text">Mengirim video ke pemutar.</string>
     <plurals name="cd_days">
         <item quantity="other">hari</item>
     </plurals>

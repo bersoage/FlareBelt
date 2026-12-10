@@ -870,6 +870,10 @@
     <string name="your_pc_text">Dossiers partagés d\'un ordinateur de la maison, en Wi-Fi ou par câble.</string>
     <string name="your_rating">Votre note</string>
     <string name="your_rating_n">Votre note : %1$s · %2$s</string>
+    <string name="ch_stream">Lecture</string>
+    <string name="ch_stream_desc">Garde FlareBelt actif pendant qu\'il envoie la vidéo au lecteur.</string>
+    <string name="stream_playing">Lecture depuis FlareBelt</string>
+    <string name="stream_playing_text">Envoi de la vidéo au lecteur.</string>
     <plurals name="cd_days">
         <item quantity="one">jour</item>
         <item quantity="other">jours</item>

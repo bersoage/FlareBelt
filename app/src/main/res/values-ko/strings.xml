@@ -870,6 +870,10 @@
     <string name="your_pc_text">집에 있는 컴퓨터의 공유 폴더(Wi-Fi 또는 유선).</string>
     <string name="your_rating">내 평점</string>
     <string name="your_rating_n">내 평점: %1$s · %2$s</string>
+    <string name="ch_stream">재생</string>
+    <string name="ch_stream_desc">플레이어로 동영상을 보내는 동안 FlareBelt를 깨어 있게 합니다.</string>
+    <string name="stream_playing">FlareBelt에서 재생 중</string>
+    <string name="stream_playing_text">플레이어로 동영상을 보내는 중입니다.</string>
     <plurals name="cd_days">
         <item quantity="other">일</item>
     </plurals>

@@ -23,6 +23,7 @@ import app.flarebelt.scan.joinPath
 import app.flarebelt.scan.langKey
 import app.flarebelt.scan.langName
 import app.flarebelt.data.FileRow
+import app.flarebelt.bg.StreamService
 import app.flarebelt.data.SourceRow
 import app.flarebelt.simkl.Pending
 import kotlinx.coroutines.CoroutineScope
@@ -87,9 +88,11 @@ object Player {
     private fun start(intent: Intent, key: String) {
         val go = launch ?: run { notice = t(R.string.player_open_failed); return }
         pending = key
+        StreamService.start(app)
         try {
             go(intent)
         } catch (e: ActivityNotFoundException) {
+            StreamService.stop(app)
             pending = null
             notice = t(R.string.player_failed_install); offerJust = true
         }
@@ -198,6 +201,7 @@ object Player {
 
     /** Volvió del reproductor. */
     fun onResult(data: Intent?) {
+        StreamService.stop(app)
         val key = pending ?: return
         pending = null
         returned++
