@@ -1,6 +1,7 @@
 package app.flarebelt.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,7 +119,8 @@ private fun SoonRow(u: Upcoming, lib: Lib, zone: ZoneId) {
     val soon = unit == "horas" || unit == "hora" || unit.startsWith("minuto") || big == "Hoy"
     Row(
         Nav.mark("soon/${u.tmdbId}").fillMaxWidth().focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(12.dp))
-            .background(Fb.Superficie)
+            // Beta 121 (Ber): translúcida con borde de vidrio, como las tarjetas del resto de la app.
+            .background(Fb.Superficie.copy(alpha = 0.86f)).border(1.dp, glassEdge, RoundedCornerShape(12.dp))
             .clickable { show?.let { Nav.open(Level.ShowL(it.key), "soon/${u.tmdbId}") } }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,

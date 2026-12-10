@@ -456,6 +456,11 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 .focusGroup(),
         ) {
             if (Nav.stack.isEmpty()) {
+                // Beta 121: el fondo grande va detrás de la lista y sube con ella.
+                val art = if (section in artSections) app.flarebelt.ui.artFor(section, lib.lib) else emptyList()
+                val hasHero = section !in artSections && app.flarebelt.ui.heroFor(section, lib.lib).isNotEmpty()
+                if (art.isNotEmpty()) app.flarebelt.ui.HeroBackdrop(section.name, "fondo", list, 28.dp)
+                else if (hasHero) app.flarebelt.ui.HeroBackdrop(section.name, "destacado", list, 0.dp)
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
@@ -464,7 +469,6 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
                 ) {
                     // En Pelis el título lo pone el destacado (beta 75). Beta 120: Sagas, Empezadas, Próximamente y
                     // Rankings, con un fondo grande al azar detrás del título (sin datos ni botones).
-                    val art = if (section in artSections) app.flarebelt.ui.artFor(section, lib.lib) else emptyList()
                     if (art.isNotEmpty()) item(key = "fondo") { app.flarebelt.ui.ArtTitle(section.name, section.title, art) }
                     else if (section in artSections || app.flarebelt.ui.heroFor(section, lib.lib).isEmpty())
                         item { Text(section.title, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }

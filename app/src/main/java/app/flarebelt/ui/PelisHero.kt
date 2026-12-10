@@ -307,6 +307,7 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
         }
     }
     val it = list[idx]
+    if (!compact) androidx.compose.runtime.SideEffect { BackdropState.art[section] = it.backdrop }
     val play = remember { FocusRequester() }
     LaunchedEffect(Player.returned) {
         if (Player.returned == 0 || !HeroState.playedHere) return@LaunchedEffect
@@ -322,7 +323,8 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
         // Arte y textos con fundido; los botones, aparte y siempre los mismos.
         Crossfade(targetState = it, animationSpec = tween(900), label = "destacado") { x ->
             Box(Modifier.fillMaxSize()) {
-                HeroArt(x.backdrop, tall = !compact)
+                // Beta 121: en la tele el fondo lo dibuja HeroBackdrop detrás de la lista (no se corta al salir el destacado).
+                if (compact) HeroArt(x.backdrop)
                 HeroText(x, compact)
             }
         }
@@ -632,10 +634,14 @@ fun rankGenres(movies: List<Movie>, shows: List<Show>): List<GenreGroup> =
         .sortedByDescending { it.items.size }
 
 
+
+/** Beta 121: el fondo grande de cada pantalla de la tele (lo publica el destacado o el título; lo dibuja HeroBackdrop). */
+object BackdropState { val art = androidx.compose.runtime.mutableStateMapOf<String, String>() }
+
 /**
  * Beta 120 (Ber): Sagas, Empezadas, Próximamente y Rankings llevan arriba un fondo grande al azar de lo que hay
- * en la pantalla, sin datos ni botones: solo la imagen (como el destacado, entera y fundida en la galaxia) y el
- * título de la pantalla encima. Rota sola con fundido. No se puede enfocar: el foco va directo a la grilla.
+ * en la pantalla, sin datos ni botones: solo el título. Rota solo con fundido. No se puede enfocar: el foco va
+ * directo a la grilla. El fondo lo dibuja HeroBackdrop.
  */
 @Composable
 fun ArtTitle(section: String, title: String, arts: List<String>) {
@@ -646,15 +652,43 @@ fun ArtTitle(section: String, title: String, arts: List<String>) {
         if (shuffled.size < 2 || secs <= 0) return@LaunchedEffect
         while (true) { delay(secs * 1000L); idx = (idx + 1) % shuffled.size }
     }
-    Box(Modifier.bleed(36.dp)) {
-        Box(Modifier.matchParentSize().offset(y = (-28).dp)) {
-            Crossfade(targetState = shuffled[idx.coerceIn(0, shuffled.lastIndex)], animationSpec = tween(900), label = "fondo") { b ->
-                HeroArt(b, tall = true)
-            }
+    val art = shuffled[idx.coerceIn(0, shuffled.lastIndex)]
+    androidx.compose.runtime.SideEffect { BackdropState.art[section] = art }
+    Text(title, style = MaterialTheme.typography.headlineLarge.copy(shadow = darkText), color = Fb.Texto)
+}
+
+/**
+ * Beta 121 (Ber: «el fondo no acompaña el movimiento, desaparece»): el fondo grande se dibuja detrás de la lista,
+ * no adentro de un ítem (la lista descarta el ítem al salir de pantalla y el fondo se cortaba de golpe). Se
+ * engancha al ítem [anchor] y sube con él aunque ya no esté en pantalla, con lo que miden los ítems que pasaron.
+ * [lift]: cuánto más arriba del ítem empieza la imagen.
+ */
+@Composable
+fun HeroBackdrop(section: String, anchor: String, list: androidx.compose.foundation.lazy.LazyListState, lift: Dp) {
+    val art = BackdropState.art[section] ?: return
+    val sizes = remember(section) { HashMap<Int, Int>() }
+    val at = remember(section) { intArrayOf(-1) }
+    val y by remember(section, list) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = list.layoutInfo
+            val vis = info.visibleItemsInfo
+            vis.forEach { sizes[it.index] = it.size }
+            val a = vis.firstOrNull { it.key == anchor }
+            if (a != null) { at[0] = a.index; return@derivedStateOf (a.offset - info.viewportStartOffset).toFloat() }
+            val f = vis.firstOrNull() ?: return@derivedStateOf null
+            if (at[0] < 0 || at[0] > f.index) return@derivedStateOf null
+            var v = (f.offset - info.viewportStartOffset).toFloat()
+            for (j in at[0] until f.index) v -= (sizes[j] ?: return@derivedStateOf null) + info.mainAxisItemSpacing
+            v
         }
-        Text(
-            title, style = MaterialTheme.typography.headlineLarge.copy(shadow = darkText), color = Fb.Texto,
-            modifier = Modifier.padding(start = 36.dp),
-        )
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            val v = y
+            alpha = if (v == null) 0f else 1f
+            translationY = (v ?: 0f) - lift.toPx()
+        },
+    ) {
+        Crossfade(targetState = art, animationSpec = tween(900), label = "fondo") { b -> HeroArt(b, tall = true) }
     }
 }
