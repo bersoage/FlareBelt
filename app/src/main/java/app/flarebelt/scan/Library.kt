@@ -1227,7 +1227,7 @@ object Library {
                                 else titleLock.withLock {
                                     val now = dao.title(t.key) ?: return@withLock
                                     dao.putTitle(now.copy(
-                                        title = d.title.ifBlank { now.title }, overview = d.overview.ifBlank { now.overview },
+                                        title = d.title.ifBlank { now.title }, overview = d.overview.ifBlank { now.overview }, poster = d.poster.ifBlank { now.poster },
                                         collection = if (now.collectionId > 0 && d.collectionId == now.collectionId) d.collection.ifBlank { now.collection } else now.collection,
                                     ))
                                 }
