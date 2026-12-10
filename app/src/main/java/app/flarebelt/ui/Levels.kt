@@ -9,6 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PowerOff
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
@@ -450,7 +454,7 @@ private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Comp
 }
 
 private fun versionText(v: Version) = listOfNotNull(
-    v.quality.ifEmpty { null }, humanSize(v.size), v.sources.joinToString(" y "), if (v.available) null else "desconectada",
+    v.quality.ifEmpty { null }, humanSize(v.size), v.sources.joinToString(t(R.string.and_join)), if (v.available) null else t(R.string.disconnected),
 ).joinToString(" · ")
 
 /**
@@ -460,11 +464,80 @@ private fun versionText(v: Version) = listOfNotNull(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun VersionPicker(vs: List<Version>, sel: Version, onPick: (Version) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(top = 10.dp),
-    ) {
-        vs.forEach { v -> ChoiceButton(versionChip(v, vs), v == sel) { onPick(v) } }
+    // Beta 127 (maqueta design/mockups/versiones): tarjetas, no píldoras, para no confundirlas con las acciones.
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            t(R.string.versions_title).uppercase(Lang.locale()), color = Fb.Texto2,
+            style = MaterialTheme.typography.labelLarge, letterSpacing = 2.sp,
+        )
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+            // Lugar para el tilde, que asoma por arriba a la derecha.
+            modifier = Modifier.padding(top = 6.dp, end = 10.dp),
+        ) {
+            vs.forEach { v -> VersionCard(v, v == sel) { onPick(v) } }
+        }
+    }
+}
+
+/**
+ * Una versión: ícono de película con el formato (MKV, MP4), la calidad grande y el tamaño abajo.
+ * La elegida lleva borde de luz y tilde; las desconectadas, atenuadas. Es siempre el mismo botón (el foco no se escapa).
+ */
+@Composable
+private fun VersionCard(v: Version, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    val fs = rememberFill()
+    val edge = if (on) Brush.linearGradient(listOf(Fb.AcentoSuave, Fb.Acento, Color(0xFF6A5CFF))) else glassEdge
+    Box {
+        Button(
+            onClick = onClick, shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (fs.focused) Color(0xFF16233A) else Fb.Superficie.copy(alpha = 0.9f), contentColor = Fb.Texto,
+            ),
+            border = androidx.compose.foundation.BorderStroke(if (on) 2.dp else 1.dp, edge),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 22.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.fillFocus(fs).focusRing(shape),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.alpha(if (v.available) 1f else 0.55f),
+            ) {
+                FormatIcon(v.fileName)
+                Column {
+                    Text(qualityLabel(v) ?: t(R.string.version), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(humanSize(v.size), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        if (!v.available) {
+                            Icon(androidx.compose.material.icons.Icons.Outlined.PowerOff, null, tint = Fb.Texto2, modifier = Modifier.size(16.dp))
+                            Text(t(R.string.disconnected), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        if (on) Box(
+            Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-9).dp).size(24.dp)
+                .background(Fb.Acento, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Text("✓", color = Fb.Fondo, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp) }
+    }
+}
+
+/** Ícono de película con la etiqueta del formato del archivo (MKV celeste, MP4 amarillo, otros celeste). */
+@Composable
+private fun FormatIcon(fileName: String) {
+    val ext = fileName.substringAfterLast('.', "").uppercase().take(4)
+    Box(Modifier.size(width = 40.dp, height = 42.dp)) {
+        Icon(
+            androidx.compose.material.icons.Icons.Outlined.Movie, null, tint = Fb.AcentoSuave,
+            modifier = Modifier.size(34.dp).align(Alignment.TopCenter),
+        )
+        if (ext.isNotEmpty()) Text(
+            ext, color = Fb.Fondo, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .background(if (ext == "MP4") Fb.Empezada else Fb.Acento, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -685,7 +758,7 @@ private fun ShowScreen(s: Show, first: FocusRequester, compact: Boolean) {
                 val label = t(R.string.se_short, next.season, next.number)
                 val v = bestOf(next.versions)
                 val q = qualityLabel(v)?.let { " · $it" } ?: ""
-                Pill(if (next.started) t(R.string.resume_label_from, label, q, clock(next.watch!!.position)) else t(R.string.play_label, label, q), Modifier.focusRequester(first), strong = true) {
+                Pill(if (next.started) t(R.string.resume_label_from, label, "", clock(next.watch!!.position)) else t(R.string.play_label, label, ""), Modifier.focusRequester(first), strong = true) {
                     scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
                 }
             }
@@ -918,7 +991,7 @@ private fun SeasonScreen(s: Show, season: Int, first: FocusRequester, compact: B
                 val label = t(R.string.se_short, next.season, next.number)
                 val v = bestOf(next.versions)
                 val q = qualityLabel(v)?.let { " · $it" } ?: ""
-                Pill(if (next.started) t(R.string.resume_label_from, label, q, clock(next.watch!!.position)) else t(R.string.play_label, label, q), Modifier.focusRequester(first), strong = true) {
+                Pill(if (next.started) t(R.string.resume_label_from, label, "", clock(next.watch!!.position)) else t(R.string.play_label, label, ""), Modifier.focusRequester(first), strong = true) {
                     scope.launch { Player.play(v, next.key, "${s.title} · $label$q") }
                 }
             }
@@ -1232,8 +1305,9 @@ private fun PlayButtons(best: Version, w: WatchRow?, key: String, title: String,
     // Beta 126: se retoma si hay posición guardada, aunque esté vista (un recap a medias).
     val started = w?.resumable == true
     val playTitle = listOfNotNull(title, q).joinToString(" · ")
+    // Beta 127 (Ber): sin el formato; las versiones ya se ven abajo.
     Pill(
-        listOfNotNull(if (started) t(R.string.resume) else t(R.string.play), q).joinToString(" ") + if (started) t(R.string.from_time, clock(w!!.position)) else "",
+        (if (started) t(R.string.resume) else t(R.string.play)) + if (started) t(R.string.from_time, clock(w!!.position)) else "",
         Modifier.focusRequester(first), strong = true,
     ) { scope.launch { Player.play(best, key, playTitle) } }
     if (started) Pill(t(R.string.from_start)) { scope.launch { Player.play(best, key, playTitle, fromStart = true) } }

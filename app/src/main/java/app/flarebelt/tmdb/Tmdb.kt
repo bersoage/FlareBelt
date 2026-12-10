@@ -21,7 +21,13 @@ object Tmdb {
     private const val IMG = "https://image.tmdb.org/t/p/"
 
     /** Etiquetas de idioma a probar, en orden, según el idioma de la app. */
-    fun langs(): List<String> = app.flarebelt.Lang.locale().let { TmdbLang.chain(it.language, it.country) }
+    fun langs(): List<String> {
+        // Beta 127: el idioma que muestra la pantalla (strings.xml), no el elegido: si se elige uno sin textos
+        // propios, la pantalla cae a otro y TMDb tiene que seguirla (si no, resúmenes en alemán con la app en español).
+        val shown = t(R.string.ui_lang)
+        val l = app.flarebelt.Lang.locale()
+        return TmdbLang.chain(shown, if (l.language == shown) l.country else "")
+    }
     /** La que se pide a TMDb (la primera). También sirve para saber si cambió el idioma. */
     fun lang(): String = langs().first()
 

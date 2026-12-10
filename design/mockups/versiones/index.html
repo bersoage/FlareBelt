@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>FlareBelt: versiones en la ficha (propuesta)</title>
+<style>
+@font-face{font-family:Exo;src:url(../../../app/src/main/res/font/exo_400.ttf);font-weight:400}
+@font-face{font-family:Exo;src:url(../../../app/src/main/res/font/exo_500.ttf);font-weight:500}
+@font-face{font-family:Exo;src:url(../../../app/src/main/res/font/exo_600.ttf);font-weight:600}
+@font-face{font-family:Exo;src:url(../../../app/src/main/res/font/exo_700.ttf);font-weight:700}
+@font-face{font-family:Mont;src:url(../../../app/src/main/res/font/montserrat_800_italic.ttf);font-weight:800;font-style:italic}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;background:#020306;font-family:Exo,sans-serif;color:#E8EEF8}
+.frame{position:relative;width:1920px;height:640px;overflow:hidden}
+.bg{position:absolute;inset:0;background:url(../pelis-nuevo/img/h_p0.jpg) right center/cover no-repeat;opacity:.55}
+.bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#020306 0%,rgba(2,3,6,.92) 38%,rgba(2,3,6,.35) 75%,rgba(2,3,6,.6) 100%),linear-gradient(0deg,#020306 0%,rgba(2,3,6,0) 45%)}
+.c{position:relative;padding:56px 80px}
+h1{font-family:Mont;font-style:italic;font-weight:800;font-size:58px;letter-spacing:.5px}
+.meta{color:#8D9AB3;font-size:26px;margin-top:10px}
+.ov{font-size:27px;line-height:1.45;max-width:1250px;margin-top:18px;color:#d5deeb}
+.row{display:flex;gap:26px;margin-top:38px;align-items:center}
+.pill{height:84px;padding:0 50px;border-radius:42px;display:flex;align-items:center;font-size:30px;font-weight:500;color:#7FDCFF;
+  background:rgba(10,14,23,.55);border:2px solid rgba(127,220,255,.45)}
+.pill.main{color:#02101a;font-weight:600;border:none;background:linear-gradient(180deg,#5fd3ff 0%,#00B3FF 55%,#0094d6 100%);
+  box-shadow:0 0 34px rgba(0,179,255,.55),inset 0 2px 0 rgba(255,255,255,.45)}
+.lab{margin-top:44px;font-size:22px;letter-spacing:3px;text-transform:uppercase;color:#8D9AB3;font-weight:600}
+.vers{display:flex;gap:30px;margin-top:16px}
+.v{position:relative;width:450px;height:112px;border-radius:14px;padding:2px;
+  background:linear-gradient(120deg,rgba(127,220,255,.30),rgba(90,70,255,.22) 60%,rgba(127,220,255,.08))}
+.v .in{height:100%;border-radius:12px;display:flex;align-items:center;gap:22px;padding:0 24px;
+  background:linear-gradient(160deg,rgba(18,26,44,.92),rgba(6,9,16,.92))}
+.v.sel{background:linear-gradient(120deg,#7FDCFF,#00B3FF 45%,#6a5cff);box-shadow:0 0 28px rgba(0,179,255,.45)}
+.v.off{opacity:.5}
+.v.focus{transform:scale(1.06);background:linear-gradient(120deg,#ffffff,#7FDCFF 40%,#00B3FF);box-shadow:0 0 44px rgba(0,179,255,.8)}
+.ic{position:relative;width:64px;height:64px;flex:none}
+.tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font-size:14px;font-weight:700;letter-spacing:1px;
+  padding:1px 7px;border-radius:5px;background:#00B3FF;color:#02101a}
+.tag.mp4{background:#F5C451}
+.t1{font-size:31px;font-weight:600;line-height:1.1}
+.t2{font-size:22px;color:#8D9AB3;margin-top:6px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.chk{position:absolute;top:-12px;right:-12px;width:38px;height:38px;border-radius:50%;background:#00B3FF;color:#02101a;
+  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;box-shadow:0 0 16px rgba(0,179,255,.8)}
+.cap{padding:26px 80px 0;font-size:24px;color:#7FDCFF;font-weight:600}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="film" viewBox="0 0 64 64"><rect x="6" y="8" width="52" height="44" rx="6" fill="none" stroke="#7FDCFF" stroke-width="3"/>
+<g fill="#7FDCFF"><rect x="10" y="12" width="5" height="5" rx="1"/><rect x="10" y="22" width="5" height="5" rx="1"/><rect x="10" y="32" width="5" height="5" rx="1"/><rect x="10" y="42" width="5" height="5" rx="1"/>
+<rect x="49" y="12" width="5" height="5" rx="1"/><rect x="49" y="22" width="5" height="5" rx="1"/><rect x="49" y="32" width="5" height="5" rx="1"/><rect x="49" y="42" width="5" height="5" rx="1"/></g>
+<path d="M28 22 L40 30 L28 38 Z" fill="#7FDCFF"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="M7 2v5M17 2v5M5 7h14v4a7 7 0 0 1-14 0zM12 18v4M3 3l18 18" fill="none" stroke="#8D9AB3" stroke-width="2" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<div class="cap">Así quedaría (la versión elegida es la de 1080p; las desconectadas, atenuadas)</div>
+<div class="frame"><div class="bg"></div><div class="c">
+  <h1>La bestia bajo fuego</h1>
+  <div class="meta">2026 · Acción · Estreno: 08/10/2026</div>
+  <div class="ov">Cuando una milicia de enemigos sin identificar coordina un golpe contra los Estados Unidos, el presidente tiene que defenderse con las armas secretas de su limusina blindada, «La Bestia».</div>
+  <div class="row">
+    <div class="pill main">Reanudar desde 19:43</div>
+    <div class="pill">Desde el principio</div>
+    <div class="pill">Marcar como vista</div>
+    <div class="pill">Buscar en TMDb</div>
+  </div>
+  <div class="lab">Versiones</div>
+  <div class="vers">
+    <div class="v off"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag">MKV</span></div>
+      <div><div class="t1">4K HDR10+</div><div class="t2">14.8 GB · <svg width="22" height="22"><use href="#plug"/></svg> desconectada</div></div></div></div>
+    <div class="v off"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag">MKV</span></div>
+      <div><div class="t1">4K HDR10+</div><div class="t2">11.8 GB · <svg width="22" height="22"><use href="#plug"/></svg> desconectada</div></div></div></div>
+    <div class="v sel"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag mp4">MP4</span></div>
+      <div><div class="t1">1080p 5.1</div><div class="t2">3.2 GB</div></div></div><div class="chk">✓</div></div>
+  </div>
+</div></div>
+
+<div class="cap">Con el foco del control encima de otra versión (crece y brilla más; el tilde queda en la elegida)</div>
+<div class="frame" style="height:300px"><div class="bg" style="opacity:.3"></div><div class="c" style="padding-top:20px">
+  <div class="lab" style="margin-top:10px">Versiones</div>
+  <div class="vers" style="padding:14px 0 0 12px">
+    <div class="v focus"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag">MKV</span></div>
+      <div><div class="t1">4K HDR10+</div><div class="t2">14.8 GB</div></div></div></div>
+    <div class="v"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag">MKV</span></div>
+      <div><div class="t1">4K HDR10+</div><div class="t2">11.8 GB</div></div></div></div>
+    <div class="v sel"><div class="in"><div class="ic"><svg width="64" height="64"><use href="#film"/></svg><span class="tag mp4">MP4</span></div>
+      <div><div class="t1">1080p 5.1</div><div class="t2">3.2 GB</div></div></div><div class="chk">✓</div></div>
+  </div>
+</div></div>
+</body></html>

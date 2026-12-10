@@ -959,4 +959,9 @@
         <item quantity="one">%1$s watched</item>
         <item quantity="other">%1$s watched</item>
     </plurals>
+    <!-- Beta 127 -->
+    <string name="ui_lang">en</string>
+    <string name="versions_title">Versions</string>
+    <string name="disconnected">offline</string>
+    <string name="and_join">" and "</string>
 </resources>

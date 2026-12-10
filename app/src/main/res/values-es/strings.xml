@@ -958,4 +958,9 @@
         <item quantity="one">%1$s visto</item>
         <item quantity="other">%1$s vistos</item>
     </plurals>
+    <!-- Beta 127 -->
+    <string name="ui_lang">es</string>
+    <string name="versions_title">Versiones</string>
+    <string name="disconnected">desconectada</string>
+    <string name="and_join">" y "</string>
 </resources>
