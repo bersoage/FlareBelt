@@ -1,32 +1,68 @@
+<p align="center">
+  <img src="design/marca/diafragma-destello.png" width="150" alt="FlareBelt"><br>
+  <b><i>FLAREBELT</i></b><br>
+  <sub>YOUR CINEMATIC UNIVERSE · MOVIES · SERIES · EPISODES</sub>
+</p>
+
 # FlareBelt
 
-*Your cinematic universe: movies · series · episodes*
+**Tu biblioteca de pelis y series locales para Android TV y teléfonos, sincronizada con [Simkl](https://simkl.com).** Indexa lo que tenés en la tele, en un pendrive o disco USB y en la PC por red (SMB), lo reconoce con TMDb y lo muestra con fondos, pósters y fichas completas. Es *la biblioteca de NOVA Video Player sin sus fallas*.
 
-Biblioteca de videos locales para **Android TV y teléfonos**, sincronizada con **Simkl**. Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)** (si el video no trae subtítulos en tu idioma, traduce los que vienen adentro del archivo), aunque se puede elegir otro.
+Reproductor recomendado: **[JustAnotherPlayer](https://github.com/bersoage/JustAnotherPlayer)**, del mismo autor. FlareBelt lo instala, le pasa el video y se entera de hasta dónde viste. Si el video no trae subtítulos en tu idioma, Just traduce los que vienen adentro. También se puede elegir otro reproductor.
 
-> Estado: **requisitos y diseño**. Todavía no hay código.
+> Estado: **beta**, en desarrollo y en uso todos los días. Las betas se publican en [Releases](https://github.com/bersoage/FlareBelt/releases) y la app avisa sola cuando hay una nueva.
 
 ![TV Inicio](design/mockups/tv-inicio.png)
 
-## Por qué
+## ✨ Qué hace
 
-NOVA Video Player tiene una gran biblioteca, pero con estas fallas:
+### 📚 Biblioteca que no se rompe
+- **Fuentes:** memoria del aparato, USB, disco o tarjeta SD, y carpetas compartidas de Windows por red (IP o nombre, usuario y contraseña).
+- **Huella de archivo:** si renombrás o movés un video, lo reconoce y no lo duplica.
+- **Nunca borra lo que no puede ver:** si la PC está apagada o el USB desenchufado, la fuente queda «desconectada» y vuelve sola cuando responde.
+- **Aviso al enchufar** un USB, disco o SD nuevo: «Buscar mis videos» lo indexa entero en un paso.
+- **Bienvenida en 3 pasos** la primera vez: tus videos, la PC en red y Simkl.
+- **«¿De dónde?»:** cada lugar con su ícono, tamaño, espacio libre y barrita de uso.
+- **Backup y restauración** del índice, también desde otra carpeta, un USB o la PC.
 
-- se desconecta de Trakt y pierde todo
-- si la PC está apagada al abrirlo, borra lo indexado
-- si cambia la IP, arma la biblioteca de nuevo
-- si renombrás o movés un archivo, lo toma como nuevo
-- no ordena las pelis por fecha de estreno exacta
+### 🎬 Reconoce todo
+- Identificación con **TMDb**, incluidos los títulos latinos y alternativos («La Teoría del Big Bang»).
+- Pelis y series separadas, **sagas**, géneros, reparto e imágenes a elección.
+- **Corrección manual:** corregís un capítulo y se arreglan todos los de esa serie, también los que lleguen después.
+- Lo que no reconoce va a «Otros videos» y lo vuelve a intentar solo.
 
-FlareBelt hace lo mismo que NOVA, sin esas fallas y con mejoras:
+### 🔄 Simkl de verdad
+- Login con un código desde un navegador, sin contraseñas en la tele.
+- **Sincronización de ida y vuelta**, con cola si no hay conexión: primero se guarda en el aparato y después sube.
+- Visto al 90 %, **Empezadas** («Seguir viendo») y **Próximamente**, con los capítulos que vienen.
+- Marcar en bloque: temporada vista, «hasta acá», vista o no vista.
+- **Rankings personales:** tus puntajes de 1 a 10 con estrellas, géneros y filtros. Puntuás desde la ficha y sube a Simkl. Filtro **Mis favoritos** en Pelis y Series.
 
-- huella de archivo
-- todo guardado primero en el dispositivo
-- sincronización bidireccional con Simkl
-- umbral de visto del 90%
-- agenda de próximos capítulos
-- backup
-- actualizaciones desde GitHub
+### 🖥️ Hecho para el control remoto
+- Menú lateral de íconos que se despliega con el foco, destacado rotativo con fondos a pantalla completa y fichas con insignias técnicas: 4K, HDR10, HDR10+, Dolby Vision, audio y subtítulos.
+- El foco nunca se pierde ni se va solo al menú.
+- Buscador con abecedario, filtros de calidad, HDR y formato, y **subtítulos online** (OpenSubtitles) guardados al lado del video.
+- Animación de inicio con sonido, que se puede apagar o silenciar.
+
+### 📱 También en el teléfono
+- Encabezado con el logo, accesos a Pelis, Series, Empezadas y Próximamente, y barra con Inicio, Sagas, Index y Ajustes.
+- **Cuatro widgets:** Ver a continuación, Próximos episodios, Pelis sin ver y Pelis por venir.
+
+| | |
+|---|---|
+| ![Ficha de película](design/mockups/tv-ficha-pelicula.png) | ![Serie y episodios](design/mockups/tv-serie-episodios.png) |
+
+*Imágenes de las maquetas del diseño. Pronto, capturas de la app.*
+
+## 📥 Instalación
+
+1. Bajá la última beta con este link fijo: [`FlareBelt.apk`](https://github.com/bersoage/FlareBelt/releases/latest/download/FlareBelt.apk).
+2. Instalala en la tele (con un pendrive o una app como Downloader) o en el teléfono.
+3. Seguí la bienvenida: elegí dónde están tus videos y, si querés, conectá Simkl.
+
+## Por qué existe
+
+NOVA Video Player tiene una gran biblioteca, pero se desconecta de Trakt y pierde todo, borra lo indexado si la PC está apagada al abrirlo, rearma la biblioteca si cambia la IP, toma como nuevo un archivo renombrado y no ordena por fecha de estreno exacta. FlareBelt hace lo mismo, sin esas fallas.
 
 ## Documentación
 
@@ -34,14 +70,10 @@ FlareBelt hace lo mismo que NOVA, sin esas fallas y con mejoras:
 |---|---|
 | [docs/REQUISITOS.md](docs/REQUISITOS.md) | Especificación funcional completa |
 | [docs/UI.md](docs/UI.md) | Pantallas, maquetas y estilo |
-| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Stack y diseño técnico propuestos |
+| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Stack y diseño técnico |
 | [docs/NOVA-REFERENCIA.md](docs/NOVA-REFERENCIA.md) | Qué hace NOVA y qué fallas evitar |
 | [docs/PENDIENTES.md](docs/PENDIENTES.md) | Decisiones abiertas |
 | [CLAUDE.md](CLAUDE.md) | Instrucciones para programar el proyecto con Claude Code |
-
-| | |
-|---|---|
-| ![Ficha de película](design/mockups/tv-ficha-pelicula.png) | ![Serie y episodios](design/mockups/tv-serie-episodios.png) |
 
 ## Ayuda a que FlareBelt siga creciendo
 
