@@ -226,9 +226,10 @@ object Library {
     }
 
     /** Abre la fuente. Tira IOException con un mensaje entendible si no se puede ver. */
-    fun open(s: SourceRow): SourceFs = try {
+    /** [stream]: para reproducir (beta 130): por SMB espera menos antes de dar la red por caída y reconectar. */
+    fun open(s: SourceRow, stream: Boolean = false): SourceFs = try {
         when (s.kind) {
-            "smb" -> SmbFs(s.host, s.share, s.root, s.user, s.password)
+            "smb" -> SmbFs(s.host, s.share, s.root, s.user, s.password, if (stream) 6L else 20L)
             else -> {
                 val dir = Volumes.dirOf(app, s.volume)
                     ?: throw IOException(if (s.kind == "usb") t(R.string.usb_unplugged) else t(R.string.storage_not_found))

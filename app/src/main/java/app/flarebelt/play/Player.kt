@@ -102,9 +102,13 @@ object Player {
         runBlocking {
             val f = Library.dao.file(id) ?: return@runBlocking null
             val s = Library.dao.source(f.sourceId) ?: return@runBlocking null
-            StreamServer.Target({ Library.open(s) }, f.path, f.size)
+            StreamServer.Target({ Library.open(s, stream = true) }, f.path, f.size, streamKey(s))
         }
     }
+
+    /** Beta 130: misma fuente con los mismos datos = misma conexión al reproducir (cambiar la clave abre otra). */
+    private fun streamKey(s: app.flarebelt.data.SourceRow) =
+        if (s.kind == "smb") "${s.id}|${s.host}|${s.share}|${s.root}|${s.user}|${s.password.hashCode()}" else ""
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
@@ -172,7 +176,7 @@ object Player {
                 val listed = Library.open(s).use { it.listAll(dir).second }
                 val sizes = listed.associate { it.path.substringAfterLast('/') to it.size }
                 externalSubs(copy.path.substringAfterLast('/'), sizes.keys.toList()).forEach { x ->
-                    out += Triple(x.lang, x.file, StreamServer.Target({ Library.open(s) }, joinPath(dir, x.file), sizes[x.file] ?: 0))
+                    out += Triple(x.lang, x.file, StreamServer.Target({ Library.open(s, stream = true) }, joinPath(dir, x.file), sizes[x.file] ?: 0, streamKey(s)))
                 }
             }
             OpenSubs.inDocuments(v.fingerprint).forEach { (f, lang) ->

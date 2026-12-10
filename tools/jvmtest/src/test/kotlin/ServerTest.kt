@@ -29,4 +29,54 @@ class ServerTest {
         assertEquals(404, (URL(url.replace("/7/", "/8/")).openConnection() as HttpURLConnection).responseCode)
         srv.stop()
     }
+
+    /** Beta 130: una fuente que se corta a mitad de camino (como el wifi): el video llega entero igual. */
+    @Test fun reconectaSiSeCorta() {
+        val dir = createTempDir(); val data = ByteArray(5_000_000) { (it * 31 % 251).toByte() }; File(dir, "a.mkv").writeBytes(data)
+        val opened = java.util.concurrent.atomic.AtomicInteger()
+        val fails = java.util.concurrent.atomic.AtomicInteger(3)
+        class Flaky(val inner: app.flarebelt.scan.SourceFs) : app.flarebelt.scan.SourceFs by inner {
+            override fun open(path: String, offset: Long, size: Long): java.io.InputStream {
+                val s = inner.open(path, offset, size)
+                return object : java.io.InputStream() {
+                    var given = 0L
+                    override fun read(): Int = throw UnsupportedOperationException()
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (given > 700_000 && fails.getAndDecrement() > 0) throw java.io.IOException("se cortó")
+                        val n = s.read(b, off, len); if (n > 0) given += n; return n
+                    }
+                    override fun close() = s.close()
+                }
+            }
+        }
+        val srv = StreamServer { StreamServer.Target({ opened.incrementAndGet(); Flaky(LocalFs(dir)) }, "a.mkv", data.size.toLong(), "pc") }
+        val url = srv.url(1, "a.mkv")
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("Range", "bytes=100-")
+        assertContentEquals(data.copyOfRange(100, data.size), c.inputStream.readBytes())
+        assertEquals(4, opened.get()) // la primera + 3 reconexiones
+        srv.stop()
+    }
+
+    /** Beta 130: adelantar varias veces sobre la misma fuente no vuelve a conectarse. */
+    @Test fun reusaLaConexion() {
+        val dir = createTempDir(); val data = ByteArray(3_000_000) { (it % 199).toByte() }; File(dir, "b.mkv").writeBytes(data)
+        val opened = java.util.concurrent.atomic.AtomicInteger()
+        val srv = StreamServer { StreamServer.Target({ opened.incrementAndGet(); LocalFs(dir) }, "b.mkv", data.size.toLong(), "pc") }
+        val url = srv.url(1, "b.mkv")
+        for (from in listOf(0, 2_500_000, 1_000_000, 10)) {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.setRequestProperty("Range", "bytes=$from-")
+            assertContentEquals(data.copyOfRange(from, data.size), c.inputStream.readBytes())
+        }
+        // y uno que el reproductor corta a la mitad (como al adelantar)
+        val cut = URL(url).openConnection() as HttpURLConnection
+        cut.inputStream.read(ByteArray(1000)); cut.disconnect()
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("Range", "bytes=2999990-")
+        assertContentEquals(data.copyOfRange(2_999_990, data.size), c.inputStream.readBytes())
+        assertEquals(1, opened.get())
+        assertEquals(1, srv.openConnections())
+        srv.stop()
+    }
 }

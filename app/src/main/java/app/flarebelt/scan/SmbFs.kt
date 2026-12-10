@@ -31,11 +31,11 @@ private val collator get() = app.flarebelt.Lang.collator()
  * Conexión con una PC Windows (SMB2/3, smbj). [user] vacío = sin usuario (anónimo o invitado).
  * Acepta "PC\usuario" o "DOMINIO\usuario". Si la PC no responde tira IOException al crearla.
  */
-class SmbConn(host: String, user: String, password: String) : Closeable {
+class SmbConn(host: String, user: String, password: String, timeoutSec: Long = 20) : Closeable {
     private val client = SMBClient(
         SmbConfig.builder()
             .withSecurityProvider(BCSecurityProvider())
-            .withTimeout(20, TimeUnit.SECONDS)
+            .withTimeout(timeoutSec, TimeUnit.SECONDS)
             .withSoTimeout(30, TimeUnit.SECONDS)
             .build(),
     )
@@ -91,8 +91,8 @@ private fun subDirs(disk: DiskShare, smbPath: String): List<String> =
     disk.list(smbPath).filter { !it.skip() && it.isDir() && !it.fileName.endsWith("$") }.map { it.fileName }.sortedWith(collator)
 
 /** Una carpeta dentro de un recurso compartido: la fuente que se indexa. */
-class SmbFs(host: String, private val share: String, private val root: String, user: String, password: String) : SourceFs {
-    private val c = SmbConn(host, user, password)
+class SmbFs(host: String, private val share: String, private val root: String, user: String, password: String, timeoutSec: Long = 20) : SourceFs {
+    private val c = SmbConn(host, user, password, timeoutSec)
     private val disk: DiskShare = try { c.disk(share) } catch (e: Exception) {
         c.close(); throw if (e is IOException) e else IOException(e.message, e)
     }
