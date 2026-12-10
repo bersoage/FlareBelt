@@ -246,18 +246,32 @@ private fun RecentScreen(lib: Lib, first: FocusRequester, compact: Boolean) {
 @Composable
 private fun GenreScreen(g: GenreGroup, series: Boolean, first: FocusRequester, compact: Boolean) {
     val cols = if (compact) 3 else 6
-    androidx.compose.foundation.lazy.LazyColumn(
-        modifier = Modifier.fillMaxSize().fadeEdges(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        item { Text(g.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
-        item { Text("${g.items.size} ${if (series) "series" else "pelis"} · la más nueva primero", color = Fb.Texto2) }
-        val keyOf = { x: Any -> if (x is Movie) x.key else (x as Show).key }
-        val firstKey = keyOf(g.items.first())
-        posterGrid(g.items, cols, { "genero/" + keyOf(it) }) { x, mod ->
-            val f = if (keyOf(x) == firstKey) Modifier.focusRequester(first) else Modifier
-            when (x) { is Movie -> MoviePoster(x, mod, f); is Show -> ShowPoster(x, mod, f) }
+    // Beta 123 (Ber): orden y filtros como en Pelis y Series (compartidos con ellas) y, en la tele, fondo grande
+    // al azar de lo que hay en el género, como Sagas o Rankings.
+    val shown = shownWithFilters(series, g.items.filterIsInstance<Movie>(), g.items.filterIsInstance<Show>())
+    val key = "genero/$series/${g.id}"
+    val arts = remember(g) { g.items.map { if (it is Movie) it.backdrop else (it as Show).backdrop }.filter { it.isNotBlank() }.distinct() }
+    val list = remember(key) { androidx.compose.foundation.lazy.LazyListState() }
+    Box(Modifier.fillMaxSize()) {
+        if (!compact && arts.isNotEmpty()) HeroBackdrop(key, "fondo", list, 28.dp)
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().fadeEdges(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (!compact && arts.isNotEmpty()) item(key = "fondo") { ArtTitle(key, g.name, arts) }
+            else item { Text(g.name, style = MaterialTheme.typography.headlineLarge, color = Fb.Texto) }
+            // Sin carátulas (un filtro deja vacío): el foco de entrada va al primer botón del orden.
+            item(key = "orden") { SortBar(series, if (shown.isEmpty()) Modifier.focusRequester(first) else Modifier) }
+            item(key = "cuenta") { FilterCount(series, "${shown.size} ${if (series) "series" else "pelis"} de ${g.name.lowercase()}") }
+            if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
+            val keyOf = { x: Any -> if (x is Movie) x.key else (x as Show).key }
+            val firstKey = shown.firstOrNull()?.let(keyOf)
+            posterGrid(shown, cols, { "genero/" + keyOf(it) }) { x, mod ->
+                val f = if (keyOf(x) == firstKey) Modifier.focusRequester(first) else Modifier
+                when (x) { is Movie -> MoviePoster(x, mod, f); is Show -> ShowPoster(x, mod, f) }
+            }
         }
     }
 }

@@ -262,38 +262,14 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
                 }
             } else {
                 val cols = if (compact) 3 else 6
-                // Beta 55: subtítulos en el idioma de la tele (los externos, según lo que ya se miró de cada carpeta).
-                val lang = tvLang()
-                val ext = app.flarebelt.scan.ExtSubsRepo.items
-                val extOf: (String) -> Set<String>? = { ext[it] }
-                val shown = if (series) sortShows(
-                    l.shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && favKeeps(ViewPrefs.showFav, it.key) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
-                    ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
-                )
-                else sortMovies(
-                    l.movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && favKeeps(ViewPrefs.movieFav, it.key) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
-                    ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
-                )
+                val shown = shownWithFilters(series, l.movies, l.shows)
                 // Beta 75: destacado rotativo y Recientes arriba (mockup aprobado).
                 // Beta 82: también Series tiene destacado y Géneros.
                 if (!series) pelisTop(l, compact, shown.filterIsInstance<Movie>()) else seriesTop(l, compact, shown.filterIsInstance<Show>())
                 item(key = "orden") { SortBar(series, first) }
 
                 item(key = "cuenta") {
-                    val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
-                    val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
-                    val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
-                    val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
-                    val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
-                    val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
-                    val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
-                    Text(
-                        (if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis") +
-                            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
-                            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (when (fav) { 1 -> " · mis favoritos"; 2 -> " · sin puntaje"; else -> "" }) +
-                            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(lang).lowercase()}" else ""),
-                        color = Fb.Texto2,
-                    )
+                    FilterCount(series, if (series) "${shown.size} series · ${l.episodeCount} capítulos" else "${shown.size} pelis")
                 }
                 if (shown.isEmpty()) item { Text("No hay ninguna con este filtro.", color = Fb.Texto2) }
                 if (series) posterGrid(shown as List<Show>, cols, { it.key }) { s, m -> ShowPoster(s, m) }
@@ -382,8 +358,46 @@ private fun tvLang(): String = java.util.Locale.getDefault().language
  * Beta 80: botones chicos de esquina redondeada con ícono (mockup aprobado por Ber), así entran más por fila.
  */
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Beta 123: lo que se ve con el orden y los filtros de Pelis o Series (compartidos con la pantalla de cada género).
+ * Subtítulos en el idioma de la tele (beta 55; los externos, según lo que ya se miró de cada carpeta).
+ */
+fun shownWithFilters(series: Boolean, movies: List<Movie>, shows: List<Show>): List<Any> {
+    val lang = tvLang()
+    val ext = app.flarebelt.scan.ExtSubsRepo.items
+    val extOf: (String) -> Set<String>? = { ext[it] }
+    return if (series) sortShows(
+        shows.filter { it.keeps(ViewPrefs.showQ, ViewPrefs.showHdr, ViewPrefs.showFmt) && (!ViewPrefs.showEsp || it.spanishAudio) && favKeeps(ViewPrefs.showFav, it.key) && ViewPrefs.showSubs.keeps(if (ViewPrefs.showSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+        ViewPrefs.showSort, ViewPrefs.showAsc, false, ViewPrefs.showFilter,
+    )
+    else sortMovies(
+        movies.filter { it.keeps(ViewPrefs.movieQ, ViewPrefs.movieHdr, ViewPrefs.movieFmt) && (!ViewPrefs.movieEsp || it.spanishAudio) && favKeeps(ViewPrefs.movieFav, it.key) && ViewPrefs.movieSubs.keeps(if (ViewPrefs.movieSubs == SubFilter.TODAS) null else it.subsIn(lang, extOf)) },
+        ViewPrefs.movieSort, ViewPrefs.movieAsc, false, ViewPrefs.movieFilter,
+    )
+}
+
+/** La cuenta de lo que se ve, con los filtros puestos. */
 @Composable
-private fun SortBar(series: Boolean, first: Modifier) = Column {
+fun FilterCount(series: Boolean, lead: String) {
+    val f = if (series) ViewPrefs.showFilter else ViewPrefs.movieFilter
+    val q = if (series) ViewPrefs.showQ else ViewPrefs.movieQ
+    val h = if (series) ViewPrefs.showHdr else ViewPrefs.movieHdr
+    val fm = if (series) ViewPrefs.showFmt else ViewPrefs.movieFmt
+    val esp = if (series) ViewPrefs.showEsp else ViewPrefs.movieEsp
+    val fav = if (series) ViewPrefs.showFav else ViewPrefs.movieFav
+    val subs = if (series) ViewPrefs.showSubs else ViewPrefs.movieSubs
+    Text(
+        lead +
+            (if (f != WatchFilter.TODAS) " · " + f.label.lowercase() else "") + (if (q != QualityFilter.TODAS) " · " + q.label else "") +
+            (if (h != HdrFilter.TODOS) " · " + h.label else "") + (if (fm != FormatFilter.TODOS) " · " + fm.label else "") + (if (esp) " · audio en español" else "") + (when (fav) { 1 -> " · mis favoritos"; 2 -> " · sin puntaje"; else -> "" }) +
+            (if (subs != SubFilter.TODAS) " · ${subs.label} subtítulos en ${langBase(tvLang()).lowercase()}" else ""),
+        color = Fb.Texto2,
+    )
+}
+
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+fun SortBar(series: Boolean, first: Modifier) = Column {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (series) ShowSort.entries.forEachIndexed { i, o ->
             val on = o == ViewPrefs.showSort
