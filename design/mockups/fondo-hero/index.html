@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Fondo del destacado más largo (propuesta)</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;position:relative;background:#04070F}
+.estrellas{position:absolute;inset:0;background:url(nebulosa.jpg) 75% 50%/cover,#04070F}
+.fondo{position:absolute;inset:0;background:url(fondo.jpg) center/cover;
+ -webkit-mask:linear-gradient(90deg,transparent 0,#000a 18%,#000 45%),linear-gradient(180deg,#000 0,#000 40%,#0008 56%,#0000 76%);-webkit-mask-composite:source-in;mask-composite:intersect}
+.velo{position:absolute;inset:0;background:linear-gradient(90deg,#04070Fee 0,#04070F99 30%,transparent 55%),linear-gradient(180deg,transparent 40%,#04070F55 62%,#04070F22 100%)}
+.galaxia{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(900px 260px at 62% 62%,#7a3dff66,transparent 70%),radial-gradient(700px 220px at 30% 70%,#3a1f9a55,transparent 70%),radial-gradient(800px 260px at 88% 72%,#2E5BFF44,transparent 70%)}
+img{position:absolute;display:block}
+.lt{mix-blend-mode:lighten}
+.p{border-radius:14px;box-shadow:0 12px 40px #000a}
+</style></head><body>
+<div class="estrellas"></div><div class="fondo"></div><div class="velo"></div><div class="galaxia"></div>
+<img src="menu.png" style="left:0;top:0">
+<img class="lt" src="texto.png" style="left:140px;top:40px">
+<img class="lt" src="chips.png" style="left:140px;top:440px">
+<img class="lt" src="titulo.png" style="left:140px;top:515px">
+<img class="p" src="p0.png" style="left:158px;top:590px"><img class="p" src="p1.png" style="left:448px;top:590px"><img class="p" src="p2.png" style="left:738px;top:590px">
+<img class="p" src="p3.png" style="left:1029px;top:590px"><img class="p" src="p4.png" style="left:1320px;top:590px"><img class="p" src="p5.png" style="left:1611px;top:590px">
+<img class="lt" src="labels.png" style="left:140px;top:985px">
+</body></html>

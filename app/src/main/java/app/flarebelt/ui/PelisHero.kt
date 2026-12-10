@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -320,7 +321,7 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
         // Arte y textos con fundido; los botones, aparte y siempre los mismos.
         Crossfade(targetState = it, animationSpec = tween(900), label = "destacado") { x ->
             Box(Modifier.fillMaxSize()) {
-                HeroArt(x.backdrop)
+                HeroArt(x.backdrop, tall = !compact)
                 HeroText(x, compact)
             }
         }
@@ -329,13 +330,19 @@ private fun Hero(section: String, list: List<HeroItem>, compact: Boolean) {
     }
 }
 
-/** El fondo de la peli a la derecha, desvanecido hacia la izquierda y hacia abajo (nunca un borde seco). */
+/**
+ * El fondo de la peli a la derecha, desvanecido hacia la izquierda y hacia abajo (nunca un borde seco).
+ * Beta 119 (Ber, maqueta design/mockups/fondo-hero): en la tele va entero, 16:9 a todo el ancho, y se sale del
+ * destacado hacia abajo, por detrás de la primera fila (que se dibuja encima): no se cortan las cabezas y al pie
+ * se funde en la galaxia violeta. Al bajar, sube con la lista. En el teléfono, como antes.
+ */
 @Composable
-private fun HeroArt(backdrop: String) {
-    Box(Modifier.fillMaxSize()) {
+private fun HeroArt(backdrop: String, tall: Boolean = false) {
+    Box(Modifier.fillMaxSize().then(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true) else Modifier)) {
         AsyncImage(
             model = Tmdb.backdrop(backdrop), contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().fillMaxHeight()
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth()
+                .then(if (tall) Modifier.aspectRatio(16f / 9f) else Modifier.fillMaxHeight())
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = 0.95f }
                 .drawWithContent {
                     drawContent()
@@ -347,7 +354,14 @@ private fun HeroArt(backdrop: String) {
                         Brush.radialGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent, center = c, radius = size.width * 0.95f),
                         blendMode = BlendMode.DstIn,
                     )
-                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    if (!tall) drawRect(Brush.verticalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    else {
+                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.42f to Color.Black, 0.6f to Color(0x88000000), 0.8f to Color.Transparent), blendMode = BlendMode.DstIn)
+                        // La franja donde se apaga la imagen se tiñe de la galaxia violeta (Ber: «no dejamos de lado la galaxia»).
+                        drawRect(Brush.radialGradient(0f to Color(0x557A3DFF), 1f to Color.Transparent, center = Offset(size.width * 0.62f, size.height * 0.62f), radius = size.width * 0.32f))
+                        drawRect(Brush.radialGradient(0f to Color(0x443A1F9A), 1f to Color.Transparent, center = Offset(size.width * 0.3f, size.height * 0.7f), radius = size.width * 0.26f))
+                        drawRect(Brush.radialGradient(0f to Color(0x332E5BFF), 1f to Color.Transparent, center = Offset(size.width * 0.88f, size.height * 0.72f), radius = size.width * 0.28f))
+                    }
                 },
         )
     }
