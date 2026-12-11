@@ -2,6 +2,10 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
+<p align="center"><video src="design/promo/flarebelt-promo-es.mp4" controls muted width="100%"></video></p>
+<p align="center">▶ <a href="design/promo/flarebelt-promo-es.mp4">Mirá el video de 53 segundos</a> (con sonido)</p>
+
+
 # FlareBelt
 
 **Tu biblioteca de películas y series locales para Android TV y teléfonos, sincronizada con [Simkl](https://simkl.com).** Indexa lo que tienes en la TV, en un pendrive o disco USB y en la PC por red (SMB), lo reconoce con TMDb y lo muestra con fondos, pósters y fichas completas. Es *la biblioteca de NOVA Video Player sin sus fallas*.

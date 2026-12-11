@@ -2,6 +2,10 @@
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
+<p align="center"><video src="design/promo/flarebelt-promo-en.mp4" controls muted width="100%"></video></p>
+<p align="center">▶ <a href="design/promo/flarebelt-promo-en.mp4">Watch the 53-second promo</a> (with sound)</p>
+
+
 # FlareBelt
 
 **Your library of local movies and TV shows for Android TV and phones, synced with [Simkl](https://simkl.com).** It indexes what you have on the TV, on a USB flash drive or hard drive, and on your PC over the network (SMB), matches it with TMDb and shows it with backdrops, posters and full details pages. It's *NOVA Video Player's library without its flaws*.
