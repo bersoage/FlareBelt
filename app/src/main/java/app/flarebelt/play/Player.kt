@@ -24,6 +24,7 @@ import app.flarebelt.scan.langKey
 import app.flarebelt.scan.langName
 import app.flarebelt.data.FileRow
 import app.flarebelt.bg.StreamService
+import app.flarebelt.widget.HomeChannels
 import app.flarebelt.data.SourceRow
 import app.flarebelt.simkl.Pending
 import kotlinx.coroutines.CoroutineScope
@@ -217,6 +218,7 @@ object Player {
             if (new.watched && old?.watched != true) Simkl.changed(key, true, now)
             else if (!new.watched && new.duration > 0 && position != null) Simkl.paused(key, position * 100.0 / new.duration)
             if (!answered(endBy, position)) notice = t(R.string.player_no_progress)
+            HomeChannels.updateAll(app) // Beta 133: «Seguir viendo» del inicio de la tele.
         }
     }
 

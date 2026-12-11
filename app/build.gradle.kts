@@ -103,6 +103,8 @@ dependencies {
 
     // Indexación con la app cerrada: cada unas horas y al enchufar un USB
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Beta 133: filas en la pantalla de inicio de Android TV.
+    implementation("androidx.tvprovider:tvprovider:1.1.0")
 
     // Carátulas de TMDb con caché (docs/ARQUITECTURA.md: Coil)
     implementation("io.coil-kt:coil-compose:2.7.0")

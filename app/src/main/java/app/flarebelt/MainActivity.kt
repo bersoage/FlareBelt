@@ -219,6 +219,9 @@ class MainActivity : ComponentActivity() {
         // Beta 111: USB, disco o tarjeta SD nuevos (aviso en Inicio).
         app.flarebelt.ui.NewVolumes.watch(this)
         lifecycleScope.launch { Library.fillCollections() }
+        // Beta 133: filas de la pantalla de inicio de la tele (las que no son la principal se ofrecen una vez).
+        app.flarebelt.widget.HomeChannels.askBrowsable(this)
+        app.flarebelt.widget.HomeChannels.updateAll(this)
         // 2026-12-10: si cambió el idioma, los textos de TMDb se vuelven a pedir en el nuevo.
         Library.relang()
         // Simkl (beta 30): al entrar y, mientras la app está a la vista, cada tanto (beta 31: lo elige el usuario).
@@ -358,6 +361,23 @@ private fun TvRoot(update: UpdateState, lib: LibView) {
     // (si la app manda el foco al menú por su cuenta, no te cambia de sección).
     val movingInMenu = remember { booleanArrayOf(false) }
     LaunchedEffect(Unit) { runCatching { menu.getValue(Section.INICIO).requestFocus() } }
+    // Beta 133: una tarjeta de la pantalla de inicio de la tele abre su ficha, con el foco adentro (no en el menú).
+    val fromHome = app.flarebelt.widget.WidgetNav.pending
+    LaunchedEffect(fromHome) {
+        val w = fromHome ?: return@LaunchedEffect
+        app.flarebelt.widget.WidgetNav.pending = null
+        val l = when {
+            w.startsWith("m") -> app.flarebelt.ui.Level.MovieL(w)
+            w.startsWith("t") -> app.flarebelt.ui.Level.ShowL(w)
+            else -> return@LaunchedEffect
+        }
+        section = Section.INICIO; Nav.clear(); FocusKeep.forget(); Nav.open(l)
+        repeat(8) {
+            withFrameNanos { }
+            if (inContent) return@LaunchedEffect
+            runCatching { content.requestFocus() }
+        }
+    }
     // Beta 51: si el foco quedó en el menú con una ficha abierta, Volver sube un nivel (antes salía de la app).
     // El nivel que queda arriba se lleva el foco solo (LevelScreen).
     BackHandler(enabled = Nav.stack.isNotEmpty() && !inContent) { Nav.back() }

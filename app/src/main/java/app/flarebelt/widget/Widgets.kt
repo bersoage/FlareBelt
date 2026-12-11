@@ -64,6 +64,7 @@ object Widgets {
     /** Vuelve a dibujar todos los widgets (después de sincronizar, marcar o cerrar la app). */
     fun updateAll(ctx: Context) {
         val app = ctx.applicationContext
+        HomeChannels.updateAll(app) // Beta 133: y las filas de la pantalla de inicio de la tele.
         val m = AppWidgetManager.getInstance(app) ?: return
         for ((kind, cls) in providers) {
             val ids = runCatching { m.getAppWidgetIds(ComponentName(app, cls)) }.getOrNull() ?: continue
