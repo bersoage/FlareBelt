@@ -105,6 +105,10 @@ FlareBelt is free and ad-free. Your support helps us maintain the project, keep 
 
 **PayPal:** from any country, with a card or PayPal account · **Cafecito:** from Argentina, with Mercado Pago
 
+## 📄 License
+
+FlareBelt is free software under the **[GNU GPL v3](LICENSE)**: use it, study it, change it and share it, as long as your changes stay free too.
+
 ---
 
 Made by **@Sr.BernS - Bernardo Soage - Corrientes Argentina**

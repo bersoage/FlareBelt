@@ -103,6 +103,10 @@ FlareBelt es gratuito y libre de publicidad. Tu apoyo nos ayuda a mantener el pr
 
 **PayPal:** desde cualquier país, con tarjeta o cuenta PayPal · **Cafecito:** desde Argentina, con Mercado Pago
 
+## 📄 Licencia
+
+FlareBelt es software libre bajo la **[GNU GPL v3](LICENSE)**: usala, estudiala, cambiala y compartila, siempre que tus cambios también queden libres.
+
 ---
 
 Hecho por **@Sr.BernS - Bernardo Soage - Corrientes Argentina**
