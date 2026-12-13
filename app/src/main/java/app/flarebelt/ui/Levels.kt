@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.PowerOff
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -416,9 +417,26 @@ private fun Head(
             if (overview.isNotBlank()) Text(overview, color = Fb.Texto, maxLines = if (compact) 6 else 7, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp).widthIn(max = 900.dp))
             // Si no entran en un renglón, bajan al siguiente (beta 26: la serie tiene más botones).
+            // Beta 134 (Ber, tele vieja): con el foco en estos botones la ficha vuelve al tope, para que se vea el
+            // título; solo baja lo justo si los botones no entran en la pantalla. Antes Compose la corría para
+            // acomodar «Reproducir» y el título quedaba cortado arriba.
+            val fs = LocalFichaScroll.current
+            val scope = rememberCoroutineScope()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            var rowAt by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+            var had by remember { mutableStateOf(false) }
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 12.dp)
+                    .onGloballyPositioned { rowAt = it }
+                    .onFocusChanged { f ->
+                        val now = f.hasFocus
+                        if (now && !had && fs != null) scope.launch {
+                            withFrameNanos { }; withFrameNanos { }; withFrameNanos { }
+                            fs.top(rowAt, with(density) { 24.dp.toPx() })
+                        }
+                        had = now
+                    },
             ) { buttons() }
             below()
         }
@@ -446,12 +464,36 @@ private fun Screen(backdrop: String = "", scroll: Boolean = true, content: @Comp
         }
         // Sin scroll propio cuando adentro va una lista que ya se desplaza (saga, beta 35).
         if (!scroll) content()
-        else Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) { content() }
+        else {
+            val fs = remember { FichaScroll(androidx.compose.foundation.ScrollState(0)) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalFichaScroll provides fs) {
+                Column(
+                    Modifier.fillMaxSize().onGloballyPositioned { fs.view = it }
+                        .verticalScroll(fs.state).padding(horizontal = 36.dp, vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) { content() }
+            }
+        }
     }
 }
+
+/** El desplazamiento de la ficha, para que los botones de arriba la vuelvan al tope (beta 134). */
+private class FichaScroll(val state: androidx.compose.foundation.ScrollState) {
+    var view: androidx.compose.ui.layout.LayoutCoordinates? = null
+
+    /** Al tope; si el renglón [row] no entra entero, baja lo justo para que se vea (con [margin] abajo). */
+    suspend fun top(row: androidx.compose.ui.layout.LayoutCoordinates?, margin: Float) {
+        val v = view
+        var to = 0
+        if (v != null && row != null && v.isAttached && row.isAttached) {
+            val bottom = v.localBoundingBoxOf(row, clipBounds = false).bottom + state.value
+            to = (bottom + margin - v.size.height).toInt().coerceAtLeast(0)
+        }
+        if (state.value != to) state.animateScrollTo(to)
+    }
+}
+
+private val LocalFichaScroll = androidx.compose.runtime.staticCompositionLocalOf<FichaScroll?> { null }
 
 private fun versionText(v: Version) = listOfNotNull(
     v.quality.ifEmpty { null }, humanSize(v.size), v.sources.joinToString(t(R.string.and_join)), if (v.available) null else t(R.string.disconnected),
