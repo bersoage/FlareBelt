@@ -29,13 +29,14 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # Número de beta = betas ya publicadas + 1 (no depende del número de ejecución)
+      # Número de beta = la etiqueta beta-N más alta + 1. Antes contaba las releases, y al borrar las viejas
+      # (2026-12-13) salió "beta-4" encima de una etiqueta vieja. Las etiquetas no se borran.
       - name: Número de beta
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          n=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '[.[] | select(.tag_name | startswith("beta-"))] | length' | awk '{s+=$1} END {print s+0}')
-          echo "BETA=$((n + 1))" >> "$GITHUB_ENV"
+          n=$(gh api "repos/${{ github.repository }}/tags?per_page=100" --paginate --jq '.[].name' | sed -n 's/^beta-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          echo "BETA=$(( ${n:-0} + 1 ))" >> "$GITHUB_ENV"
 
       # La clave sale de los secretos del repo; nunca está en el repo
       - name: Clave de firma
