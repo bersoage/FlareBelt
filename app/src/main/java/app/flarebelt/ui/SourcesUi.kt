@@ -162,19 +162,28 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
             // Memoria de la tele y USB
             Text(if (onTv) t(R.string.tv_storage_usb) else t(R.string.phone_storage_usb), color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold)
             if (local.isEmpty()) Text(t(R.string.no_folders_yet), color = Fb.Texto2)
-            local.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+            // Beta 135 (Ber): los botones de cada carpeta van a la derecha y los de agregar a la izquierda; con
+            // arriba/abajo el control los salteaba. Se encadenan a mano: agregar ↔ Explorar de la carpeta vecina.
+            val lastLocal = remember { FocusRequester() }
+            val firstSmb = remember { FocusRequester() }
+            val firstPcSmb = pcs.firstOrNull()?.let { pc -> smb.any { it.pcId == pc.id } } == true
+            local.forEachIndexed { i, s -> SourceLine(s, counts, if (i == local.lastIndex) lastLocal else null) { dlg = Dlg.Remove(s) } }
             val fsA = rememberFill()
             Button(
                 onClick = { if (Volumes.canRead(ctx)) dlg = Dlg.PickVolume else perm.launch(Volumes.readPermission) },
                 colors = fillColors(fsA),
-                modifier = Modifier.fillFocus(fsA).focusRing(btnRound),
+                modifier = Modifier.focusProperties {
+                    if (local.isNotEmpty()) up = lastLocal
+                    if (firstPcSmb) down = firstSmb
+                }.fillFocus(fsA).focusRing(btnRound),
             ) { Text(if (onTv) t(R.string.add_from_tv) else t(R.string.add_from_phone)) }
 
             // PCs en red
             Text(t(R.string.network_pcs), color = Fb.AcentoSuave, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
             if (pcs.isEmpty() && orphans.isEmpty()) Text(t(R.string.no_pcs_yet), color = Fb.Texto2)
-            pcs.forEach { pc ->
+            pcs.forEachIndexed { pi, pc ->
                 val mine = smb.filter { it.pcId == pc.id }
+                val lastMine = remember(pc.id) { FocusRequester() }
                 Column(
                     Modifier.fillMaxWidth().border(1.dp, Fb.Linea2, RoundedCornerShape(14.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -185,13 +194,20 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
                         color = Fb.Texto2, style = MaterialTheme.typography.bodySmall,
                     )
                     if (mine.isEmpty()) Text(t(R.string.no_indexed_folders), color = Fb.Texto2)
-                    mine.forEach { s -> SourceLine(s, counts) { dlg = Dlg.Remove(s) } }
+                    mine.forEachIndexed { i, s ->
+                        SourceLine(
+                            s, counts,
+                            explore = if (i == mine.lastIndex) lastMine else null,
+                            exploreFirst = if (pi == 0 && i == 0) firstSmb else null,
+                        ) { dlg = Dlg.Remove(s) }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val fsC = rememberFill()
                         Button(
                             onClick = { dlg = Dlg.Connecting(pc) },
                             colors = fillColors(fsC),
-                            modifier = Modifier.fillFocus(fsC).focusRing(btnRound),
+                            modifier = Modifier.focusProperties { if (mine.isNotEmpty()) up = lastMine }
+                                .fillFocus(fsC).focusRing(btnRound),
                         ) { Text(t(R.string.add_folder)) }
                         OutlinedButton(onClick = { dlg = Dlg.PcForm(pc) }, modifier = Modifier.focusRing(btnRound)) { Text(t(R.string.edit_pc)) }
                         OutlinedButton(onClick = { dlg = Dlg.RemovePc(pc, mine.size) }, modifier = Modifier.focusRing(btnRound)) { Text(t(R.string.remove_pc)) }
@@ -320,7 +336,10 @@ fun SourcesCard(sources: List<SourceRow>, pcs: List<PcRow>, counts: Map<Long, In
 
 /** Una carpeta indexada con su estado. */
 @Composable
-private fun SourceLine(s: SourceRow, counts: Map<Long, Int>, onRemove: () -> Unit) {
+private fun SourceLine(
+    s: SourceRow, counts: Map<Long, Int>,
+    explore: FocusRequester? = null, exploreFirst: FocusRequester? = null, onRemove: () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("📁  " + s.name, color = Fb.Texto)
@@ -334,7 +353,10 @@ private fun SourceLine(s: SourceRow, counts: Map<Long, Int>, onRemove: () -> Uni
         }
         TextButton(
             onClick = { Nav.open(Level.ExploreL(s.id, s.name, ""), "src/x/${s.id}") },
-            modifier = Nav.mark("src/x/${s.id}").focusRing(btnRound),
+            modifier = Nav.mark("src/x/${s.id}")
+                .then(if (explore != null) Modifier.focusRequester(explore) else Modifier)
+                .then(if (exploreFirst != null) Modifier.focusRequester(exploreFirst) else Modifier)
+                .focusRing(btnRound),
         ) { Text(t(R.string.explore)) }
         // Beta 59: escanear solo esta carpeta. Siempre el mismo botón (solo cambia el texto): el foco no se va.
         val scope = rememberCoroutineScope()
