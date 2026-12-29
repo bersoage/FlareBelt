@@ -166,6 +166,9 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                 Text(t(R.string.welcome_text), color = Fb.Texto2, modifier = Modifier.padding(top = 8.dp))
             }
         }
+        // Beta 136: abrir, compartir o escanear el link de Simkl con el código ya puesto.
+        val simklExtra: (@Composable () -> Unit)? =
+            if (login == null) null else ({ SimklLinkExtras(login, tv = !compact, near = "bienv/3") })
         val steps: List<@Composable (Modifier) -> Unit> = listOf(
             { m ->
                 Step(
@@ -194,7 +197,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                     },
                     when { login != null -> t(R.string.cancel); sk.connected -> t(R.string.connected); else -> t(R.string.connect) }, false, Modifier,
                     compact, Icons.Outlined.CloudSync, optional = true, code = login?.code,
-                    extra = if (login == null) null else @Composable { SimklLinkExtras(login, tv = !compact, near = "bienv/3") },
+                    extra = simklExtra,
                 ) { if (!sk.hasId) Unit else if (login != null) sk.cancelLogin() else if (!sk.connected) sk.startLogin() }
             },
         )
