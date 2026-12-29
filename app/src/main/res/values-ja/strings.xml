@@ -467,6 +467,9 @@
     <string name="or_look_in">または次で探す：</string>
     <string name="or_open_direct">または直接開く：%1$s</string>
     <string name="or_scan_phone">またはスマートフォンでスキャン：</string>
+    <string name="simkl_open">Simklで開く</string>
+    <string name="share">共有</string>
+    <string name="simkl_share_text">このリンクでFlareBeltをSimklに接続：%1$s</string>
     <string name="order_first">順序：最初から</string>
     <string name="order_newest">順序：新しい順</string>
     <string name="original_title">原題：%1$s</string>

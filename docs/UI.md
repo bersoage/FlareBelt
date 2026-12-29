@@ -29,6 +29,7 @@ Las maquetas muestran **dirección visual**, no son píxel por píxel. Los títu
 
 - Menú lateral: Inicio, Pelis, Series, Empezadas, Próximamente, Buscar, **Index**, Ajustes.
 - **Index** (beta 28, pedido de Ber): todo lo del índice aparte, en este orden: Simkl (beta 34), Fuentes de video, Indexación, Identificación con TMDb, Análisis técnico, Excluidos (en Fuentes de video, cada carpeta tiene **Explorar** al lado de Quitar, ver abajo), **Por confirmar** (beta 37: los «¿Es esta?» de TMDb, con Sí / No / Ver en cada fila) y **Otros videos** (beta 29: tarjeta con «Ver (N)» que abre la lista como nivel 2; Volver sube a Index). **Ajustes** queda con lo general: actualizaciones, tamaño, reproductor y Acerca de.
+- **Código de Simkl** (beta 136, Ber): en Index › Simkl y en la bienvenida, debajo del código, «Abrir en Simkl» (abre el link con el código ya puesto) y «Compartir» si hay navegador; en la tele (o sin navegador), un QR del link para escanear con el celu. Se van junto con el código y el foco cae en «Cancelar».
 - Arriba a la derecha, el estado de cada fuente (conectada o desconectada) y de Simkl.
 - Fila **"Seguir viendo"**: empezadas, con barra de progreso y tiempo restante.
 - Fila **"Recién agregadas"**: con insignias técnicas y un tilde azul en las vistas.

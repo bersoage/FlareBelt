@@ -194,6 +194,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
                     },
                     when { login != null -> t(R.string.cancel); sk.connected -> t(R.string.connected); else -> t(R.string.connect) }, false, Modifier,
                     compact, Icons.Outlined.CloudSync, optional = true, code = login?.code,
+                    extra = if (login == null) null else @Composable { SimklLinkExtras(login, tv = !compact, near = "bienv/3") },
                 ) { if (!sk.hasId) Unit else if (login != null) sk.cancelLogin() else if (!sk.connected) sk.startLogin() }
             },
         )
@@ -208,7 +209,7 @@ fun WelcomeSteps(sources: List<SourceRow>, counts: Map<Long, Int>, flow: SourceF
 @Composable
 private fun Step(
     modifier: Modifier, n: Int, done: Boolean, title: String, text: String, button: String, strong: Boolean, btnMod: Modifier,
-    compact: Boolean = false, icon: ImageVector? = null, optional: Boolean = false, code: String? = null, onClick: () -> Unit,
+    compact: Boolean = false, icon: ImageVector? = null, optional: Boolean = false, code: String? = null, extra: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
     val fs = rememberFill()
     // Como la maqueta: la tarjeta del botón enfocado brilla.
@@ -227,6 +228,7 @@ private fun Step(
             // Beta 113: sin weight (en la lista del teléfono el alto no tiene tope y el texto quedaba en cero).
             Text(text, color = if (done) Color(0xFF3FE0A0) else Fb.Texto2)
             if (code != null) Text(code, style = MaterialTheme.typography.displaySmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
+            extra?.invoke()
             if (!compact) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             // Siempre el mismo botón: solo cambia el texto, así el foco no se va al menú.
             Button(

@@ -467,6 +467,9 @@
     <string name="or_look_in">Veya şurada arayın:</string>
     <string name="or_open_direct">Veya doğrudan açın: %1$s</string>
     <string name="or_scan_phone">Veya telefonunuzla tarayın:</string>
+    <string name="simkl_open">Simkl\'de aç</string>
+    <string name="share">Paylaş</string>
+    <string name="simkl_share_text">FlareBelt\'i bu bağlantıyla Simkl\'e bağlayın: %1$s</string>
     <string name="order_first">Sıra: ilkinden</string>
     <string name="order_newest">Sıra: en yeni önce</string>
     <string name="original_title">Orijinal başlık: %1$s</string>

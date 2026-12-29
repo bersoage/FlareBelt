@@ -467,6 +467,9 @@
     <string name="or_look_in">或在以下位置查找：</string>
     <string name="or_open_direct">或直接打开：%1$s</string>
     <string name="or_scan_phone">或用手机扫描：</string>
+    <string name="simkl_open">在 Simkl 中打开</string>
+    <string name="share">分享</string>
+    <string name="simkl_share_text">用此链接将 FlareBelt 连接到 Simkl：%1$s</string>
     <string name="order_first">顺序：从第一集开始</string>
     <string name="order_newest">顺序：最新优先</string>
     <string name="original_title">原标题：%1$s</string>

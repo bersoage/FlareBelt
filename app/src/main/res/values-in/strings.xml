@@ -467,6 +467,9 @@
     <string name="or_look_in">Atau cari di:</string>
     <string name="or_open_direct">Atau buka langsung: %1$s</string>
     <string name="or_scan_phone">Atau pindai dengan ponsel Anda:</string>
+    <string name="simkl_open">Buka di Simkl</string>
+    <string name="share">Bagikan</string>
+    <string name="simkl_share_text">Hubungkan FlareBelt ke Simkl dengan tautan ini: %1$s</string>
     <string name="order_first">Urutan: dari yang pertama</string>
     <string name="order_newest">Urutan: terbaru dulu</string>
     <string name="original_title">Judul asli: %1$s</string>

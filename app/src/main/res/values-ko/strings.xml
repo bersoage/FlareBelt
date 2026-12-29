@@ -467,6 +467,9 @@
     <string name="or_look_in">또는 여기에서 찾으세요:</string>
     <string name="or_open_direct">또는 직접 열기: %1$s</string>
     <string name="or_scan_phone">또는 휴대폰으로 스캔:</string>
+    <string name="simkl_open">Simkl에서 열기</string>
+    <string name="share">공유</string>
+    <string name="simkl_share_text">이 링크로 FlareBelt를 Simkl에 연결: %1$s</string>
     <string name="order_first">순서: 처음부터</string>
     <string name="order_newest">순서: 최신순</string>
     <string name="original_title">원제: %1$s</string>

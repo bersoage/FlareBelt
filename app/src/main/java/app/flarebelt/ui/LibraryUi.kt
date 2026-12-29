@@ -262,7 +262,7 @@ fun OthersCard(lib: app.flarebelt.scan.Lib) {
 /** Simkl (beta 24): conectar con un código, estado de la sincronización y desconectar. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SimklCard() {
+fun SimklCard(tv: Boolean) {
     val sk = app.flarebelt.simkl.Simkl
     val login = sk.login
     val day = remember { java.text.SimpleDateFormat("d/M HH:mm", app.flarebelt.Lang.locale()) }
@@ -281,7 +281,9 @@ fun SimklCard() {
             )
             if (login != null) {
                 Text(login.code, style = MaterialTheme.typography.displaySmall, color = Fb.Texto, fontWeight = FontWeight.Bold)
-                if (login.urlComplete.isNotBlank()) Text(t(R.string.or_open_direct, login.urlComplete.removePrefix("https://")), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                if (tv && login.urlComplete.isNotBlank()) Text(t(R.string.or_open_direct, login.urlComplete.removePrefix("https://")), color = Fb.Texto2, style = MaterialTheme.typography.bodySmall)
+                // Beta 136: abrir, compartir o escanear el link con el código ya puesto.
+                SimklLinkExtras(login, tv, "simkl/1")
             }
             sk.status?.let { Text(it, color = Fb.AcentoSuave, style = MaterialTheme.typography.bodySmall) }
             if (sk.hasId) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

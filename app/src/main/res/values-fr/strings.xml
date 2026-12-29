@@ -467,6 +467,9 @@
     <string name="or_look_in">Ou cherchez-la dans :</string>
     <string name="or_open_direct">Ou ouvrez directement : %1$s</string>
     <string name="or_scan_phone">Ou scannez avec votre téléphone :</string>
+    <string name="simkl_open">Ouvrir dans Simkl</string>
+    <string name="share">Partager</string>
+    <string name="simkl_share_text">Connectez FlareBelt à Simkl avec ce lien : %1$s</string>
     <string name="order_first">Ordre : depuis le premier</string>
     <string name="order_newest">Ordre : les plus récents d\'abord</string>
     <string name="original_title">Titre original : %1$s</string>

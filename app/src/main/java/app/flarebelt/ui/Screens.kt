@@ -196,7 +196,7 @@ fun LazyListScope.sectionItems(section: Section, update: UpdateState, lib: LibVi
         Section.BUSCAR -> searchItems(lib.lib, compact, first)
         // Todo lo del índice, aparte de Ajustes (beta 28).
         Section.INDEX -> {
-            item { SimklCard() }
+            item { SimklCard(tv = !compact) }
             item { SourcesCard(lib.sources, lib.pcs, lib.counts) }
             item { IndexCard(lib.sources) }
             item { TmdbCard(lib.lib) }

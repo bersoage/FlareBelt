@@ -46,7 +46,7 @@ private val CAFES get() = listOf(
     Cafe("Cafecito", app.flarebelt.t(app.flarebelt.R.string.support_cafecito_where), "https://cafecito.app/bersoage"),
 )
 
-private fun hasBrowser(ctx: Context): Boolean =
+internal fun hasBrowser(ctx: Context): Boolean =
     runCatching {
         ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cafecito.app")), PackageManager.MATCH_DEFAULT_ONLY) != null
     }.getOrDefault(false)
@@ -107,7 +107,7 @@ fun CafecitoCard(tv: Boolean) {
 
 /** Un QR negro sobre blanco con su margen de 4 módulos, para que lo lea cualquier celu. */
 @Composable
-private fun QrImage(text: String, size: Dp) {
+internal fun QrImage(text: String, size: Dp) {
     val m = remember(text) { Qr.encode(text) }
     Canvas(Modifier.size(size).background(Color.White, RoundedCornerShape(8.dp))) {
         val n = m.size + 8
